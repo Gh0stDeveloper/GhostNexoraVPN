@@ -13,13 +13,14 @@ class VpnStartupArchitectureTest {
         val startSection = manager.substringAfter("public synchronized TunnelRuntime start")
             .substringBefore("private TunnelRuntime startCore")
         val qualificationSection = manager.substringAfter(
-            "public OutboundCheck verifyActiveDataPlane(Network vpnNetwork)"
+            "public OutboundCheck verifyActiveDataPlane(TunnelRuntime runtime)"
         )
             .substringBefore("public synchronized void stop")
 
         assertFalse(startSection.contains("verifyActiveDataPlane"))
         assertTrue(manager.substringAfter("private TunnelRuntime startCore").contains("xrayEngine.start"))
-        assertTrue(qualificationSection.contains("AndroidVpnDataPlaneProbe.verify(vpnNetwork)"))
+        assertTrue(qualificationSection.contains("xrayEngine.verifyActiveOutbound()"))
+        assertTrue(qualificationSection.contains("SshOutboundProbe.verify(ssh.getSocksPort())"))
         assertFalse(qualificationSection.contains("sshEngine.connectWithSocks"))
     }
 
@@ -64,14 +65,15 @@ class VpnStartupArchitectureTest {
         val managerSource = sourceFile("src/main/java/com/ghostnexora/vpn/tunnel/TunnelManager.java")
         assertFalse(managerSource.contains("healthCheckPort"))
         assertTrue(
-            managerSource.contains("public OutboundCheck verifyActiveDataPlane(Network vpnNetwork)")
+            managerSource.contains("public OutboundCheck verifyActiveDataPlane(TunnelRuntime runtime)")
         )
 
-        val probeSource = sourceFile("src/main/java/com/ghostnexora/vpn/tunnel/AndroidVpnDataPlaneProbe.java")
-        assertTrue(probeSource.contains("vpnNetwork.bindSocket(transport)"))
-        assertTrue(probeSource.contains("sendSingleRequest"))
-        assertFalse(probeSource.contains("OutboundSocketProtection.protect"))
-        assertFalse(probeSource.contains("for ("))
+        val engine = sourceFile("src/main/java/com/ghostnexora/vpn/tunnel/XrayCoreEngine.java")
+        val qualification = engine.substringAfter("OutboundCheck verifyActiveOutbound(String endpoint)")
+            .substringBefore("public synchronized void start")
+        assertTrue(qualification.contains("current.measureDelay(endpoint)"))
+        assertFalse(qualification.contains("bindSocket"))
+        assertFalse(qualification.contains("measureOutboundDelay"))
 
         val serviceSource = sourceFile("src/main/java/com/ghostnexora/vpn/service/GhostVpnService.java")
         assertFalse(serviceSource.contains("startInitialOutboundVerification"))
@@ -80,12 +82,12 @@ class VpnStartupArchitectureTest {
             .substringBefore("private void startStatsTicker")
         assertFalse(healthMonitor.contains("verifyActiveDataPlane"))
         assertTrue(serviceSource.contains("DATA_PLANE_VERIFICATION_TIMEOUT_MS"))
-        assertTrue(serviceSource.contains("tunnelManager.verifyActiveDataPlane(verificationNetwork)"))
+        assertTrue(serviceSource.contains("tunnelManager.verifyActiveDataPlane(expectedRuntime)"))
         assertTrue(serviceSource.contains("beginDataPlaneVerification(profile, tunnelRuntime, false, 0)"))
         val failureSection = serviceSource.substringAfter("private void failDataPlaneVerification")
             .substringBefore("private boolean isCurrentDataPlaneVerification")
-        assertTrue(failureSection.contains("cleanupTunnel(true)"))
-        assertTrue(failureSection.contains("repositoryBridge.setVpnDesiredConnected(false)"))
+        assertTrue(failureSection.contains("cleanupTunnel()"))
+        assertTrue(failureSection.contains("stopAfterCommand()"))
         assertTrue(failureSection.contains("[ROUTE-DATA-204]"))
         assertFalse(failureSection.contains("publishState(connected)"))
 
@@ -122,6 +124,42 @@ class VpnStartupArchitectureTest {
         assertTrue(enqueueIndex >= 0)
         assertTrue(persistenceIndex > enqueueIndex)
         assertFalse(onCreate.contains("repositoryBridge.log"))
+    }
+
+    @Test
+    fun closingAnOlderCommandCannotStopANewerVpnStart() {
+        val service = sourceFile("src/main/java/com/ghostnexora/vpn/service/GhostVpnService.java")
+        val command = service.substringAfter("public int onStartCommand")
+            .substringBefore("public void onRevoke")
+        val stop = service.substringAfter("private void stopAfterCommand()")
+            .substringBefore("private void submit(")
+        val disconnect = service.substringAfter("private void handleDisconnect()")
+            .substringBefore("private void triggerReconnect(")
+
+        assertTrue(command.contains("commandStartId = startId;"))
+        assertTrue(disconnect.contains("cleanupTunnel()"))
+        assertTrue(disconnect.indexOf("cleanupTunnel()") < disconnect.indexOf("stopAfterCommand()"))
+        assertFalse(service.contains("stopSelf();"))
+        assertTrue(stop.contains("int finishedStartId = commandStartId;"))
+        assertTrue(stop.contains("mainHandler.post("))
+        assertTrue(stop.contains("if (!destroyed && stopSelfResult(finishedStartId))"))
+        assertTrue(stop.indexOf("stopSelfResult(") < stop.indexOf("stopForeground("))
+    }
+
+    @Test
+    fun runtimeStopsWithoutRestartingWhenAndroidEndsTheService() {
+        val service = sourceFile("src/main/java/com/ghostnexora/vpn/service/GhostVpnService.java")
+        val overlay = sourceFile("src/main/java/com/ghostnexora/vpn/service/FloatingWindowService.kt")
+        val manifest = sourceFile("src/main/AndroidManifest.xml")
+        val dashboard = sourceFile("src/main/java/com/ghostnexora/vpn/ui/screens/dashboard/DashboardViewModel.kt")
+
+        assertTrue(service.contains("return START_NOT_STICKY"))
+        assertTrue(overlay.contains("return START_NOT_STICKY"))
+        assertFalse(service.contains("handleSystemRestart"))
+        assertFalse(manifest.contains("android.intent.action.BOOT_COMPLETED"))
+        assertTrue(manifest.contains("android:stopWithTask=\"false\""))
+        assertTrue(manifest.contains("android.net.VpnService.SUPPORTS_ALWAYS_ON"))
+        assertTrue(dashboard.contains("lifetime.linkToDeath"))
     }
 
     private fun sourceFile(relativePath: String): String {

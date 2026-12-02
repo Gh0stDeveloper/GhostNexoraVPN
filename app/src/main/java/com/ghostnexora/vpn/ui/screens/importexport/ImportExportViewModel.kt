@@ -6,7 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.repository.ProfileRepository
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.BundleExportOptions
 import com.ghostnexora.vpn.util.ImportResult
+import com.ghostnexora.vpn.util.DeviceIdentity
 import com.ghostnexora.vpn.util.JsonManager
 import com.ghostnexora.vpn.util.ProfileFingerprint
 import com.ghostnexora.vpn.util.ProfileTechnicalSummaries
@@ -14,6 +17,9 @@ import com.ghostnexora.vpn.util.ProfileTechnicalSummary
 import com.ghostnexora.vpn.util.ValidationResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,13 +59,16 @@ class ImportExportViewModel @Inject constructor(
         _exportState.update { it.copy(passwordConfirmation = value.take(256), error = null) }
     }
 
-    fun onFilePicked(uri: Uri) {
+    fun onFilePicked(uri: Uri) = loadFile(uri)
+
+    private fun loadFile(uri: Uri, retry: Boolean = false) {
+        if (_importState.value.isLoading) return
         viewModelScope.launch {
-            val password = _importState.value.password.toCharArray()
+            val password = if (retry) _importState.value.password.toCharArray() else charArrayOf()
             try {
                 loadImportResult(
                     fileName = resolveFileName(uri),
-                    sourceLabel = "Archivo",
+                    sourceLabel = context.getString(R.string.import_source_file),
                     loader = { jsonManager.importFromUri(uri, password.takeIf { it.isNotEmpty() }) },
                     selectedUri = uri,
                     selectedRawText = null
@@ -73,17 +82,22 @@ class ImportExportViewModel @Inject constructor(
     fun retryEncryptedImport() {
         val state = _importState.value
         when {
-            state.selectedUri != null -> onFilePicked(state.selectedUri)
-            state.selectedRawText != null -> onTextProvided(
+            state.selectedUri != null -> loadFile(state.selectedUri, retry = true)
+            state.selectedRawText != null -> loadText(
                 state.selectedRawText,
-                state.sourceName.ifBlank { "Texto" }
+                state.sourceName.ifBlank { context.getString(R.string.import_source_text) },
+                retry = true
             )
         }
     }
 
-    fun onTextProvided(rawText: String, sourceLabel: String = "Portapapeles") {
+    fun onTextProvided(rawText: String, sourceLabel: String = context.getString(R.string.import_source_clipboard)) =
+        loadText(rawText, sourceLabel)
+
+    private fun loadText(rawText: String, sourceLabel: String, retry: Boolean = false) {
+        if (_importState.value.isLoading) return
         viewModelScope.launch {
-            val password = _importState.value.password.toCharArray()
+            val password = if (retry) _importState.value.password.toCharArray() else charArrayOf()
             try {
                 loadImportResult(
                     fileName = "${sourceLabel.lowercase().replace(' ', '_')}.txt",
@@ -100,7 +114,7 @@ class ImportExportViewModel @Inject constructor(
 
     fun confirmImport(merge: Boolean) {
         val profiles = pendingImportProfiles
-        if (profiles.isEmpty()) return
+        if (profiles.isEmpty() || _importState.value.isLoading) return
         viewModelScope.launch {
             _importState.update { it.copy(isLoading = true, error = null) }
             val existing = if (merge) repository.allProfiles.first() else emptyList()
@@ -148,9 +162,13 @@ class ImportExportViewModel @Inject constructor(
         selectedUri: Uri?,
         selectedRawText: String?
     ) {
-        _importState.update { it.copy(isLoading = true, error = null) }
+        val retry = _importState.value.let { state ->
+            state.passwordRequired && state.selectedUri == selectedUri && state.selectedRawText == selectedRawText
+        }
+        pendingImportProfiles = emptyList()
+        _importState.update { it.copy(isLoading = true, error = null, password = "") }
         try {
-            when (val result = loader()) {
+            when (val result = withContext(Dispatchers.IO) { loader() }) {
                 is ImportResult.Success -> {
                     pendingImportProfiles = result.storageProfiles
                     val existing = repository.allProfiles.first()
@@ -167,9 +185,9 @@ class ImportExportViewModel @Inject constructor(
                             validation = ValidationResult(
                                 true,
                                 if (duplicateCount > 0) {
-                                    "Configuración válida · $duplicateCount posible(s) duplicado(s) al fusionar"
+                                    context.getString(R.string.import_msg_valid_duplicates, duplicateCount)
                                 } else {
-                                    "Configuración válida y lista para importar"
+                                    context.getString(R.string.import_msg_valid)
                                 },
                                 result.profiles.size
                             ),
@@ -206,6 +224,7 @@ class ImportExportViewModel @Inject constructor(
                         fileName = fileName,
                         sourceName = sourceLabel,
                         error = result.message,
+                        passwordRequired = retry,
                         previewProfiles = emptyList(),
                         technicalSummaries = emptyList(),
                         duplicateCount = 0,
@@ -213,9 +232,11 @@ class ImportExportViewModel @Inject constructor(
                     )
                 }
             }
-        } catch (error: Throwable) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
             _importState.update {
-                it.copy(isLoading = false, error = "Error inesperado: ${error.message?.take(120).orEmpty()}")
+                it.copy(isLoading = false, error = context.getString(R.string.import_msg_unexpected, error.message?.take(120).orEmpty()))
             }
         }
     }
@@ -234,52 +255,74 @@ class ImportExportViewModel @Inject constructor(
         }
     }
 
-    fun exportSelected(allProfiles: List<VpnProfile>) {
+    fun setExportUsePassword(enabled: Boolean) {
+        _exportState.update { it.copy(usePassword = enabled, password = "", passwordConfirmation = "", error = null) }
+    }
+
+    fun setExportLockDevice(enabled: Boolean) {
+        _exportState.update { it.copy(lockDevice = enabled, error = null) }
+    }
+
+    fun setExportDeviceId(value: String) {
+        _exportState.update { it.copy(deviceId = value.trim().take(80), error = null) }
+    }
+
+    fun useThisDeviceForExport() {
+        _exportState.update { it.copy(deviceId = DeviceIdentity.id(context), error = null) }
+    }
+
+    fun exportSelected(allProfiles: List<VpnProfile>) = export(allProfiles) { selection, options ->
+        jsonManager.exportToDownloads(selection, options) != null
+    }
+
+    fun exportToUri(uri: Uri, allProfiles: List<VpnProfile>) = export(allProfiles) { selection, options ->
+        jsonManager.exportToUri(uri, selection, options)
+    }
+
+    private fun export(
+        allProfiles: List<VpnProfile>,
+        write: (List<VpnProfile>, BundleExportOptions) -> Boolean
+    ) {
+        val state = _exportState.value
+        if (state.isLoading) return
+        val selection = resolveExportSelection(allProfiles)
+        if (selection.isEmpty() || !state.passwordValid) {
+            _exportState.update { it.copy(error = context.getString(R.string.export_invalid_selection)) }
+            return
+        }
+        if (state.lockDevice && DeviceIdentity.normalize(state.deviceId) == null) {
+            _exportState.update { it.copy(error = context.getString(R.string.nxt_invalid_device)) }
+            return
+        }
+        val password = state.password.takeIf { state.usePassword }?.toCharArray()
+        val options = BundleExportOptions(
+            password = password,
+            deviceId = state.deviceId.takeIf { state.lockDevice }
+        )
+        _exportState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            val selection = resolveExportSelection(allProfiles)
-            val password = validateExport(selection) ?: return@launch
-            _exportState.update { it.copy(isLoading = true, error = null) }
             try {
-                val uri = jsonManager.exportToDownloads(selection, password)
-                if (uri != null) {
+                if (withContext(Dispatchers.IO) { write(selection, options) }) {
                     markExportSuccess(selection.size)
                 } else {
-                    _exportState.update { it.copy(isLoading = false, error = "No se pudo guardar el archivo cifrado") }
+                    exportFailed(context.getString(R.string.export_error))
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                exportFailed(error.message ?: context.getString(R.string.export_error))
             } finally {
-                password.fill('\u0000')
+                password?.fill('\u0000')
             }
         }
     }
 
-    fun exportToUri(uri: Uri, allProfiles: List<VpnProfile>) {
-        viewModelScope.launch {
-            val selection = resolveExportSelection(allProfiles)
-            val password = validateExport(selection) ?: return@launch
-            _exportState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val ok = jsonManager.exportToUri(uri, selection, password)
-                if (ok) markExportSuccess(selection.size)
-                else _exportState.update { it.copy(isLoading = false, error = "No se pudo escribir el archivo cifrado") }
-            } finally {
-                password.fill('\u0000')
-            }
-        }
+    private fun exportFailed(message: String) {
+        _exportState.update { it.copy(isLoading = false, error = message) }
     }
 
     fun clearExportMessage() {
         _exportState.update { it.copy(exportSuccess = false, error = null) }
-    }
-
-    private fun validateExport(selection: List<VpnProfile>): CharArray? {
-        val state = _exportState.value
-        when {
-            selection.isEmpty() -> _exportState.update { it.copy(error = "No hay perfiles para exportar") }
-            state.password.length < 10 -> _exportState.update { it.copy(error = "La contraseña debe tener al menos 10 caracteres") }
-            state.password != state.passwordConfirmation -> _exportState.update { it.copy(error = "Las contraseñas no coinciden") }
-            else -> return state.password.toCharArray()
-        }
-        return null
     }
 
     private fun markExportSuccess(count: Int) {
@@ -334,6 +377,9 @@ data class ImportUiState(
 data class ExportUiState(
     val isLoading: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
+    val usePassword: Boolean = false,
+    val lockDevice: Boolean = false,
+    val deviceId: String = "",
     val password: String = "",
     val passwordConfirmation: String = "",
     val exportSuccess: Boolean = false,
@@ -341,5 +387,7 @@ data class ExportUiState(
     val error: String? = null
 ) {
     val hasSelection: Boolean get() = selectedIds.isNotEmpty()
-    val passwordValid: Boolean get() = password.length >= 10 && password == passwordConfirmation
+    val passwordValid: Boolean
+        get() = !usePassword ||
+            (password.length >= com.ghostnexora.vpn.ui.screens.profiles.MIN_EXPORT_PASSWORD && password == passwordConfirmation)
 }

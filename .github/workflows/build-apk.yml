@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - "agent/**"
+      - "claude/**"
 
 permissions:
   contents: write
@@ -16,7 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  XRAY_LIB_TAG: v26.5.19
+  XRAY_LIB_TAG: v26.11.9
+  XRAY_LIB_SHA256: cdfef146218233a31a8b52c8b1016557730d3b63fc121d4c84cacea50e669155
   ANDROID_NDK_VERSION: 27.0.12077973
   CMAKE_VERSION: 3.22.1
   ANDROID_BUILD_TOOLS_VERSION: 35.0.0
@@ -25,7 +27,9 @@ env:
 jobs:
   build:
     name: Build, test and validate product hardening
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      PERSISTENT_SIGNING: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/agent/fix-vpn-route-qualification' || github.ref == 'refs/heads/agent/gnx-export-locales') }}
 
     steps:
       - name: Checkout source
@@ -38,17 +42,17 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android toolchain
         shell: bash
         run: |
+          set -euo pipefail
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --licenses < <(yes) >/dev/null
           "$SDKMANAGER" --install \
+            "platforms;android-35" \
+            "platform-tools" \
             "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
             "ndk;${ANDROID_NDK_VERSION}" \
             "cmake;${CMAKE_VERSION}"
@@ -63,16 +67,26 @@ jobs:
           echo "APKSIGNER=$APKSIGNER_PATH" >> "$GITHUB_ENV"
 
       - name: Download AndroidLibXrayLite
-        uses: robinraju/release-downloader@v1.13
-        with:
-          repository: 2dust/AndroidLibXrayLite
-          tag: ${{ env.XRAY_LIB_TAG }}
-          fileName: libv2ray.aar
-          out-file-path: app/libs/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          gh release download "$XRAY_LIB_TAG" --repo 2dust/AndroidLibXrayLite \
+            --pattern libv2ray.aar --dir app/libs
+
+      - name: Build DNSTT engine for Android ABIs
+        run: bash scripts/build-dnstt-android.sh
+
+      - name: Build Nexora file protection library (Rust)
+        env:
+          NEXORA_EXPORT_KEY: ${{ secrets.NEXORA_EXPORT_KEY }}
+        run: bash scripts/build-nexora-guard.sh
 
       - name: Verify native dependencies
         run: |
-          test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "$XRAY_LIB_SHA256" app/libs/libv2ray.aar | sha256sum -c -
           test -s app/src/main/cpp/CMakeLists.txt
           test -s app/src/main/cpp/native_guard.cpp
           unzip -l app/libs/libv2ray.aar | grep -Fq 'assets/geoip.dat'
@@ -82,6 +96,11 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           chmod +x ./gradlew
+          # gradle.properties keeps a 1.5 GB heap for on-device (Termux) builds.
+          # GitHub runners have more memory; Release packaging of three ABIs
+          # can exceed the small heap, so raise it for CI only.
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.jvmargs=-Xmx4g -Xms512m -XX:+UseParallelGC" >> "$HOME/.gradle/gradle.properties"
 
       - name: Verify Android manifest policy
         shell: bash
@@ -261,6 +280,7 @@ jobs:
           ./gradlew assembleDebug --stacktrace --warning-mode all 2>&1 | tee gradle-debug.log
 
       - name: Verify native ABIs in Debug APK
+        id: verify_debug_abis
         shell: bash
         run: |
           set -euo pipefail
@@ -268,6 +288,11 @@ jobs:
           test -s "$APK"
           unzip -l "$APK" > debug-apk-contents.txt
           for abi in arm64-v8a armeabi-v7a x86_64; do
+            grep -Fq "lib/$abi/libgnxdnstt.so" debug-apk-contents.txt
+            grep -Fq "lib/$abi/libnexoraguard.so" debug-apk-contents.txt || {
+              echo "Missing libnexoraguard.so for $abi"
+              exit 1
+            }
             grep -Fq "lib/$abi/libghostguard.so" debug-apk-contents.txt || {
               echo "Missing libghostguard.so for $abi"
               exit 1
@@ -279,8 +304,45 @@ jobs:
           done
           echo "Required native ABIs verified"
 
+      - name: Restore and verify persistent Release keystore
+        if: env.PERSISTENT_SIGNING == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/ghostnexora-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          CERT_SHA256="$(keytool -exportcert -keystore "$KEYSTORE_PATH" \
+            -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | sha256sum | cut -d ' ' -f 1)"
+          if [[ "$GITHUB_REF" != 'refs/heads/main' &&
+                "$CERT_SHA256" != 'f59e75b8c738dd7d027accee21bd05f80901398729938eb86386f96d3a6d6f3c' ]]; then
+            echo "Persistent key differs from the certificate published for Ghost Nexora VPN 1.0.53."
+            exit 1
+          fi
+          echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "EXPECTED_SIGNER_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+
+      - name: Prepare native GNX4 shares for the signed APK
+        if: env.PERSISTENT_SIGNING == 'true'
+        env:
+          GNX4_EXPORT_KEY: ${{ secrets.GNX4_EXPORT_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          GNX4_PRIVATE_SOURCES="$RUNNER_TEMP/gnx4-key-sources"
+          python3 scripts/generate-gnx4-key-shares.py "$GNX4_PRIVATE_SOURCES"
+          echo "GNX4_KEY_SOURCE_DIR=$GNX4_PRIVATE_SOURCES" >> "$GITHUB_ENV"
+
       - name: Validate Release R8 and resource shrinking
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        env:
+          KEYSTORE_PASSWORD: ${{ env.PERSISTENT_SIGNING == 'true' && secrets.KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ env.PERSISTENT_SIGNING == 'true' && secrets.KEY_ALIAS || '' }}
+          KEY_PASSWORD: ${{ env.PERSISTENT_SIGNING == 'true' && secrets.KEY_PASSWORD || '' }}
         shell: bash
         run: |
           set -o pipefail
@@ -298,7 +360,6 @@ jobs:
           echo "No tracked Kotlin/Android deprecation warnings found."
 
       - name: Verify hardened runtime after R8
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
@@ -357,6 +418,24 @@ jobs:
           fi
           echo "Hardened runtime classes survived R8."
 
+      - name: Build VPN launch instrumentation APK
+        run: ./gradlew assembleDebugAndroidTest --stacktrace
+
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Verify Debug and Release launch on Android 16
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/test-vpn-launch.sh && bash scripts/test-release-launch.sh
+
       - name: Upload Gradle diagnostics
         if: always()
         uses: actions/upload-artifact@v6
@@ -366,6 +445,10 @@ jobs:
             gradle-test.log
             gradle-lint.log
             gradle-debug.log
+            emulator-vpn-launch.log
+            emulator-vpn-logcat.log
+            emulator-release-logcat.log
+            emulator-release-window.xml
             gradle-release.log
             dependency-inventory.txt
             debug-apk-contents.txt
@@ -375,6 +458,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Debug APK
+        if: success() || (failure() && steps.verify_debug_abis.outcome == 'success')
         uses: actions/upload-artifact@v6
         with:
           name: GhostNexoraVPN-debug-${{ github.run_number }}
@@ -382,32 +466,12 @@ jobs:
           if-no-files-found: error
 
       - name: Upload R8 validation Release
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        if: env.PERSISTENT_SIGNING != 'true'
         uses: actions/upload-artifact@v6
         with:
           name: GhostNexoraVPN-r8-validation-${{ github.run_number }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-
-      - name: Restore Release keystore
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/ghostnexora-release.jks
-          test -s app/ghostnexora-release.jks
-
-      - name: Verify Release keystore
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          keytool -list -keystore app/ghostnexora-release.jks -storepass "${{ secrets.KEYSTORE_PASSWORD }}" -alias "${{ secrets.KEY_ALIAS }}" >/dev/null
-
-      - name: Build signed Release APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          KEYSTORE_FILE: ${{ github.workspace }}/app/ghostnexora-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew clean assembleRelease --stacktrace --warning-mode all
 
       - name: Prepare Release metadata and checksum
         id: release_meta
@@ -421,7 +485,7 @@ jobs:
           test -n "$VERSION_NAME"
           test -n "$VERSION_CODE"
           mkdir -p app/build/publish
-          PUBLISH_APK="app/build/publish/GhostNexoraVPN-${VERSION_NAME}.apk"
+          PUBLISH_APK="app/build/publish/NexoraTunnelVPN-${VERSION_NAME}.apk"
           cp "$APK_PATH" "$PUBLISH_APK"
           SHA256="$(sha256sum "$PUBLISH_APK" | awk '{print $1}')"
           APKSIGNER_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$PUBLISH_APK" 2>&1)" || {
@@ -442,6 +506,11 @@ jobs:
             echo "Unable to parse signer SHA-256 digest from apksigner output"
             exit 1
           fi
+          if [[ "$PERSISTENT_SIGNING" == 'true' &&
+                "${SIGNER_SHA256,,}" != "${EXPECTED_SIGNER_SHA256:?Missing keystore certificate digest}" ]]; then
+            echo "APK signer differs from the persistent Release keystore."
+            exit 1
+          fi
           printf '%s  %s\n' "$SHA256" "$(basename "$PUBLISH_APK")" > "${PUBLISH_APK}.sha256"
           echo "apk_path=$PUBLISH_APK" >> "$GITHUB_OUTPUT"
           echo "sha256_path=${PUBLISH_APK}.sha256" >> "$GITHUB_OUTPUT"
@@ -449,6 +518,16 @@ jobs:
           echo "signer_sha256=$SIGNER_SHA256" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified persistently signed Release
+        if: env.PERSISTENT_SIGNING == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: NexoraTunnelVPN-signed-release-${{ github.run_number }}
+          path: |
+            ${{ steps.release_meta.outputs.apk_path }}
+            ${{ steps.release_meta.outputs.sha256_path }}
+          if-no-files-found: error
 
       - name: Decide whether to publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -467,7 +546,7 @@ jobs:
         shell: bash
         run: |
           TAG="v${{ steps.release_meta.outputs.version_name }}-build${{ github.run_number }}"
-          NOTES="Ghost Nexora VPN production build"$'\n\n'\
+          NOTES="Nexora Tunnel VPN production build"$'\n\n'\
           "versionName: ${{ steps.release_meta.outputs.version_name }}"$'\n'\
           "versionCode: ${{ steps.release_meta.outputs.version_code }}"$'\n'\
           "Xray Core: ${{ env.XRAY_LIB_TAG }}"$'\n'\

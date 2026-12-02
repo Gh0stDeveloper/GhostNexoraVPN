@@ -28,3 +28,6 @@ Thumbs.db
 # Local scripts/cache
 __pycache__/
 *.pyc
+
+# Rust build output
+native/*/target/

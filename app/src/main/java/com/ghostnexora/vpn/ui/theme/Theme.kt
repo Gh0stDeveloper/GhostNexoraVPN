@@ -6,48 +6,57 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 // ══════════════════════════════════════════════════════════════════════════
 // GHOST NEXORA VPN — COLOR SCHEME OSCURO
 // ══════════════════════════════════════════════════════════════════════════
 
-private val GhostDarkColorScheme = darkColorScheme(
-    primary                = Md3Primary,
-    onPrimary              = Md3OnPrimary,
-    primaryContainer       = Md3PrimaryContainer,
-    onPrimaryContainer     = Md3OnPrimaryContainer,
+/** Builds the dark scheme from the current tonal tokens and user accent. */
+private fun ghostColorScheme() = darkColorScheme(
+    primary                = BrandCyan,
+    onPrimary              = TextOnAccent,
+    primaryContainer       = PrimaryContainer,
+    onPrimaryContainer     = OnPrimaryContainer,
 
-    secondary              = Md3Secondary,
-    onSecondary            = Md3OnSecondary,
-    secondaryContainer     = Md3SecondaryContainer,
-    onSecondaryContainer   = Md3OnSecondaryContainer,
+    secondary              = OnSecondaryContainer,
+    onSecondary            = Color(0xFF283141),
+    secondaryContainer     = SecondaryContainer,
+    onSecondaryContainer   = OnSecondaryContainer,
 
-    tertiary               = Md3Tertiary,
-    onTertiary             = Md3OnTertiary,
-    tertiaryContainer      = Md3TertiaryContainer,
-    onTertiaryContainer    = Md3OnTertiaryContainer,
+    tertiary               = BrandViolet,
+    onTertiary             = Color(0xFF432848),
+    tertiaryContainer      = TertiaryContainer,
+    onTertiaryContainer    = OnTertiaryContainer,
 
-    error                  = Md3Error,
-    onError                = Md3OnError,
-    errorContainer         = Md3ErrorContainer,
-    onErrorContainer       = Md3OnErrorContainer,
+    error                  = Danger,
+    onError                = Color(0xFF690005),
+    errorContainer         = DangerDim,
+    onErrorContainer       = Color(0xFFFFDAD6),
 
-    background             = Md3Background,
-    onBackground           = Md3OnBackground,
+    background             = BackgroundDark,
+    onBackground           = TextPrimary,
 
-    surface                = Md3Surface,
-    onSurface              = Md3OnSurface,
-    surfaceVariant         = Md3SurfaceVariant,
-    onSurfaceVariant       = Md3OnSurfaceVariant,
+    surface                = BackgroundDark,
+    onSurface              = TextPrimary,
+    surfaceVariant         = SurfaceDim,
+    onSurfaceVariant       = TextSecondary,
 
-    outline                = Md3Outline,
-    outlineVariant         = Md3OutlineVariant,
-    inverseSurface         = Md3InverseSurface,
-    inverseOnSurface       = Md3InverseOnSurface,
-    inversePrimary         = Md3InversePrimary,
-    surfaceTint            = Md3SurfaceTint,
-    scrim                  = Md3Scrim
+    outline                = BorderNormal,
+    outlineVariant         = Color(0xFF2E3137),
+    inverseSurface         = Color(0xFFE3E3EA),
+    inverseOnSurface       = Color(0xFF2F3036),
+    inversePrimary         = PrimaryContainer,
+    surfaceTint            = Color.Transparent,
+    scrim                  = Color(0xFF000000),
+    surfaceDim             = BackgroundDark,
+    surfaceBright          = SurfaceElevated,
+    surfaceContainerLowest = BackgroundDark,
+    surfaceContainerLow    = SurfaceDark,
+    surfaceContainer       = SurfaceVariant,
+    surfaceContainerHigh   = SurfaceVariant,
+    surfaceContainerHighest = SurfaceDim
 )
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -74,8 +83,8 @@ fun GhostNexoraTheme(
             val context = LocalContext.current
             dynamicDarkColorScheme(context)
         }
-        // Siempre oscuro
-        else -> GhostDarkColorScheme
+        // Siempre oscuro; reads UiPreferences so it follows accent/AMOLED changes.
+        else -> ghostColorScheme()
     }
 
     MaterialTheme(

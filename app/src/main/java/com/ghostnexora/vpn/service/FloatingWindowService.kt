@@ -1,5 +1,6 @@
 package com.ghostnexora.vpn.service
 
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
@@ -91,7 +92,7 @@ class FloatingWindowService : android.app.Service(),
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         showBubble()
         observeVpnState()
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -212,6 +213,7 @@ class FloatingWindowService : android.app.Service(),
     private fun sendDisconnectAction() {
         val intent = Intent(this, GhostVpnService::class.java)
         intent.action = GhostVpnService.ACTION_DISCONNECT
+        intent.putExtra(GhostVpnService.EXTRA_DISCONNECT_SOURCE, "control flotante")
         startService(intent)
     }
 
@@ -233,8 +235,8 @@ class FloatingWindowService : android.app.Service(),
         )
         return NotificationCompat.Builder(this, GhostNexoraApp.CHANNEL_FLOATING_WINDOW)
             .setSmallIcon(R.drawable.ic_vpn_notification)
-            .setContentTitle("Control flotante activo")
-            .setContentText("Toca para abrir Ghost Nexora VPN")
+            .setContentTitle(getString(R.string.floating_notification_title))
+            .setContentText(getString(R.string.floating_notification_text))
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setSilent(true)
@@ -314,7 +316,7 @@ private fun FloatingBubbleContent(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Cerrar",
+                    contentDescription = stringResource(R.string.btn_close),
                     tint = NeonRed,
                     modifier = Modifier.size(14.dp)
                 )

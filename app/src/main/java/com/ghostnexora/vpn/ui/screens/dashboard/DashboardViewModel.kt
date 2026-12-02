@@ -1,15 +1,23 @@
 package com.ghostnexora.vpn.ui.screens.dashboard
 
-import android.app.Activity
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.VpnService
+import android.os.Build
+import android.os.IBinder
+import android.os.RemoteException
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.data.model.LogEntry
 import com.ghostnexora.vpn.data.model.LogLevel
 import com.ghostnexora.vpn.data.model.VpnConnectionState
@@ -18,20 +26,25 @@ import com.ghostnexora.vpn.data.model.VpnTrafficStats
 import com.ghostnexora.vpn.data.repository.ProfileRepository
 import com.ghostnexora.vpn.service.GhostVpnService
 import com.ghostnexora.vpn.service.VpnServiceContract
+import com.ghostnexora.vpn.util.PhysicalNetworkLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,18 +55,30 @@ class DashboardViewModel @Inject constructor(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+    val networkPreferences = repository.networkPreferences
     private var timerJob: Job? = null
     private var connectJob: Job? = null
     private var sessionStartTime: Long = 0L
     private var lastConnectRequestElapsed: Long = 0L
+    private var pendingPermissionProfileId: String? = null
     private var runtimeReceiverRegistered = false
+    private var runtimeLifetime: IBinder? = null
+    private var runtimeDeathRecipient: IBinder.DeathRecipient? = null
 
     private val runtimeReceiver = object : BroadcastReceiver() {
         override fun onReceive(receiverContext: Context?, intent: Intent?) {
             val event = intent ?: return
             when (event.action) {
-                VpnServiceContract.ACTION_RUNTIME_STATE ->
-                    VpnServiceContract.stateFrom(event)?.let(::handleServiceState)
+                VpnServiceContract.ACTION_RUNTIME_STATE -> {
+                    val state = VpnServiceContract.stateFrom(event) ?: return
+                    val lifetime = VpnServiceContract.runtimeLifetimeFrom(event) ?: return
+                    if (state is VpnConnectionState.Disconnected) {
+                        clearRuntimeLifetime()
+                        handleServiceState(state)
+                    } else if (watchRuntimeLifetime(lifetime, VpnServiceContract.runtimePidFrom(event))) {
+                        handleServiceState(state)
+                    }
+                }
                 VpnServiceContract.ACTION_TRAFFIC_STATS ->
                     VpnServiceContract.trafficFrom(event)?.let { stats ->
                         _uiState.update { it.copy(traffic = stats) }
@@ -67,7 +92,28 @@ class DashboardViewModel @Inject constructor(
         observeActiveProfile()
         observeAllProfiles()
         observeRecentLogs()
-        requestRuntimeSnapshot()
+        observeDefaultNetwork()
+    }
+
+    private fun observeDefaultNetwork() {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val defaultLabels = callbackFlow {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    trySend(PhysicalNetworkLabel.from(context, capabilities))
+                }
+
+                override fun onLost(network: Network) {
+                    trySend(PhysicalNetworkLabel.from(context, null))
+                }
+            }
+            trySend(PhysicalNetworkLabel.from(context, manager.activeNetwork?.let(manager::getNetworkCapabilities)))
+            manager.registerDefaultNetworkCallback(callback)
+            awaitClose { manager.unregisterNetworkCallback(callback) }
+        }
+        viewModelScope.launch {
+            defaultLabels.collectLatest { label -> _uiState.update { it.copy(defaultNetworkLabel = label) } }
+        }
     }
 
     private fun observeActiveProfile() {
@@ -90,48 +136,61 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun onMainAction(activity: Activity) {
+    fun setVpnDnsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setVpnDnsEnabled(enabled) }
+    }
+
+    fun clearLogs() {
+        viewModelScope.launch {
+            repository.clearLogs()
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_logs_cleared)) }
+        }
+    }
+
+    fun onMainAction(launchVpnPermission: (Intent) -> Unit) {
         when (_uiState.value.connectionState) {
             is VpnConnectionState.Disconnected,
-            is VpnConnectionState.Error -> requestConnect(activity)
-            is VpnConnectionState.Connecting -> cancelConnect()
+            is VpnConnectionState.Error -> requestConnect(launchVpnPermission)
+            is VpnConnectionState.Connecting -> Unit
             is VpnConnectionState.Reconnecting,
             is VpnConnectionState.Connected -> disconnect()
             is VpnConnectionState.Disconnecting -> Unit
         }
     }
 
-    private fun requestConnect(activity: Activity) {
+    private fun requestConnect(launchVpnPermission: (Intent) -> Unit) {
+        if (pendingPermissionProfileId != null) return
         val profile = _uiState.value.activeProfile
         if (profile == null) {
-            _uiState.update { it.copy(snackbarMessage = "Selecciona un perfil primero") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_msg_select_profile)) }
             return
         }
-        val permissionIntent = VpnService.prepare(activity)
+        val permissionIntent = VpnService.prepare(context)
         if (permissionIntent != null) {
-            _uiState.update { it.copy(pendingVpnPermissionIntent = permissionIntent) }
+            pendingPermissionProfileId = profile.id
+            launchVpnPermission(permissionIntent)
             return
         }
         connect(profile)
     }
 
     fun onVpnPermissionGranted() {
-        val profile = _uiState.value.activeProfile ?: return
-        _uiState.update { it.copy(pendingVpnPermissionIntent = null) }
-        connect(profile)
+        val profileId = pendingPermissionProfileId ?: return
+        pendingPermissionProfileId = null
+        val profile = _uiState.value.activeProfile
+        if (profile?.id == profileId) connect(profile)
     }
 
     fun onVpnPermissionDenied() {
-        _uiState.update {
-            it.copy(pendingVpnPermissionIntent = null, snackbarMessage = "Permiso VPN requerido para conectar")
-        }
+        pendingPermissionProfileId = null
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_msg_permission)) }
     }
 
     private fun connect(profile: VpnProfile) {
         val now = SystemClock.elapsedRealtime()
         val remaining = CONNECT_REQUEST_COOLDOWN_MS - (now - lastConnectRequestElapsed)
         if (remaining > 0L || connectJob?.isActive == true) {
-            _uiState.update { it.copy(snackbarMessage = "Espera un momento antes de volver a conectar") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_msg_wait)) }
             return
         }
         lastConnectRequestElapsed = now
@@ -178,18 +237,8 @@ class DashboardViewModel @Inject constructor(
         updateState(VpnConnectionState.Disconnecting)
         context.startService(Intent(context, GhostVpnService::class.java).apply {
             action = GhostVpnService.ACTION_DISCONNECT
+            putExtra(GhostVpnService.EXTRA_DISCONNECT_SOURCE, "panel principal")
         })
-    }
-
-    private fun cancelConnect() {
-        if (connectJob?.isActive == true) {
-            connectJob?.cancel()
-            connectJob = null
-            updateState(VpnConnectionState.Disconnected)
-            _uiState.update { it.copy(snackbarMessage = "Conexión cancelada; la red normal sigue activa") }
-        } else {
-            disconnect()
-        }
     }
 
     private fun startSessionTimer() {
@@ -222,6 +271,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        clearRuntimeLifetime()
         connectJob?.cancel()
         stopSessionTimer()
         if (runtimeReceiverRegistered) {
@@ -245,14 +295,90 @@ class DashboardViewModel @Inject constructor(
         runtimeReceiverRegistered = true
     }
 
-    private fun requestRuntimeSnapshot() {
-        runCatching {
-            context.startService(
-                Intent(context, GhostVpnService::class.java).apply {
-                    action = VpnServiceContract.ACTION_QUERY_RUNTIME
-                }
-            )
+    fun refreshRuntime() {
+        context.sendBroadcast(
+            Intent(VpnServiceContract.ACTION_QUERY_RUNTIME).setPackage(context.packageName)
+        )
+    }
+
+    private fun watchRuntimeLifetime(lifetime: IBinder, pid: Int): Boolean {
+        if (runtimeLifetime == lifetime) return true
+        clearRuntimeLifetime()
+        val observedAt = System.currentTimeMillis()
+        val recipient = IBinder.DeathRecipient {
+            viewModelScope.launch {
+                if (runtimeLifetime == lifetime) resetAfterRuntimeDeath(pid, observedAt)
+            }
         }
+        return try {
+            lifetime.linkToDeath(recipient, 0)
+            runtimeLifetime = lifetime
+            runtimeDeathRecipient = recipient
+            true
+        } catch (_: RemoteException) {
+            resetAfterRuntimeDeath(pid, observedAt)
+            false
+        }
+    }
+
+    private fun clearRuntimeLifetime() {
+        val recipient = runtimeDeathRecipient
+        if (recipient != null) runCatching { runtimeLifetime?.unlinkToDeath(recipient, 0) }
+        runtimeLifetime = null
+        runtimeDeathRecipient = null
+    }
+
+    private fun resetAfterRuntimeDeath(pid: Int, observedAt: Long) {
+        clearRuntimeLifetime()
+        _uiState.update { it.copy(traffic = VpnTrafficStats()) }
+        val state = _uiState.value.connectionState
+        if (state is VpnConnectionState.Disconnected || state is VpnConnectionState.Disconnecting) {
+            handleServiceState(VpnConnectionState.Disconnected)
+        } else if (state !is VpnConnectionState.Error) {
+            val message = "El motor VPN se cerró inesperadamente. Vuelve a intentar. [VPN-ENGINE-EXIT]"
+            val profile = _uiState.value.activeProfile
+            val error = VpnConnectionState.Error(message, profile?.name.orEmpty())
+            handleServiceState(error)
+            viewModelScope.launch {
+                repository.log(LogLevel.ERROR, message, profile?.id, "VPN")
+                val reason = readRuntimeExitReason(pid, observedAt) ?: return@launch
+                val diagnosis = "$message · $reason"
+                repository.log(LogLevel.ERROR, diagnosis, profile?.id, "VPN")
+                if (_uiState.value.connectionState === error) {
+                    handleServiceState(error.copy(message = diagnosis))
+                }
+            }
+        }
+    }
+
+    private suspend fun readRuntimeExitReason(pid: Int, observedAt: Long): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || pid <= 0) return null
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return null
+        repeat(6) { attempt ->
+            val exit = withContext(Dispatchers.IO) {
+                runCatching {
+                    manager.getHistoricalProcessExitReasons(context.packageName, pid, 4).firstOrNull {
+                        it.processName == "${context.packageName}:vpn" &&
+                            it.timestamp >= observedAt - 2_000L
+                    }
+                }.getOrNull()
+            }
+            if (exit != null) {
+                val reason = when (exit.reason) {
+                    ApplicationExitInfo.REASON_CRASH_NATIVE -> "fallo nativo"
+                    ApplicationExitInfo.REASON_CRASH -> "excepción de la aplicación"
+                    ApplicationExitInfo.REASON_SIGNALED -> "terminación por señal"
+                    ApplicationExitInfo.REASON_ANR -> "el proceso no respondió (ANR)"
+                    ApplicationExitInfo.REASON_LOW_MEMORY -> "memoria insuficiente"
+                    ApplicationExitInfo.REASON_USER_REQUESTED -> "cierre solicitado"
+                    else -> "motivo del sistema ${exit.reason}"
+                }
+                return "Android: $reason · estado ${exit.status}"
+            }
+            // ActivityManager can publish the exit record after Binder reports the death.
+            if (attempt < 5) delay(400)
+        }
+        return null
     }
 
     private fun handleServiceState(state: VpnConnectionState) {
@@ -291,8 +417,8 @@ data class DashboardUiState(
     val hasProfiles: Boolean = false,
     val sessionElapsed: Long = 0L,
     val traffic: VpnTrafficStats = VpnTrafficStats(),
+    val defaultNetworkLabel: String = "",
     val snackbarMessage: String? = null,
-    val pendingVpnPermissionIntent: Intent? = null,
     val recentLogs: List<LogEntry> = emptyList()
 ) {
     val isConnected: Boolean get() = connectionState is VpnConnectionState.Connected

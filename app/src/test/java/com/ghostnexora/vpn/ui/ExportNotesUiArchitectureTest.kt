@@ -11,12 +11,20 @@ class ExportNotesUiArchitectureTest {
         val source = sourceFile(
             "src/main/java/com/ghostnexora/vpn/ui/screens/profiles/ProfileListScreen.kt"
         )
-        assertTrue(source.contains("Configuración editable"))
-        assertTrue(source.contains("Configuración bloqueada"))
-        assertTrue(source.contains("Cifrado automático por la aplicación"))
-        assertTrue(source.contains("Contraseña personalizada"))
+        val strings = sourceFile("src/main/res/values/strings.xml")
+        listOf(
+            "export_editable" to "Configuración editable",
+            "export_choice_locked" to "Configuración bloqueada",
+            "export_custom_password" to "Contraseña personalizada",
+            "export_device_lock" to "Bloquear a un dispositivo (HWID)",
+            "export_footer" to "Todos los archivos .nxt van protegidos con la clave interna de la aplicación"
+        ).forEach { (key, text) ->
+            assertTrue(source.contains("R.string.$key"))
+            assertTrue(strings.contains("<string name=\"$key\">$text"))
+        }
         assertTrue(source.contains("RadioButton"))
-        assertTrue(source.contains("nonce/IV aleatorio nuevo en cada exportación"))
+        val nativeExport = sourceFile("src/main/java/com/ghostnexora/vpn/security/NativeGuard.kt")
+        assertTrue(nativeExport.contains("exportRandom.nextBytes(randomness)"))
     }
 
     @Test
@@ -36,11 +44,15 @@ class ExportNotesUiArchitectureTest {
             "src/main/java/com/ghostnexora/vpn/ui/screens/dashboard/DashboardScreen.kt"
         )
         val profileIndex = source.indexOf("ActiveProfileCard(state.activeProfile, onProfiles)")
-        val noteIndex = source.indexOf("CreatorNoteSection(state.activeProfile)")
+        val noteIndex = source.indexOf("val note = state.activeProfile?.displayNoteHtml.orEmpty()")
+        val renderIndex = source.indexOf("ProfileNoteContent(")
         assertTrue(profileIndex >= 0)
         assertTrue(noteIndex > profileIndex)
-        assertTrue(source.contains("HtmlNoteView("))
-        assertTrue(source.contains("profile?.displayNoteHtml.orEmpty()"))
+        assertTrue(renderIndex > noteIndex)
+        val note = source.substring(noteIndex, renderIndex)
+        assertTrue(note.contains("if (note.isNotBlank())"))
+        assertFalse(note.contains("GhostCard("))
+        assertFalse(note.contains("Text("))
     }
 
     @Test
@@ -52,8 +64,13 @@ class ExportNotesUiArchitectureTest {
             "src/main/java/com/ghostnexora/vpn/ui/components/HtmlNoteView.kt"
         )
 
-        assertTrue(dashboard.contains("Contenido completo"))
-        assertTrue(dashboard.contains("Desliza dentro de la nota para leer toda la información"))
+        val overview = dashboard.substringAfter("private fun OverviewPage")
+            .substringBefore("private fun ConnectionHero")
+        assertTrue(overview.contains("verticalScroll(rememberScrollState())"))
+        assertTrue(overview.contains("ProfileNoteContent("))
+        assertTrue(noteView.contains("modifier.height(htmlViewportHeight)"))
+        assertTrue(noteView.contains("Text(safeNote, modifier = textModifier"))
+        assertTrue(noteView.contains("HtmlNoteSanitizer.sanitize(note)"))
         assertTrue(noteView.contains("ScrollableNoteWebView(context)"))
         assertTrue(noteView.contains("rememberNestedScrollInteropConnection()"))
         assertTrue(noteView.contains(".nestedScroll(nestedScrollInteropConnection)"))
@@ -65,17 +82,14 @@ class ExportNotesUiArchitectureTest {
 
     @Test
     fun logPageUsesOneFullHeightConsoleInsteadOfOneCardPerEvent() {
-        val dashboard = sourceFile(
-            "src/main/java/com/ghostnexora/vpn/ui/screens/dashboard/DashboardScreen.kt"
+        val logs = sourceFile(
+            "src/main/java/com/ghostnexora/vpn/ui/screens/logs/LogsScreen.kt"
         )
-        val logSection = dashboard
-            .substringAfter("private fun LogPage")
-            .substringBefore("private fun stateColor")
-        assertFalse(logSection.contains("GhostCard("))
-        assertTrue(logSection.contains("maxHeight = null"))
+        assertFalse(logs.contains("GhostCard("))
+        assertTrue(logs.contains("maxHeight = null"))
 
         val console = sourceFile(
-            "src/main/java/com/ghostnexora/vpn/ui/components/HttpInjectorLogConsole.kt"
+            "src/main/java/com/ghostnexora/vpn/ui/components/VpnLogConsole.kt"
         )
         assertTrue(console.contains("Surface("))
         assertTrue(console.contains("items(orderedLogs"))

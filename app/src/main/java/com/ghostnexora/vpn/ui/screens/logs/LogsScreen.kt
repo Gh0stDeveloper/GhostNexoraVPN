@@ -1,5 +1,11 @@
 package com.ghostnexora.vpn.ui.screens.logs
 
+import com.ghostnexora.vpn.R
+import androidx.compose.material.icons.outlined.Description
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.HeaderAction
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -41,7 +47,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.ghostnexora.vpn.ui.components.HttpInjectorLogConsole
+import com.ghostnexora.vpn.ui.components.VpnLogConsole
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.BorderNormal
 import com.ghostnexora.vpn.ui.theme.Dimens
@@ -49,6 +55,7 @@ import com.ghostnexora.vpn.ui.theme.NeonCyan
 import com.ghostnexora.vpn.ui.theme.NeonRed
 import com.ghostnexora.vpn.ui.theme.SurfaceDark
 import com.ghostnexora.vpn.ui.theme.TextPrimary
+import com.ghostnexora.vpn.ui.theme.SurfaceVariant
 import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.ui.theme.TextTertiary
 import com.ghostnexora.vpn.ui.theme.backgroundGradient
@@ -56,7 +63,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LogsScreen(
-    onBack: () -> Unit,
+    onOpenMenu: () -> Unit = {},
     viewModel: LogsViewModel = hiltViewModel()
 ) {
     val logs by viewModel.logs.collectAsState()
@@ -69,7 +76,8 @@ fun LogsScreen(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri -> uri?.let { viewModel.exportLogs(it, logs) } }
 
-    fun copyText(text: String, message: String = "Registro copiado") {
+    val copiedLogsMessage = stringResource(R.string.logs_copied)
+    fun copyText(text: String, message: String = copiedLogsMessage) {
         clipboard.setText(AnnotatedString(text))
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
@@ -84,98 +92,60 @@ fun LogsScreen(
     if (state.showClearDialog) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearDialog,
-            title = { Text("Limpiar registros") },
-            text = { Text("Se eliminará todo el historial de diagnóstico guardado en este dispositivo.") },
+            title = { Text(stringResource(R.string.logs_clear)) },
+            text = { Text(stringResource(R.string.logs_clear_message)) },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmClearLogs) {
-                    Text("Eliminar", color = NeonRed, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.btn_delete), color = NeonRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissClearDialog) { Text("Cancelar") }
+                TextButton(onClick = viewModel::dismissClearDialog) { Text(stringResource(R.string.btn_cancel_action)) }
             }
         )
     }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = BackgroundDark
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            ScreenHeader(
+                title = stringResource(R.string.nav_logs),
+                icon = Icons.Outlined.Description,
+                chip = stringResource(R.string.logs_count, logs.size),
+                actions = {
+                    HeaderAction(
+                        icon = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.logs_copy),
+                        onClick = { copyText(viewModel.exportLogsAsText(logs), copiedLogsMessage) },
+                        container = com.ghostnexora.vpn.ui.theme.PrimaryContainer,
+                        tint = com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+                    )
+                    HeaderAction(
+                        icon = Icons.Filled.SaveAlt,
+                        contentDescription = stringResource(R.string.logs_export),
+                        onClick = { exportLauncher.launch(LogsViewModel.suggestedFileName()) },
+                        container = com.ghostnexora.vpn.ui.theme.SecondaryContainer,
+                        tint = com.ghostnexora.vpn.ui.theme.OnSecondaryContainer
+                    )
+                    HeaderAction(
+                        icon = Icons.Filled.DeleteSweep,
+                        contentDescription = stringResource(R.string.logs_clear),
+                        onClick = viewModel::requestClearLogs
+                    )
+                }
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundGradient())
                 .padding(padding)
-                .padding(horizontal = Dimens.ScreenPadding),
+                .padding(horizontal = Dimens.SpaceMD),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
-                        tint = TextPrimary
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Registro completo",
-                        color = TextPrimary,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Resumen legible y diagnóstico técnico en una sola consola",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                IconButton(onClick = {
-                    copyText(viewModel.exportLogsAsText(logs), "Registros copiados")
-                }) {
-                    Icon(Icons.Filled.ContentCopy, "Copiar registros", tint = NeonCyan)
-                }
-                IconButton(onClick = { exportLauncher.launch(LogsViewModel.suggestedFileName()) }) {
-                    Icon(Icons.Filled.SaveAlt, "Exportar diagnóstico", tint = NeonCyan)
-                }
-                IconButton(onClick = viewModel::requestClearLogs) {
-                    Icon(Icons.Filled.Delete, "Limpiar registros", tint = NeonRed)
-                }
-            }
-
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::onSearchChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = TextTertiary)
-                },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
-                        IconButton(onClick = viewModel::clearSearch) {
-                            Icon(Icons.Filled.Close, "Borrar búsqueda", tint = TextSecondary)
-                        }
-                    }
-                } else null,
-                placeholder = { Text("Buscar evento, componente o error") },
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NeonCyan,
-                    unfocusedBorderColor = BorderNormal,
-                    focusedContainerColor = SurfaceDark,
-                    unfocusedContainerColor = SurfaceDark,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = NeonCyan
-                )
-            )
-
-            HttpInjectorLogConsole(
+            VpnLogConsole(
                 logs = logs,
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 maxHeight = null

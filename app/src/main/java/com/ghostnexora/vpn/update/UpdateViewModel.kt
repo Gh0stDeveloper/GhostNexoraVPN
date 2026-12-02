@@ -129,7 +129,7 @@ class UpdateViewModel @Inject constructor(
                         message = when {
                             release.draft || release.prerelease -> "The latest release is not a stable production release."
                             newer && apkAsset == null -> "A newer release exists, but it has no production APK asset."
-                            force && !newer -> "Ghost Nexora VPN is already up to date."
+                            force && !newer -> "Nexora Tunnel VPN is already up to date."
                             else -> null
                         }
                     )
@@ -238,7 +238,7 @@ class UpdateViewModel @Inject constructor(
                     installing = false,
                     needsInstallPermission = true,
                     pendingApkPath = file.absolutePath,
-                    message = "Allow Ghost Nexora VPN to install this verified update."
+                    message = "Allow Nexora Tunnel VPN to install this verified update."
                 )
             }
             openInstallPermissionSettings()

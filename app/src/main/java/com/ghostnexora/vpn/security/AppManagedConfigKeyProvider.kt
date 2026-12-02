@@ -25,7 +25,9 @@ class AppManagedConfigKeyProvider @Inject constructor(
         return try {
             val digest = MessageDigest.getInstance("SHA-512")
             digest.update("GhostNexoraVPN|GNX3|official-build".toByteArray(Charsets.UTF_8))
-            digest.update(context.packageName.toByteArray(Charsets.UTF_8))
+            // Fixed legacy identity: GNX3 files exported before the package was
+            // renamed to com.nexora.tunnel must keep importing.
+            digest.update(LEGACY_PACKAGE.toByteArray(Charsets.UTF_8))
             digest.update(fragment)
             signingCertificates()
                 .sortedWith(BYTE_ARRAY_COMPARATOR)
@@ -66,6 +68,8 @@ class AppManagedConfigKeyProvider @Inject constructor(
     }
 
     private companion object {
+        const val LEGACY_PACKAGE = "com.ghostnexora.vpn"
+
         val BYTE_ARRAY_COMPARATOR = Comparator<ByteArray> { left, right ->
             val limit = minOf(left.size, right.size)
             for (index in 0 until limit) {

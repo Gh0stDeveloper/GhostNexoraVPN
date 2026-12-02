@@ -1,11 +1,15 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
+import com.ghostnexora.vpn.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.repository.ProfileRepository
 import com.ghostnexora.vpn.security.Gnx3ProtectionMode
 import com.ghostnexora.vpn.util.IndividualExportOptions
+import com.ghostnexora.vpn.util.DeviceIdentity
 import com.ghostnexora.vpn.util.JsonManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +28,8 @@ import javax.inject.Inject
 @HiltViewModel
 class ProfileListViewModel @Inject constructor(
     private val repository: ProfileRepository,
-    private val jsonManager: JsonManager
+    private val jsonManager: JsonManager,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -69,7 +74,7 @@ class ProfileListViewModel @Inject constructor(
     fun selectActiveProfile(profileId: String) {
         viewModelScope.launch {
             repository.setActiveProfileId(profileId)
-            _uiState.update { it.copy(snackbarMessage = "Perfil seleccionado") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.profiles_msg_selected)) }
         }
     }
 
@@ -77,7 +82,7 @@ class ProfileListViewModel @Inject constructor(
         viewModelScope.launch {
             repository.setFavorite(profile.id, !profile.isFavorite)
             _uiState.update {
-                it.copy(snackbarMessage = if (profile.isFavorite) "Eliminado de favoritos" else "Añadido a favoritos")
+                it.copy(snackbarMessage = if (profile.isFavorite) context.getString(R.string.profiles_msg_unfavorite) else context.getString(R.string.profiles_msg_favorite))
             }
         }
     }
@@ -85,7 +90,7 @@ class ProfileListViewModel @Inject constructor(
     fun duplicateProfile(profile: VpnProfile) {
         if (profile.isLocked) {
             _uiState.update {
-                it.copy(snackbarMessage = "La configuración bloqueada no se puede duplicar")
+                it.copy(snackbarMessage = context.getString(R.string.profiles_msg_locked_duplicate))
             }
             return
         }
@@ -98,7 +103,7 @@ class ProfileListViewModel @Inject constructor(
                 createdAt = System.currentTimeMillis()
             )
             repository.saveProfile(copy)
-            _uiState.update { it.copy(snackbarMessage = "Perfil duplicado como \"${copy.name}\"") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.profiles_msg_duplicated, copy.name)) }
         }
     }
 
@@ -131,7 +136,7 @@ class ProfileListViewModel @Inject constructor(
     fun openIndividualExport(profile: VpnProfile) {
         if (profile.isLocked) {
             _uiState.update {
-                it.copy(snackbarMessage = "El creador bloqueó la edición y reexportación")
+                it.copy(snackbarMessage = context.getString(R.string.profiles_msg_locked_export))
             }
             return
         }
@@ -142,6 +147,8 @@ class ProfileListViewModel @Inject constructor(
                 exportUsePassword = false,
                 exportPassword = "",
                 exportPasswordConfirmation = "",
+                exportLockDevice = false,
+                exportDeviceId = "",
                 exportNoteHtml = profile.displayNoteHtml,
                 exportError = null
             )
@@ -184,6 +191,18 @@ class ProfileListViewModel @Inject constructor(
         }
     }
 
+    fun setExportLockDevice(value: Boolean) {
+        _uiState.update { it.copy(exportLockDevice = value, exportError = null) }
+    }
+
+    fun setExportDeviceId(value: String) {
+        _uiState.update { it.copy(exportDeviceId = value.trim().take(80), exportError = null) }
+    }
+
+    fun useThisDeviceForExport() {
+        _uiState.update { it.copy(exportDeviceId = DeviceIdentity.id(context), exportError = null) }
+    }
+
     fun setExportNoteHtml(value: String) {
         _uiState.update { it.copy(exportNoteHtml = value.take(64 * 1024), exportError = null) }
     }
@@ -193,17 +212,22 @@ class ProfileListViewModel @Inject constructor(
         val profile = state.exportProfile ?: return
         if (state.exportUsePassword) {
             when {
-                state.exportPassword.length < 10 -> {
+                state.exportPassword.length < MIN_EXPORT_PASSWORD -> {
                     _uiState.update {
-                        it.copy(exportError = "La contraseña debe tener al menos 10 caracteres")
+                        it.copy(exportError = context.getString(R.string.profiles_msg_password_short))
                     }
                     return
                 }
                 state.exportPassword != state.exportPasswordConfirmation -> {
-                    _uiState.update { it.copy(exportError = "Las contraseñas no coinciden") }
+                    _uiState.update { it.copy(exportError = context.getString(R.string.export_password_mismatch)) }
                     return
                 }
             }
+        }
+
+        if (state.exportLockDevice && DeviceIdentity.normalize(state.exportDeviceId) == null) {
+            _uiState.update { it.copy(exportError = context.getString(R.string.nxt_invalid_device)) }
+            return
         }
 
         viewModelScope.launch {
@@ -215,12 +239,8 @@ class ProfileListViewModel @Inject constructor(
                 val options = IndividualExportOptions(
                     locked = state.exportLocked,
                     noteHtml = state.exportNoteHtml,
-                    protectionMode = if (state.exportUsePassword) {
-                        Gnx3ProtectionMode.PASSWORD
-                    } else {
-                        Gnx3ProtectionMode.APP_MANAGED
-                    },
-                    password = password
+                    password = password,
+                    deviceId = state.exportDeviceId.takeIf { state.exportLockDevice }
                 )
                 if (share) {
                     val file = jsonManager.exportIndividualToCache(profile, options)
@@ -235,14 +255,14 @@ class ProfileListViewModel @Inject constructor(
                     }
                 } else {
                     val uri = jsonManager.exportIndividualToDownloads(profile, options)
-                    check(uri != null) { "No se pudo guardar el archivo GNX3" }
+                    check(uri != null) { context.getString(R.string.profiles_msg_save_failed) }
                     _uiState.update {
                         it.copy(
                             exportInProgress = false,
                             exportProfile = null,
                             exportPassword = "",
                             exportPasswordConfirmation = "",
-                            snackbarMessage = "Configuración individual GNX3 guardada"
+                            snackbarMessage = context.getString(R.string.profiles_msg_saved)
                         )
                     }
                 }
@@ -251,7 +271,7 @@ class ProfileListViewModel @Inject constructor(
                     it.copy(
                         exportInProgress = false,
                         exportError = error.message?.take(160)
-                            ?: "No se pudo crear la configuración GNX3"
+                            ?: context.getString(R.string.profiles_msg_create_failed)
                     )
                 }
             } finally {
@@ -278,6 +298,8 @@ data class ProfileListUiState(
     val exportUsePassword: Boolean = false,
     val exportPassword: String = "",
     val exportPasswordConfirmation: String = "",
+    val exportLockDevice: Boolean = false,
+    val exportDeviceId: String = "",
     val exportNoteHtml: String = "",
     val exportInProgress: Boolean = false,
     val exportError: String? = null,
@@ -286,10 +308,13 @@ data class ProfileListUiState(
     val exportPasswordValid: Boolean
         get() = !exportUsePassword ||
             (
-                exportPassword.length >= 10 &&
+                exportPassword.length >= MIN_EXPORT_PASSWORD &&
                     exportPassword == exportPasswordConfirmation
                 )
 }
+
+/** Minimum password length accepted by the file protection module. */
+const val MIN_EXPORT_PASSWORD = 6
 
 enum class ProfileFilter(val label: String) {
     ALL("Todos"),

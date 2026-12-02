@@ -2,182 +2,222 @@ package com.ghostnexora.vpn.ui.screens.about
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.VpnLock
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ghostnexora.vpn.BuildConfig
-import com.ghostnexora.vpn.ui.theme.*
-
-// ══════════════════════════════════════════════════════════════════════════
-// ABOUT SCREEN
-// ══════════════════════════════════════════════════════════════════════════
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.ui.theme.BackgroundDark
+import com.ghostnexora.vpn.ui.theme.BorderSubtle
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.BrandViolet
+import com.ghostnexora.vpn.ui.theme.ControlShape
+import com.ghostnexora.vpn.ui.theme.Dimens
+import com.ghostnexora.vpn.ui.theme.SectionCard
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.Success
+import com.ghostnexora.vpn.ui.theme.SurfaceDim
+import com.ghostnexora.vpn.ui.theme.TextOnAccent
+import com.ghostnexora.vpn.ui.theme.TextPrimary
+import com.ghostnexora.vpn.ui.theme.TextSecondary
+import com.ghostnexora.vpn.ui.theme.TextTertiary
+import com.ghostnexora.vpn.ui.theme.Warning
 
 private const val GITHUB_URL   = "https://github.com/Gh0stDeveloper"
 private const val TELEGRAM_URL = "https://t.me/Gh0stDeveloper"
 private const val EMAIL        = "ghostnexora@gmail.com"
-private val APP_VERSION = BuildConfig.VERSION_NAME
 
 @Composable
-fun AboutScreen() {
+fun AboutScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
+    val emailSubject = stringResource(R.string.about_email_subject)
 
-    fun openUrl(url: String) {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        )
+    fun open(intent: Intent) {
+        runCatching { context.startActivity(intent) }
     }
 
-    fun openEmail() {
-        context.startActivity(
-            Intent(Intent.ACTION_SENDTO).apply {
-                data = Uri.parse("mailto:$EMAIL")
-                putExtra(Intent.EXTRA_SUBJECT, "Ghost Nexora VPN — Contact")
-            }
-        )
-    }
-
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(
+        title = stringResource(R.string.nav_about),
+        icon = Icons.Outlined.Info,
+        onBack = onBack
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundDark)
             .verticalScroll(rememberScrollState())
-            .padding(Dimens.ScreenPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXXL)
+            .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceSM),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
     ) {
-        Spacer(Modifier.height(Dimens.SpaceSM))
-
         AboutHeader()
-        ProjectDescriptionCard()
-        FeaturesCard()
-        DeveloperCard(
-            onGithub = { openUrl(GITHUB_URL) },
-            onTelegram = { openUrl(TELEGRAM_URL) },
-            onEmail = { openEmail() }
-        )
-        TechStackCard()
-        VersionCard()
+
+        SectionCard(
+            title = stringResource(R.string.about_project_title),
+            icon = Icons.Outlined.Info
+        ) {
+            Text(
+                stringResource(R.string.about_project_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+        }
+
+        SectionCard(
+            title = stringResource(R.string.about_capabilities_title),
+            icon = Icons.Outlined.VerifiedUser,
+            accent = Success
+        ) {
+            FeatureRow(Icons.Outlined.VpnLock, stringResource(R.string.about_feature_routing), stringResource(R.string.about_feature_routing_desc), BrandCyan)
+            FeatureRow(Icons.Outlined.Lock, stringResource(R.string.about_feature_profiles), stringResource(R.string.about_feature_profiles_desc), Success)
+            FeatureRow(Icons.Outlined.Sync, stringResource(R.string.about_feature_reconnect), stringResource(R.string.about_feature_reconnect_desc), Warning)
+            FeatureRow(Icons.Outlined.Terminal, stringResource(R.string.about_feature_logs), stringResource(R.string.about_feature_logs_desc), BrandViolet)
+        }
+
+        SectionCard(
+            title = stringResource(R.string.about_contact_title),
+            icon = Icons.Outlined.Person,
+            accent = BrandViolet
+        ) {
+            Text("Ghost Developer", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            ContactRow(Icons.Filled.Code, "GitHub", "@Gh0stDeveloper") {
+                open(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
+            }
+            ContactRow(Icons.AutoMirrored.Filled.Send, "Telegram", "@Gh0stDeveloper") {
+                open(Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM_URL)))
+            }
+            ContactRow(Icons.Filled.Email, stringResource(R.string.about_email), EMAIL) {
+                open(
+                    Intent(Intent.ACTION_SENDTO).apply {
+                        data = Uri.parse("mailto:$EMAIL")
+                        putExtra(Intent.EXTRA_SUBJECT, emailSubject)
+                    }
+                )
+            }
+        }
+
+        SectionCard(
+            title = stringResource(R.string.about_technology_title),
+            icon = Icons.Outlined.Widgets
+        ) {
+            TechChips(
+                listOf(
+                    "Kotlin", "Jetpack Compose", "Material 3", "Hilt", "Room", "DataStore",
+                    "JSch", "Xray Core", "NDK/CMake"
+                )
+            )
+        }
+
         Spacer(Modifier.height(Dimens.SpaceXXL))
+    }
     }
 }
 
 @Composable
 private fun AboutHeader() {
-    val transition = rememberInfiniteTransition(label = "about_header")
-    val glowAlpha by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.65f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "header_glow"
-    )
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.verticalGradient(listOf(BrandCyan.copy(alpha = 0.14f), BrandViolet.copy(alpha = 0.08f), Color.Transparent))
+            )
+            .border(1.dp, BrandCyan.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
+            .padding(vertical = Dimens.SpaceXXL, horizontal = Dimens.SpaceLG),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+    ) {
         Box(
             modifier = Modifier
-                .size(96.dp)
-                .shadow(24.dp, CircleShape, ambientColor = NeonCyan, spotColor = NeonCyan)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(NeonCyan.copy(alpha = glowAlpha), NeonBlue.copy(alpha = 0.3f), SurfaceDark)
-                    )
-                )
-                .border(1.dp, NeonCyan.copy(alpha = 0.8f), CircleShape),
+                .size(76.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(BrandCyan, BrandViolet))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.Security,
-                contentDescription = null,
-                tint = TextPrimary,
-                modifier = Modifier.size(48.dp)
-            )
+            Icon(Icons.Filled.Shield, contentDescription = null, tint = TextOnAccent, modifier = Modifier.size(40.dp))
         }
-        Spacer(Modifier.height(Dimens.SpaceLG))
         Text(
-            text = "Ghost Nexora VPN",
-            style = MaterialTheme.typography.headlineMedium,
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
         Text(
-            text = "Verified, encrypted Android tunneling",
+            stringResource(R.string.about_tagline),
             style = MaterialTheme.typography.bodyMedium,
-            color = NeonCyan
+            color = BrandCyan
+        )
+        Text(
+            stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(SurfaceDim)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary
         )
     }
 }
 
 @Composable
-private fun ProjectDescriptionCard() {
-    GhostCard(borderColor = BorderAccent) {
-        Text(
-            text = "ABOUT THE PROJECT",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.8.sp
-            ),
-            color = NeonCyan
-        )
-        Spacer(Modifier.height(Dimens.SpaceMD))
-        Text(
-            text = "Ghost Nexora VPN is a native Android VPN client built around verified outbound routing, encrypted profile storage, secure diagnostics, and modern SSH/Xray transports.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
-            textAlign = TextAlign.Start
-        )
-    }
-}
-
-@Composable
-private fun FeaturesCard() {
-    GhostCard {
-        Text(
-            text = "CORE CAPABILITIES",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.8.sp
-            ),
-            color = NeonCyan
-        )
-        Spacer(Modifier.height(Dimens.SpaceMD))
-        FeatureRow(Icons.Filled.VpnLock, "Verified VPN routing", "Outbound access is checked before reporting connected")
-        FeatureRow(Icons.Filled.Lock, "Encrypted profiles", "Android Keystore and authenticated encryption")
-        FeatureRow(Icons.Filled.Sync, "Protected reconnection", "Kill Switch and controlled recovery")
-        FeatureRow(Icons.Filled.Terminal, "Secure diagnostics", "Sanitized, filterable connection logs")
-    }
-}
-
-@Composable
-private fun FeatureRow(icon: ImageVector, title: String, subtitle: String) {
+private fun FeatureRow(icon: ImageVector, title: String, subtitle: String, accent: Color) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = Dimens.SpaceSM),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
-        Icon(icon, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(24.dp))
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(accent.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
@@ -186,46 +226,19 @@ private fun FeatureRow(icon: ImageVector, title: String, subtitle: String) {
 }
 
 @Composable
-private fun DeveloperCard(
-    onGithub: () -> Unit,
-    onTelegram: () -> Unit,
-    onEmail: () -> Unit
-) {
-    GhostCard {
-        Text(
-            text = "DEVELOPER AND CONTACT",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.8.sp
-            ),
-            color = NeonCyan
-        )
-        Spacer(Modifier.height(Dimens.SpaceMD))
-        Text("Ghost Developer", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-        Text("@Gh0stDeveloper", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Spacer(Modifier.height(Dimens.SpaceMD))
-        ContactButton(Icons.Filled.Code, "GitHub", "@Gh0stDeveloper", onGithub)
-        ContactButton(Icons.AutoMirrored.Filled.Send, "Telegram", "@Gh0stDeveloper", onTelegram)
-        ContactButton(Icons.Filled.Email, "Email", EMAIL, onEmail)
-    }
-}
-
-@Composable
-private fun ContactButton(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    onClick: () -> Unit
-) {
+private fun ContactRow(icon: ImageVector, label: String, value: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = Dimens.SpaceSM),
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .border(1.dp, BorderSubtle, ControlShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(Dimens.SpaceMD),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
-        Icon(icon, contentDescription = null, tint = NeonCyan)
+        Icon(icon, contentDescription = null, tint = BrandCyan)
         Column(Modifier.weight(1f)) {
             Text(label, color = TextPrimary, style = MaterialTheme.typography.bodyLarge)
             Text(value, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -234,40 +247,23 @@ private fun ContactButton(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TechStackCard() {
-    GhostCard {
-        Text(
-            text = "TECHNOLOGY",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.8.sp
-            ),
-            color = NeonCyan
-        )
-        Spacer(Modifier.height(Dimens.SpaceMD))
-        Text(
-            text = "Kotlin · Jetpack Compose · Material 3 · Hilt · Room · DataStore · Android Keystore · JSch · Xray Core · NDK/CMake",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
-        )
-    }
-}
-
-@Composable
-private fun VersionCard() {
-    GhostCard(borderColor = NeonGreen.copy(alpha = 0.35f)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Filled.Verified, contentDescription = null, tint = NeonGreen)
-            Spacer(Modifier.width(Dimens.SpaceMD))
-            Column(Modifier.weight(1f)) {
-                Text("Installed version", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text(APP_VERSION, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-            }
-            Text("Build ${BuildConfig.VERSION_CODE}", color = NeonGreen, style = MaterialTheme.typography.labelMedium)
+private fun TechChips(items: List<String>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        items.forEach { item ->
+            Text(
+                item,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(BrandViolet.copy(alpha = 0.1f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = BrandViolet
+            )
         }
     }
 }

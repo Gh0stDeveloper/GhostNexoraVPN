@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.ui.screens.history
 
+import com.ghostnexora.vpn.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostnexora.vpn.data.model.LogEntry
@@ -17,7 +20,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
-    private val repository: ProfileRepository
+    private val repository: ProfileRepository,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _selectedProfileId = MutableStateFlow<String?>(null)
@@ -45,11 +49,11 @@ class HistoryViewModel @Inject constructor(
         selectedProfileId
     ) { allProfiles, profileId ->
         when (profileId) {
-            null -> "Todos los perfiles"
-            else -> allProfiles.firstOrNull { it.id == profileId }?.name?.ifBlank { "Sin nombre" }
-                ?: "Perfil eliminado"
+            null -> context.getString(R.string.history_all_profiles)
+            else -> allProfiles.firstOrNull { it.id == profileId }?.name?.ifBlank { context.getString(R.string.profile_unnamed) }
+                ?: context.getString(R.string.history_deleted_profile)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "Todos los perfiles")
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), context.getString(R.string.history_all_profiles))
 
     fun selectProfile(profileId: String?) {
         _selectedProfileId.value = profileId

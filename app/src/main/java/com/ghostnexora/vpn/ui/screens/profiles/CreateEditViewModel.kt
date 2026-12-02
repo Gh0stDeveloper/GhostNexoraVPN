@@ -1,14 +1,22 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
+import com.ghostnexora.vpn.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostnexora.vpn.data.model.ConnectionMode
+import com.ghostnexora.vpn.data.model.Hysteria2Options
 import com.ghostnexora.vpn.data.model.ProxyConfig
+import com.ghostnexora.vpn.data.model.ShadowsocksCipher
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.VpnProfile
+import com.ghostnexora.vpn.data.model.XrayOptions
+import com.ghostnexora.vpn.data.model.XraySecurity
 import com.ghostnexora.vpn.data.repository.ProfileRepository
 import com.ghostnexora.vpn.security.HtmlNoteSanitizer
 import com.ghostnexora.vpn.util.PayloadEngine
+import com.ghostnexora.vpn.util.ProtocolLinkParser
 import com.ghostnexora.vpn.util.isValidHost
 import com.ghostnexora.vpn.util.isValidPort
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,11 +25,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
 class CreateEditViewModel @Inject constructor(
-    private val repository: ProfileRepository
+    private val repository: ProfileRepository,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateEditUiState())
@@ -35,174 +45,207 @@ class CreateEditViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val profile = repository.getProfileById(profileId)
-            if (profile != null) {
-                if (profile.isLocked) {
-                    _uiState.update {
-                        it.copy(
-                            isEditMode = true,
-                            isLoading = false,
-                            isLockedProfile = true,
-                            profileId = profile.id,
-                            name = profile.name,
-                            error = "El creador bloqueó la edición y visualización de esta configuración"
-                        )
-                    }
-                    return@launch
-                }
+            if (profile == null) {
+                _uiState.update { it.copy(isLoading = false, error = context.getString(R.string.editor_err_not_found)) }
+                return@launch
+            }
+            if (profile.isLocked) {
                 _uiState.update {
                     it.copy(
                         isEditMode = true,
                         isLoading = false,
+                        isLockedProfile = true,
                         profileId = profile.id,
                         name = profile.name,
-                        host = profile.host,
-                        port = profile.port.toString(),
-                        username = profile.username,
-                        password = profile.password,
-                        method = profile.method,
-                        connectionMode = profile.connectionMode,
-                        sslEnabled = profile.sslEnabled,
-                        sni = profile.sni,
-                        tlsVerificationMode = profile.selectedTlsVerificationMode.id,
-                        payload = profile.payload,
-                        proxyHost = profile.proxy.host,
-                        proxyPort = profile.proxy.port.takeIf { p -> p > 0 }?.toString() ?: "",
-                        proxyType = profile.proxy.type,
-                        tags = profile.tagsRaw,
-                        noteHtml = profile.displayNoteHtml,
-                        enabled = profile.enabled
+                        error = context.getString(R.string.editor_err_locked_view)
                     )
                 }
-            } else {
-                _uiState.update { it.copy(isLoading = false, error = "Perfil no encontrado") }
+                return@launch
+            }
+            _uiState.update {
+                it.withProfile(profile).copy(
+                    isEditMode = true,
+                    isLoading = false,
+                    profileId = profile.id,
+                    name = profile.name,
+                    tags = profile.tagsRaw,
+                    noteHtml = profile.displayNoteHtml,
+                    enabled = profile.enabled
+                )
             }
         }
     }
 
+    /**
+     * Fills the editor from a share link (vless://, vmess://, trojan://,
+     * hysteria2://, ss://, ssh://) or an Xray JSON outbound. The profile
+     * identity, tags and note being edited are preserved.
+     */
+    fun applyLink(text: String): Boolean {
+        val profile = runCatching { ProtocolLinkParser.parseText(text).firstOrNull() }.getOrNull()
+        if (profile == null) {
+            _uiState.update { it.copy(error = context.getString(R.string.editor_err_link)) }
+            return false
+        }
+        _uiState.update {
+            it.withProfile(profile).copy(
+                name = it.name.ifBlank { profile.name },
+                message = context.getString(R.string.editor_msg_link_loaded),
+                nameError = null,
+                hostError = null,
+                portError = null
+            )
+        }
+        return true
+    }
+
     fun onNameChange(v: String) = _uiState.update { it.copy(name = v, nameError = null) }
-    fun onHostChange(v: String) = _uiState.update { it.copy(host = v, hostError = null) }
-    fun onPortChange(v: String) = _uiState.update { it.copy(port = v, portError = null) }
+    fun onHostChange(v: String) = _uiState.update { it.copy(host = v.trim(), hostError = null) }
+    fun onPortChange(v: String) = _uiState.update { it.copy(port = v.filter(Char::isDigit).take(5), portError = null) }
     fun onUsernameChange(v: String) = _uiState.update { it.copy(username = v) }
     fun onPasswordChange(v: String) = _uiState.update { it.copy(password = v) }
+    fun generateUuid() = _uiState.update { it.copy(username = UUID.randomUUID().toString()) }
 
     fun onConnectionModeChange(mode: ConnectionMode) {
         _uiState.update {
-            val nextTags = when (mode) {
-                ConnectionMode.V2RAY -> it.tags.ifBlank { "vless,v2ray" }
-                ConnectionMode.TROJAN -> it.tags.ifBlank { "trojan" }
-                ConnectionMode.UDP -> it.tags.ifBlank { "hysteria2,udp" }
-                else -> it.tags
+            val previous = it.selectedMode
+            val payload = when {
+                mode == previous -> it.payload
+                payloadKind(mode) == payloadKind(previous) -> it.payload
+                mode == ConnectionMode.SHADOWSOCKS -> ShadowsocksCipher.AES_256_GCM.id
+                else -> ""
+            }
+            val xray = if (mode == ConnectionMode.TROJAN && it.xray.security == XraySecurity.NONE) {
+                it.xray.copy(security = XraySecurity.TLS)
+            } else {
+                it.xray
             }
             it.copy(
                 connectionMode = mode.id,
                 method = mode.family,
-                sslEnabled = if (mode == ConnectionMode.V2RAY) true else mode.usesTls,
+                sslEnabled = mode.usesTls,
                 proxyType = if (mode.requiresProxy && it.proxyType.isBlank()) "http" else it.proxyType,
-                tags = nextTags,
+                payload = payload,
+                xray = xray,
                 error = null
             )
         }
     }
 
-    fun onSslChange(v: Boolean) = _uiState.update { it.copy(sslEnabled = v) }
-    fun onSniChange(v: String) = _uiState.update { it.copy(sni = v) }
+    fun onSniChange(v: String) = _uiState.update { it.copy(sni = v.trim()) }
     fun onCustomSniCompatibilityChange(enabled: Boolean) = _uiState.update {
         it.copy(
-            tlsVerificationMode = if (enabled) {
-                TlsVerificationMode.CUSTOM_SNI.id
-            } else {
-                TlsVerificationMode.STRICT.id
-            },
+            tlsVerificationMode = if (enabled) TlsVerificationMode.CUSTOM_SNI.id else TlsVerificationMode.STRICT.id,
             error = null
         )
     }
     fun onPayloadChange(v: String) = _uiState.update { it.copy(payload = v, error = null) }
-    fun onProxyHostChange(v: String) = _uiState.update { it.copy(proxyHost = v) }
-    fun onProxyPortChange(v: String) = _uiState.update { it.copy(proxyPort = v) }
+    fun onProxyHostChange(v: String) = _uiState.update { it.copy(proxyHost = v.trim()) }
+    fun onProxyPortChange(v: String) = _uiState.update { it.copy(proxyPort = v.filter(Char::isDigit).take(5)) }
     fun onProxyTypeChange(v: String) = _uiState.update { it.copy(proxyType = v) }
     fun onTagsChange(v: String) = _uiState.update { it.copy(tags = v) }
-    fun onNoteHtmlChange(v: String) =
-        _uiState.update { it.copy(noteHtml = v.take(64 * 1024)) }
+    fun onNoteHtmlChange(v: String) = _uiState.update { it.copy(noteHtml = v.take(64 * 1024)) }
     fun onEnabledChange(v: Boolean) = _uiState.update { it.copy(enabled = v) }
     fun togglePasswordVisible() = _uiState.update { it.copy(passwordVisible = !it.passwordVisible) }
     fun toggleAdvancedSection() = _uiState.update { it.copy(showAdvanced = !it.showAdvanced) }
     fun clearError() = _uiState.update { it.copy(error = null) }
+    fun clearMessage() = _uiState.update { it.copy(message = null) }
+
+    fun updateXray(transform: (XrayOptions) -> XrayOptions) =
+        _uiState.update { it.copy(xray = transform(it.xray), error = null) }
+
+    fun updateHysteria(transform: (Hysteria2Options) -> Hysteria2Options) =
+        _uiState.update { it.copy(hysteria = transform(it.hysteria), error = null) }
 
     private fun validate(): Boolean {
         val s = _uiState.value
         val mode = s.selectedMode
-        var error: String? = null
         var nameError: String? = null
         var hostError: String? = null
         var portError: String? = null
 
-        if (s.name.isBlank()) nameError = "El nombre es obligatorio"
+        if (s.name.isBlank()) nameError = context.getString(R.string.editor_err_name)
         if (s.host.isBlank()) {
-            hostError = "El host es obligatorio"
+            hostError = context.getString(R.string.editor_err_host)
         } else if (!s.host.trim().isValidHost()) {
-            hostError = "Host inválido (dominio o IP)"
+            hostError = context.getString(R.string.editor_err_host_invalid)
         }
         if (s.port.isBlank() || !s.port.isValidPort()) {
-            portError = "Puerto inválido (1–65535)"
+            portError = context.getString(R.string.editor_err_port)
         }
 
-        when {
-            mode.isSsh && s.username.isBlank() -> error = "El usuario SSH es obligatorio"
-            mode.isSsh && s.password.isBlank() -> error = "La contraseña SSH es obligatoria"
-            mode == ConnectionMode.V2RAY && s.username.isBlank() -> error = "V2Ray requiere UUID / User ID"
-            mode == ConnectionMode.TROJAN && s.password.isBlank() -> error = "Trojan requiere contraseña"
-            mode == ConnectionMode.UDP && s.password.isBlank() -> error = "UDP/Hysteria2 requiere contraseña o auth"
+        var error: String? = when {
+            mode == ConnectionMode.DNSTT && runCatching {
+                com.ghostnexora.vpn.tunnel.DnsTunnelProfile.parse(s.payload)
+            }.isFailure -> context.getString(R.string.editor_err_dnstt)
+            mode.isTlsProxy && s.password.isNotEmpty() && s.username.isBlank() -> context.getString(R.string.editor_err_proxy_user)
+            mode.isSsh && s.username.isBlank() -> context.getString(R.string.editor_err_ssh_user)
+            mode.isSsh && s.password.isBlank() -> context.getString(R.string.editor_err_ssh_password)
+            mode == ConnectionMode.V2RAY && s.username.isBlank() -> context.getString(R.string.editor_err_uuid)
+            mode == ConnectionMode.V2RAY && !isValidXrayId(s.username.trim()) ->
+                context.getString(R.string.editor_err_uuid_format)
+            mode == ConnectionMode.SHADOWSOCKS && ShadowsocksCipher.fromId(s.payload)?.accepts(s.password) != true ->
+                context.getString(R.string.editor_err_shadowsocks)
+            mode == ConnectionMode.TROJAN && s.password.isBlank() -> context.getString(R.string.editor_err_trojan_password)
+            mode == ConnectionMode.UDP && s.password.isBlank() -> context.getString(R.string.editor_err_hy2_auth)
+            else -> null
         }
 
-        if (error == null && mode.requiresSni && s.sni.isBlank()) {
-            error = "El modo seleccionado requiere un SNI"
-        }
         if (error == null && mode == ConnectionMode.V2RAY) {
-            when {
-                !s.isVmess && !s.sslEnabled && !s.isReality ->
-                    error = "VLESS debe usar TLS o Reality para mantener el transporte cifrado"
-
-                (s.sslEnabled || s.isReality) && s.sni.isBlank() ->
-                    error = "V2Ray con TLS/Reality requiere SNI"
-            }
+            error = s.xray.validationError(sni = s.sni)?.let { context.getString(it) }
+                ?: if (s.xray.security == XraySecurity.TLS && s.sni.isBlank() && s.host.looksLikeIp()) {
+                    context.getString(R.string.editor_err_tls_ip_sni)
+                } else {
+                    null
+                }
+        }
+        if (error == null && mode == ConnectionMode.TROJAN) {
+            error = s.xray.validationError(sni = s.sni, trojan = true)?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.UDP) {
+            error = s.hysteria.validationError()?.let { context.getString(it) }
+        }
+        if (error == null && mode.requiresSni && s.sni.isBlank()) {
+            error = context.getString(R.string.editor_err_sni)
         }
         if (error == null && mode.requiresProxy) {
             error = when {
-                s.proxyHost.isBlank() -> "El modo seleccionado requiere proxy"
-                s.proxyPort.isBlank() -> "El puerto del proxy es obligatorio"
-                !s.proxyPort.isValidPort() -> "Puerto de proxy inválido"
+                s.proxyHost.isBlank() -> context.getString(R.string.editor_err_proxy)
+                s.proxyPort.isBlank() -> context.getString(R.string.editor_err_proxy_port)
+                !s.proxyPort.isValidPort() -> context.getString(R.string.editor_err_proxy_port_invalid)
                 else -> null
             }
         }
         if (error == null && mode.requiresPayload) {
             val validation = PayloadEngine.validate(s.payload)
-            if (!validation.isValid) {
-                error = validation.errors.joinToString(" · ")
-            }
+            if (!validation.isValid) error = validation.errors.joinToString(" · ")
         }
 
         _uiState.update {
-            it.copy(
-                nameError = nameError,
-                hostError = hostError,
-                portError = portError,
-                error = error
-            )
+            it.copy(nameError = nameError, hostError = hostError, portError = portError, error = error)
         }
         return nameError == null && hostError == null && portError == null && error == null
     }
 
     fun save() {
         if (_uiState.value.isLockedProfile) {
-            _uiState.update {
-                it.copy(error = "Las configuraciones bloqueadas no se pueden editar")
-            }
+            _uiState.update { it.copy(error = context.getString(R.string.editor_err_locked_edit)) }
             return
         }
         if (!validate()) return
 
         val s = _uiState.value
         val mode = s.selectedMode
+        val payload = when (mode) {
+            ConnectionMode.V2RAY -> s.xray.encode()
+            ConnectionMode.TROJAN -> s.xray.encode(trojan = true)
+            ConnectionMode.UDP -> s.hysteria.encode()
+            else -> s.payload.trim()
+        }
+        val sslEnabled = when (mode) {
+            ConnectionMode.V2RAY -> s.xray.security != XraySecurity.NONE
+            else -> mode.usesTls
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
 
@@ -212,13 +255,13 @@ class CreateEditViewModel @Inject constructor(
                 host = s.host.trim(),
                 port = s.port.toIntOrNull() ?: 443,
                 username = s.username.trim(),
-                password = s.password.trim(),
+                password = if (mode == ConnectionMode.SHADOWSOCKS || mode.isTlsProxy) s.password else s.password.trim(),
                 method = mode.family,
                 connectionMode = mode.id,
-                sslEnabled = if (mode == ConnectionMode.V2RAY) s.sslEnabled else mode.usesTls,
+                sslEnabled = sslEnabled,
                 sni = s.sni.trim(),
                 tlsVerificationMode = TlsVerificationMode.fromStored(s.tlsVerificationMode).id,
-                payload = s.payload.trim(),
+                payload = payload,
                 proxy = ProxyConfig(
                     host = s.proxyHost.trim(),
                     port = s.proxyPort.toIntOrNull() ?: 0,
@@ -234,20 +277,63 @@ class CreateEditViewModel @Inject constructor(
             )
 
             runCatching {
-                if (s.isEditMode) repository.updateProfile(profile)
-                else repository.saveProfile(profile)
+                if (s.isEditMode) repository.updateProfile(profile) else repository.saveProfile(profile)
             }.onSuccess {
                 _uiState.update { it.copy(isSaving = false, savedSuccessfully = true) }
             }.onFailure { error ->
                 _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        error = error.message?.take(160) ?: "No se pudo guardar el perfil"
-                    )
+                    it.copy(isSaving = false, error = error.message?.take(160) ?: context.getString(R.string.editor_err_save))
                 }
             }
         }
     }
+
+    private fun payloadKind(mode: ConnectionMode): String = when {
+        mode.isSsh -> "ssh"
+        mode == ConnectionMode.SHADOWSOCKS -> "shadowsocks"
+        mode == ConnectionMode.DNSTT -> "dnstt"
+        else -> "none"
+    }
+
+    /** Xray accepts a canonical UUID or a 1–30 byte string mapped to a UUID. */
+    private fun isValidXrayId(value: String): Boolean =
+        value.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) ||
+            value.toByteArray(Charsets.UTF_8).size in 1..30
+
+    private fun String.looksLikeIp(): Boolean =
+        matches(Regex("""\d{1,3}(\.\d{1,3}){3}""")) || contains(':')
+}
+
+/** Copies the connection fields of [profile] into the editor state. */
+private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiState {
+    val mode = profile.selectedMode
+    return copy(
+        host = profile.host,
+        port = profile.port.toString(),
+        username = profile.username,
+        password = profile.password,
+        method = profile.method,
+        connectionMode = mode.id,
+        sslEnabled = profile.sslEnabled,
+        sni = profile.sni,
+        tlsVerificationMode = profile.selectedTlsVerificationMode.id,
+        payload = if (mode == ConnectionMode.V2RAY || mode == ConnectionMode.TROJAN || mode == ConnectionMode.UDP) {
+            ""
+        } else {
+            profile.payload
+        },
+        proxyHost = profile.proxy.host,
+        proxyPort = profile.proxy.port.takeIf { p -> p > 0 }?.toString() ?: "",
+        proxyType = profile.proxy.type,
+        xray = when (mode) {
+            ConnectionMode.V2RAY -> XrayOptions.parse(profile.payload, profile.tags, profile.sslEnabled)
+            ConnectionMode.TROJAN -> XrayOptions.parse(profile.payload, sslEnabled = true).let { options ->
+                if (options.security == XraySecurity.NONE) options.copy(security = XraySecurity.TLS) else options
+            }
+            else -> xray
+        },
+        hysteria = if (mode == ConnectionMode.UDP) Hysteria2Options.parse(profile.payload) else hysteria
+    )
 }
 
 data class CreateEditUiState(
@@ -257,6 +343,7 @@ data class CreateEditUiState(
     val isLockedProfile: Boolean = false,
     val savedSuccessfully: Boolean = false,
     val error: String? = null,
+    val message: String? = null,
     val profileId: String = VpnProfile.empty().id,
     val name: String = "",
     val host: String = "",
@@ -272,6 +359,8 @@ data class CreateEditUiState(
     val proxyHost: String = "",
     val proxyPort: String = "",
     val proxyType: String = "",
+    val xray: XrayOptions = XrayOptions(),
+    val hysteria: Hysteria2Options = Hysteria2Options(),
     val tags: String = "",
     val noteHtml: String = "",
     val enabled: Boolean = true,
@@ -281,16 +370,10 @@ data class CreateEditUiState(
     val hostError: String? = null,
     val portError: String? = null
 ) {
-    val title: String get() = if (isEditMode) "Editar Perfil" else "Nuevo Perfil"
     val hasErrors: Boolean get() = nameError != null || hostError != null || portError != null
     val selectedMode: ConnectionMode get() = ConnectionMode.fromStored(connectionMode, method, sslEnabled)
     val selectedTlsVerificationMode: TlsVerificationMode
         get() = TlsVerificationMode.fromStored(tlsVerificationMode)
-    val isVmess: Boolean
-        get() = tags.split(',').any { it.trim().equals("vmess", ignoreCase = true) } ||
-            payload.contains("protocol=vmess", ignoreCase = true)
-    val isReality: Boolean
-        get() = payload.contains("security=reality", ignoreCase = true)
 }
 
 val PROXY_TYPES = listOf("", "http", "socks5")

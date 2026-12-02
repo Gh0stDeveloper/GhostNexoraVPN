@@ -11,19 +11,19 @@ import androidx.compose.ui.unit.dp
 
 val GhostShapes = Shapes(
     // Chips, badges, elementos pequeños
-    extraSmall = RoundedCornerShape(4.dp),
+    extraSmall = RoundedCornerShape(8.dp),
 
     // Botones, campos de texto
-    small = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(14.dp),
 
     // Tarjetas de perfil, dialogs pequeños
-    medium = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
 
     // Tarjetas principales, drawers
-    large = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(28.dp),
 
     // Bottom sheets, modals grandes
-    extraLarge = RoundedCornerShape(24.dp)
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 // ── Formas custom adicionales ─────────────────────────────────────────────
@@ -32,7 +32,7 @@ val GhostShapes = Shapes(
 val CircularShape = RoundedCornerShape(50)
 
 /** Tarjeta de perfil activo */
-val ProfileCardShape = RoundedCornerShape(16.dp)
+val ProfileCardShape = RoundedCornerShape(24.dp)
 
 /** Burbuja de estado flotante */
 val BubbleShape = RoundedCornerShape(
@@ -43,10 +43,10 @@ val BubbleShape = RoundedCornerShape(
 )
 
 /** Snackbar personalizado */
-val SnackbarShape = RoundedCornerShape(12.dp)
+val SnackbarShape = RoundedCornerShape(16.dp)
 
 /** Tag/chip de perfil */
 val TagShape = RoundedCornerShape(50)
 
 /** Campo de texto en formularios */
-val InputFieldShape = RoundedCornerShape(10.dp)
+val InputFieldShape = RoundedCornerShape(18.dp)

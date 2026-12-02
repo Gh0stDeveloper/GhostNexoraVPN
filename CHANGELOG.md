@@ -2,6 +2,91 @@
 
 All notable changes to Ghost Nexora VPN are documented here. The project follows semantic versioning for public releases, while draft PR builds may contain a newer internal `versionCode` before release.
 
+## 1.0.69
+
+### Package
+
+- The application ID is now `com.nexora.tunnel`. Android treats it as a new
+  app: installations of `com.ghostnexora.vpn` do not update in place. Export
+  profiles from the old app, install the new one and import them. GNX3 files
+  protected by the old app key still import.
+
+### Added
+
+- `.nxt` configuration files sealed by a Rust library: built-in application
+  key split into masked fragments, optional password (Argon2id, never stored)
+  and optional device ID lock (HWID). The device ID is shown in Settings with
+  a copy button. Older `.gnx` files are still imported.
+- In-app language screen (system, Spanish, English) that applies the change
+  without opening Android settings.
+- Branded splash screen.
+- Import from other apps: .gnx, JSON and text files can be opened or shared
+  from WhatsApp, Telegram or a file manager, and vless://, vmess://,
+  trojan://, ss:// and hysteria2:// links open the app. The Import screen
+  shows the preview and nothing is saved without confirmation.
+- Personalization settings: AMOLED black theme, five accent colors and an
+  option to turn off animations.
+
+### Changed
+
+- The app is now called Nexora Tunnel VPN.
+- Logs are shown as cards with a level icon, colored label and time; the
+  server message has its own card.
+- Redesigned VPN notification: localized texts, state color, connection
+  timer, expanded details and Disconnect/Open actions.
+- The SSH method is chosen from a sheet that shows the components (SSH,
+  SSL/TLS, Payload, Proxy) of each method.
+- Decorative background shapes drift slowly (static when animations are off).
+- Screenshots and screen recording are no longer blocked.
+
+### Fixed
+
+- Text styles no longer force a white color, which made labels unreadable on
+  light accent buttons.
+
+- Tonal Material 3 redesign: layered gray surfaces without outlines, large
+  headers with icon and chip, a floating pill navigation bar, static
+  decorative background shapes, highlighted switch rows and pill buttons.
+- Navigation uses a short cross-fade instead of sliding screens, and no
+  transition at all when animations are off.
+- Removed every mention of the encryption algorithms from the interface.
+- New interface: coherent AMOLED palette with a cyan/violet brand accent,
+  shared form components, bottom navigation for Home, Profiles, Logs and
+  Settings, and a redesigned Dashboard with an animated connection control,
+  session timer, traffic chart and DNS switch.
+- Screens that have their own top bar no longer render a second global one.
+- Redesigned Import (file, QR and clipboard source tiles), Export (protection
+  options as selectable cards), History (event timeline with counters), Apps
+  (segmented mode selector and app cards), About, Compatibility and
+  Documentation with the shared components.
+- Profiles, Settings and Logs no longer show a back arrow now that they are
+  bottom navigation tabs. Documentation gained one because it had no way back.
+- Every screen, dialog, component, ViewModel message and editor validation
+  error now comes from string resources with Spanish and English versions;
+  Settings and the update dialog were English-only before.
+- Rebuilt the profile editor around protocol families with typed fields.
+  V2Ray now has explicit VLESS/VMess, transport, TLS/REALITY, uTLS
+  fingerprint, XTLS Vision, gRPC, XHTTP and advanced options instead of a free
+  text field, and the protocol no longer depends on tags. Trojan and
+  Hysteria2 gained their transport, obfuscation, bandwidth and port-hopping
+  fields. Share links can be pasted into the editor to fill it.
+- `gradle/libs.versions.toml` is the single source of plugin and library
+  versions.
+
+### Fixed
+
+- Switching an SSH payload profile to V2Ray no longer reuses the HTTP payload
+  as Xray options.
+- REALITY profiles without a fingerprint now default to `chrome`, REALITY on
+  unsupported transports and XTLS Vision outside raw TCP are rejected with a
+  clear message, and TCP HTTP obfuscation sends its Host header and path.
+- The server field accepts IPv6 addresses and rejects out-of-range IPv4 octets.
+
+### Removed
+
+- Tracked Gradle caches, build output and `local.properties`.
+- The unused legacy `XrayConfigFactory`.
+
 ## 1.0.53
 
 ### Fixed

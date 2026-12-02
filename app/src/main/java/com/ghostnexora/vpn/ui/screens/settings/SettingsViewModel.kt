@@ -1,5 +1,6 @@
 package com.ghostnexora.vpn.ui.screens.settings
 
+import com.ghostnexora.vpn.R
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -47,10 +48,9 @@ class SettingsViewModel @Inject constructor(
                 repository.autoReconnect,
                 repository.killSwitch,
                 repository.floatingWindow,
-                repository.notifications,
-                repository.reconnectOnBoot
-            ) { reconnect, killSwitch, floating, notifications, boot ->
-                SettingsSnapshot(reconnect, killSwitch, floating, notifications, boot)
+                repository.notifications
+            ) { reconnect, killSwitch, floating, notifications ->
+                SettingsSnapshot(reconnect, killSwitch, floating, notifications)
             }.combine(repository.logsMaxEntries) { snapshot, maxLogs ->
                 snapshot to maxLogs
             }.combine(repository.isFirstLaunch) { pair, firstLaunch ->
@@ -62,7 +62,6 @@ class SettingsViewModel @Inject constructor(
                     killSwitch = snapshot.killSwitch,
                     floatingWindow = snapshot.floatingWindow,
                     notifications = snapshot.notifications,
-                    reconnectOnBoot = snapshot.reconnectOnBoot,
                     logsMaxEntries = maxLogs,
                     networkPreferences = networkPreferences,
                     permissionStatus = PermissionHelper.permissionStatus(context),
@@ -82,38 +81,41 @@ class SettingsViewModel @Inject constructor(
     fun toggleKillSwitch() = viewModelScope.launch { repository.setKillSwitch(!_uiState.value.killSwitch) }
     fun toggleFloatingWindow() = viewModelScope.launch { repository.setFloatingWindow(!_uiState.value.floatingWindow) }
     fun toggleNotifications() = viewModelScope.launch { repository.setNotifications(!_uiState.value.notifications) }
-    fun toggleReconnectOnBoot() = viewModelScope.launch { repository.setReconnectOnBoot(!_uiState.value.reconnectOnBoot) }
 
     fun setIpMode(value: IpMode) = viewModelScope.launch {
         repository.setIpMode(value)
-        _uiState.update { it.copy(snackbarMessage = "IP mode updated to ${value.label}") }
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_ip_mode, value.label)) }
     }
 
     fun setTunMtu(value: Int) = viewModelScope.launch {
         repository.setTunMtu(value)
-        _uiState.update { it.copy(snackbarMessage = "TUN MTU updated to ${value.coerceIn(1280, 1500)}") }
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_mtu, value.coerceIn(1280, 1500))) }
+    }
+
+    fun setVpnDnsEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setVpnDnsEnabled(enabled)
     }
 
     fun setDnsMode(value: DnsMode) = viewModelScope.launch {
         repository.setDnsMode(value)
-        _uiState.update { it.copy(snackbarMessage = "DNS updated to ${value.label}") }
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_dns, value.label)) }
     }
 
     fun setCustomDns(primary: String, secondary: String) = viewModelScope.launch {
         val first = primary.trim()
         val second = secondary.trim()
         if (first.isBlank()) {
-            _uiState.update { it.copy(snackbarMessage = "Primary DNS cannot be empty") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_dns_empty)) }
             return@launch
         }
         repository.setCustomDns(first, second)
         repository.setDnsMode(DnsMode.CUSTOM)
-        _uiState.update { it.copy(snackbarMessage = "Custom DNS saved") }
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_dns_saved)) }
     }
 
     fun setReconnectMaxAttempts(value: Int) = viewModelScope.launch {
         repository.setReconnectMaxAttempts(value)
-        _uiState.update { it.copy(snackbarMessage = "Reconnect limit updated") }
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_reconnect)) }
     }
 
     fun runDiagnostics() {
@@ -123,13 +125,13 @@ class SettingsViewModel @Inject constructor(
             val profile = profileId.takeIf(String::isNotBlank)?.let { repository.getProfileById(it) }
                 ?: repository.getLastUsedProfile()
             if (profile == null) {
-                _uiState.update { it.copy(snackbarMessage = "Select or connect a profile before running diagnostics") }
+                _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_select_profile)) }
                 return@launch
             }
             if (profile.isLocked) {
                 _uiState.update {
                     it.copy(
-                        snackbarMessage = "El diagnóstico independiente está deshabilitado para configuraciones bloqueadas"
+                        snackbarMessage = context.getString(R.string.settings_msg_locked_diag)
                     )
                 }
                 return@launch
@@ -145,7 +147,7 @@ class SettingsViewModel @Inject constructor(
                 it.copy(
                     diagnosticRunning = false,
                     diagnosticReport = report,
-                    snackbarMessage = if (report.successful) "Diagnostics passed" else "Diagnostics found a connection problem"
+                    snackbarMessage = if (report.successful) context.getString(R.string.settings_msg_diag_ok) else context.getString(R.string.settings_msg_diag_fail)
                 )
             }
         }
@@ -160,14 +162,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.setLogsMaxEntries(clamped)
             repository.trimLogs(clamped)
-            _uiState.update { it.copy(logsMaxEntries = clamped, snackbarMessage = "Limit updated to $clamped") }
+            _uiState.update { it.copy(logsMaxEntries = clamped, snackbarMessage = context.getString(R.string.settings_msg_limit, clamped)) }
         }
     }
 
     fun clearLogs() {
         viewModelScope.launch {
             repository.clearLogs()
-            _uiState.update { it.copy(snackbarMessage = "Logs deleted") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.settings_msg_logs_deleted)) }
         }
     }
 
@@ -181,9 +183,9 @@ class SettingsViewModel @Inject constructor(
             it.copy(
                 knownHostCount = knownHostStore.count(),
                 snackbarMessage = if (cleared) {
-                    "Trusted SSH fingerprints removed"
+                    context.getString(R.string.settings_msg_ssh_cleared)
                 } else {
-                    "Could not clear the trusted SSH store"
+                    context.getString(R.string.settings_msg_ssh_clear_failed)
                 }
             )
         }
@@ -207,8 +209,7 @@ private data class SettingsSnapshot(
     val autoReconnect: Boolean,
     val killSwitch: Boolean,
     val floatingWindow: Boolean,
-    val notifications: Boolean,
-    val reconnectOnBoot: Boolean
+    val notifications: Boolean
 )
 
 data class SettingsUiState(
@@ -216,12 +217,10 @@ data class SettingsUiState(
     val killSwitch: Boolean = true,
     val floatingWindow: Boolean = false,
     val notifications: Boolean = true,
-    val reconnectOnBoot: Boolean = false,
     val logsMaxEntries: Int = 500,
     val networkPreferences: NetworkPreferences = NetworkPreferences(),
     val knownHostCount: Int = 0,
     val permissionStatus: PermissionStatus = PermissionStatus(
-        vpn = false,
         overlay = false,
         notification = false,
         battery = false

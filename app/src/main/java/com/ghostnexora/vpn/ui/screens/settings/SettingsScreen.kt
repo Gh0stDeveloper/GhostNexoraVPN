@@ -7,6 +7,57 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import com.ghostnexora.vpn.util.AppLanguage
+import com.ghostnexora.vpn.util.DeviceIdentity
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ghostnexora.vpn.ui.theme.AccentColor
+import com.ghostnexora.vpn.ui.theme.BannerTone
+import com.ghostnexora.vpn.ui.theme.ControlShape
+import com.ghostnexora.vpn.ui.theme.HeaderChip
+import com.ghostnexora.vpn.ui.theme.HeaderAction
+import com.ghostnexora.vpn.ui.theme.SurfaceVariant
+import androidx.compose.material.icons.filled.Menu
+import com.ghostnexora.vpn.ui.theme.InfoBanner
+import com.ghostnexora.vpn.ui.theme.NavRow
+import com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+import com.ghostnexora.vpn.ui.theme.PrimaryContainer
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.SuccessDim
+import com.ghostnexora.vpn.ui.theme.SurfaceDim
+import com.ghostnexora.vpn.ui.theme.UiPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +97,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.ghostnexora.vpn.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +111,7 @@ import com.ghostnexora.vpn.data.model.DnsMode
 import com.ghostnexora.vpn.data.model.IpMode
 import com.ghostnexora.vpn.data.model.NetworkPreferences
 import com.ghostnexora.vpn.diagnostics.DiagnosticStatus
+import com.ghostnexora.vpn.ui.theme.NeonRed
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.Dimens
 import com.ghostnexora.vpn.ui.theme.GhostButton
@@ -73,13 +127,16 @@ import com.ghostnexora.vpn.util.PermissionHelper
 
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit,
+    onOpenMenu: () -> Unit = {},
+    onOpenLanguage: () -> Unit = {},
     onCheckUpdates: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     var showClearLogs by remember { mutableStateOf(false) }
     var showLogsLimit by remember { mutableStateOf(false) }
     var showClearHosts by remember { mutableStateOf(false) }
@@ -93,9 +150,6 @@ fun SettingsScreen(
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { viewModel.refreshPermissions() }
-    val vpnLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
     ) { viewModel.refreshPermissions() }
     val overlayLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -117,103 +171,149 @@ fun SettingsScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Settings", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Security, permissions and maintenance",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)
+            ScreenHeader(
+                title = stringResource(R.string.settings_title),
+                icon = Icons.Filled.Settings,
+                actions = {
+                    HeaderAction(
+                        icon = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.nav_open),
+                        onClick = onOpenMenu,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                }
             )
         },
-        containerColor = BackgroundDark
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundDark)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(Dimens.ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXL)
+                .padding(horizontal = Dimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
         ) {
-            SettingsSection("Protection") {
+            SettingsSection(stringResource(R.string.settings_section_personalization), Icons.Outlined.Palette) {
+                NavRow(
+                    title = stringResource(R.string.settings_language),
+                    subtitle = stringResource(AppLanguage.current(context).labelRes),
+                    icon = Icons.Outlined.Translate,
+                    onClick = onOpenLanguage
+                )
+                SwitchSetting(
+                    stringResource(R.string.settings_amoled),
+                    stringResource(R.string.settings_amoled_desc),
+                    UiPreferences.amoled
+                ) { UiPreferences.updateAmoled(it) }
+                AccentPicker()
+                SwitchSetting(
+                    stringResource(R.string.settings_animations),
+                    stringResource(R.string.settings_animations_desc),
+                    UiPreferences.animations
+                ) { UiPreferences.updateAnimations(it) }
+            }
+
+            SettingsSection(stringResource(R.string.settings_device_id), Icons.Outlined.Fingerprint) {
+                val deviceId = remember { DeviceIdentity.id(context) }
+                val copiedMessage = stringResource(R.string.settings_device_id_copied)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+                        .clip(ControlShape)
+                        .background(SurfaceDim)
+                        .padding(start = Dimens.SpaceLG, end = Dimens.SpaceSM, top = Dimens.SpaceMD, bottom = Dimens.SpaceMD),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Security, null, tint = NeonGreen)
                     Column(Modifier.weight(1f)) {
-                        Text("Secure storage", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Profile credentials are encrypted with Android Keystore and AES-GCM",
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
+                            stringResource(R.string.settings_device_id),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            deviceId,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                            color = TextSecondary
                         )
                     }
+                    HeaderAction(
+                        icon = Icons.Outlined.ContentCopy,
+                        contentDescription = stringResource(R.string.settings_device_id_copy),
+                        onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(deviceId))
+                            scope.launch { snackbar.showSnackbar(copiedMessage) }
+                        },
+                        container = PrimaryContainer,
+                        tint = OnPrimaryContainer
+                    )
                 }
-                SwitchSetting(
-                    "Kill Switch",
-                    "Blocks direct traffic if a previously verified transport fails",
-                    state.killSwitch
-                ) { viewModel.toggleKillSwitch() }
-                SwitchSetting(
-                    "Automatic reconnection",
-                    "Recovers the transport with protected exponential backoff",
-                    state.autoReconnect
-                ) { viewModel.toggleAutoReconnect() }
-                InfoRow("Trusted SSH servers", state.knownHostCount.toString())
-                GhostButton(
-                    text = "Reset SSH fingerprints",
-                    onClick = { showClearHosts = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = Color.Red.copy(alpha = 0.75f),
-                    contentColor = Color.White
+                Text(
+                    stringResource(R.string.settings_device_id_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
             }
 
-            SettingsSection("Connection engine") {
-                ListSetting("IP mode", state.networkPreferences.ipMode.label) { showIpMode = true }
-                ListSetting("TUN MTU", state.networkPreferences.validatedMtu.toString()) { showMtu = true }
-                ListSetting("DNS", state.networkPreferences.dnsMode.label) { showDnsMode = true }
-                if (state.networkPreferences.dnsMode == DnsMode.CUSTOM) {
-                    InfoRow("Primary DNS", state.networkPreferences.customDnsPrimary)
-                    InfoRow("Secondary DNS", state.networkPreferences.customDnsSecondary.ifBlank { "Not set" })
+            SettingsSection(stringResource(R.string.settings_section_protection), Icons.Outlined.Shield) {
+                InfoBanner(
+                    title = stringResource(R.string.settings_secure_storage),
+                    text = stringResource(R.string.settings_secure_storage_desc),
+                    tone = BannerTone.SUCCESS
+                )
+                SwitchSetting(
+                    "Kill Switch",
+                    stringResource(R.string.settings_kill_switch_desc),
+                    state.killSwitch
+                ) { viewModel.toggleKillSwitch() }
+                SwitchSetting(
+                    stringResource(R.string.settings_auto_reconnect),
+                    stringResource(R.string.settings_auto_reconnect_desc),
+                    state.autoReconnect
+                ) { viewModel.toggleAutoReconnect() }
+                InfoRow(stringResource(R.string.settings_trusted_ssh), state.knownHostCount.toString())
+                NavRow(
+                    title = stringResource(R.string.settings_reset_ssh),
+                    icon = Icons.Outlined.DeleteSweep,
+                    onClick = { showClearHosts = true }
+                )
+            }
+
+            SettingsSection(stringResource(R.string.settings_section_engine), Icons.Outlined.Tune) {
+                ListSetting(stringResource(R.string.settings_ip_mode), state.networkPreferences.ipMode.label, Icons.Outlined.Language) { showIpMode = true }
+                ListSetting("MTU", state.networkPreferences.validatedMtu.toString(), Icons.Outlined.Straighten) { showMtu = true }
+                SwitchSetting(
+                    stringResource(R.string.vpn_dns_enabled),
+                    stringResource(R.string.vpn_dns_next_session),
+                    state.networkPreferences.vpnDnsEnabled
+                ) { viewModel.setVpnDnsEnabled(it) }
+                if (state.networkPreferences.vpnDnsEnabled) {
+                    ListSetting("DNS", state.networkPreferences.dnsMode.label, Icons.Outlined.Dns) { showDnsMode = true }
+                }
+                if (state.networkPreferences.vpnDnsEnabled && state.networkPreferences.dnsMode == DnsMode.CUSTOM) {
+                    InfoRow(stringResource(R.string.settings_dns_primary), state.networkPreferences.customDnsPrimary)
+                    InfoRow(stringResource(R.string.settings_dns_secondary), state.networkPreferences.customDnsSecondary.ifBlank { stringResource(R.string.settings_not_set) })
                 }
                 ListSetting(
-                    "Reconnect attempts",
-                    state.networkPreferences.validatedReconnectAttempts.toString()
+                    stringResource(R.string.settings_reconnect_attempts),
+                    state.networkPreferences.validatedReconnectAttempts.toString(),
+                    Icons.Outlined.Sync
                 ) { showReconnectLimit = true }
                 Text(
-                    "IPv6 routes are created only when the selected IP mode enables them. Android and Xray always share the same MTU and DNS configuration.",
+                    stringResource(R.string.settings_engine_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
                 GhostButton(
-                    text = if (state.diagnosticRunning) "Running diagnostics…" else "Run connection diagnostics",
+                    text = if (state.diagnosticRunning) stringResource(R.string.settings_diagnostics_running) else stringResource(R.string.settings_diagnostics_run),
                     onClick = viewModel::runDiagnostics,
                     enabled = !state.diagnosticRunning,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = NeonCyan,
-                    contentColor = TextOnAccent
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (state.diagnosticRunning) {
                     Row(
@@ -224,41 +324,36 @@ fun SettingsScreen(
                 state.diagnosticSteps.forEach { step ->
                     val color = when (step.status) {
                         DiagnosticStatus.PASSED -> NeonGreen
-                        DiagnosticStatus.FAILED -> Color.Red
+                        DiagnosticStatus.FAILED -> NeonRed
                         DiagnosticStatus.SKIPPED -> TextSecondary
                         DiagnosticStatus.RUNNING -> NeonCyan
                     }
-                    Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.SpaceMD, vertical = 6.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(ControlShape)
+                            .background(SurfaceDim)
+                            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD)
+                    ) {
                         Text("${step.id} · ${step.label}", color = color, fontWeight = FontWeight.SemiBold)
                         Text(step.detail, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        step.errorCode?.let { Text("Code: $it", color = color, style = MaterialTheme.typography.labelSmall) }
+                        step.errorCode?.let { Text(stringResource(R.string.settings_code, it), color = color, style = MaterialTheme.typography.labelSmall) }
                         step.solution?.let { Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 state.diagnosticReport?.let { report ->
-                    Text(
-                        if (report.successful) "Diagnostic result: PASSED" else "Diagnostic result: FAILED",
-                        color = if (report.successful) NeonGreen else Color.Red,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(Dimens.SpaceMD)
+                    InfoBanner(
+                        text = stringResource(if (report.successful) R.string.settings_diagnostics_passed else R.string.settings_diagnostics_failed),
+                        tone = if (report.successful) BannerTone.SUCCESS else BannerTone.ERROR
                     )
-                    TextButton(onClick = viewModel::clearDiagnosticReport) { Text("Clear diagnostic result") }
+                    TextButton(onClick = viewModel::clearDiagnosticReport) { Text(stringResource(R.string.settings_diagnostics_clear)) }
                 }
             }
 
-            SettingsSection("Permissions and special access") {
+            SettingsSection(stringResource(R.string.settings_section_permissions), Icons.Outlined.AdminPanelSettings) {
                 PermissionAccessRow(
-                    title = "VPN authorization",
-                    description = "Allows Android to create the encrypted system tunnel",
-                    granted = state.permissionStatus.vpn,
-                    onClick = {
-                        PermissionHelper.vpnPermissionIntent(context)?.let(vpnLauncher::launch)
-                            ?: viewModel.refreshPermissions()
-                    }
-                )
-                PermissionAccessRow(
-                    title = "Notifications",
-                    description = "Required for the persistent VPN status on Android 13+",
+                    title = stringResource(R.string.settings_notifications),
+                    description = stringResource(R.string.settings_notifications_desc),
                     granted = state.permissionStatus.notification,
                     onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -269,24 +364,24 @@ fun SettingsScreen(
                     }
                 )
                 PermissionAccessRow(
-                    title = "Battery optimization exemption",
-                    description = "Helps Android keep an active VPN service alive",
+                    title = stringResource(R.string.settings_battery),
+                    description = stringResource(R.string.settings_battery_desc),
                     granted = state.permissionStatus.battery,
                     onClick = {
                         batteryLauncher.launch(PermissionHelper.batteryOptimizationIntent(context))
                     }
                 )
                 PermissionAccessRow(
-                    title = "Display over other apps",
-                    description = "Optional access used only by the floating connection control",
+                    title = stringResource(R.string.settings_overlay),
+                    description = stringResource(R.string.settings_overlay_desc),
                     granted = state.permissionStatus.overlay,
                     onClick = {
                         overlayLauncher.launch(PermissionHelper.overlayPermissionIntent(context))
                     }
                 )
                 PermissionAccessRow(
-                    title = "Install app updates",
-                    description = "Requested only when installing an APK from GitHub Releases",
+                    title = stringResource(R.string.settings_install_updates),
+                    description = stringResource(R.string.settings_install_updates_desc),
                     granted = state.permissionStatus.unknownSources,
                     onClick = {
                         installLauncher.launch(PermissionHelper.installUnknownAppsIntent(context))
@@ -294,78 +389,52 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection("General") {
+            SettingsSection(stringResource(R.string.settings_section_general), Icons.Outlined.Widgets) {
                 SwitchSetting(
-                    "Reconnect on boot",
-                    "Restore the VPN after Android restarts the service",
-                    state.reconnectOnBoot
-                ) { viewModel.toggleReconnectOnBoot() }
-                SwitchSetting(
-                    "Floating control",
-                    "Show the optional connection overlay",
+                    stringResource(R.string.settings_floating),
+                    stringResource(R.string.settings_floating_desc),
                     state.floatingWindow
                 ) { viewModel.toggleFloatingWindow() }
                 SwitchSetting(
-                    "Notifications",
-                    "Show persistent VPN connection status",
+                    stringResource(R.string.settings_notifications),
+                    stringResource(R.string.settings_notifications_toggle_desc),
                     state.notifications
                 ) { viewModel.toggleNotifications() }
             }
 
-            SettingsSection("Logs") {
-                ListSetting("Maximum entries", state.logsMaxEntries.toString()) { showLogsLimit = true }
+            SettingsSection(stringResource(R.string.settings_section_logs), Icons.Outlined.Description) {
+                ListSetting(stringResource(R.string.settings_logs_max), state.logsMaxEntries.toString(), Icons.Outlined.FormatListNumbered) { showLogsLimit = true }
                 Text(
-                    "Entries are sanitized before storage and copying to redact passwords, tokens and authorization headers.",
+                    stringResource(R.string.settings_logs_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
-                GhostButton(
-                    text = "Clear logs",
-                    onClick = { showClearLogs = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = Color.Red.copy(alpha = 0.75f),
-                    contentColor = Color.White
+                NavRow(
+                    title = stringResource(R.string.settings_logs_clear),
+                    icon = Icons.Outlined.DeleteSweep,
+                    onClick = { showClearLogs = true }
                 )
             }
 
-            SettingsSection("Encrypted configurations") {
-                InfoRow("Individual format", "GNX3")
-                InfoRow("Backup format", "GNX2")
-                InfoRow("Content encryption", "AES-256-GCM")
-                InfoRow("Password derivation", "PBKDF2-HMAC-SHA256")
+            SettingsSection(stringResource(R.string.settings_section_updates), Icons.Outlined.SystemUpdate) {
+                InfoRow(stringResource(R.string.settings_installed_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 Text(
-                    "GNX3 can use a creator password or official-app protection and can lock all profile parameters. Plain JSON is accepted only for legacy migration.",
+                    stringResource(R.string.settings_updates_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
-                )
-            }
-
-            SettingsSection("Updates") {
-                InfoRow("Installed version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                Text(
-                    "Automatic checks are rate-limited and dismissed releases are remembered. Manual checks always contact GitHub.",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
                 GhostButton(
-                    text = "Check for updates",
+                    text = stringResource(R.string.settings_check_updates),
                     onClick = onCheckUpdates,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = NeonCyan,
-                    contentColor = TextOnAccent
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            SettingsSection("About") {
-                InfoRow("Version", BuildConfig.VERSION_NAME)
-                InfoRow("Developed by", "Ghost Developer")
+            SettingsSection(stringResource(R.string.settings_section_about), Icons.Outlined.Info) {
+                InfoRow(stringResource(R.string.settings_version), BuildConfig.VERSION_NAME)
+                InfoRow(stringResource(R.string.settings_developed_by), "Ghost Developer")
                 InfoRow("GitHub", "@Gh0stDeveloper")
                 InfoRow("Telegram", "@Gh0stDeveloper")
             }
@@ -376,7 +445,7 @@ fun SettingsScreen(
     if (showLogsLimit) {
         AlertDialog(
             onDismissRequest = { showLogsLimit = false },
-            title = { Text("Maximum log entries") },
+            title = { Text(stringResource(R.string.settings_logs_max_title)) },
             text = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(250, 500, 1000).forEach { value ->
@@ -396,22 +465,22 @@ fun SettingsScreen(
                     showLogsLimit = false
                 }) { Text("2000") }
             },
-            dismissButton = { TextButton(onClick = { showLogsLimit = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showLogsLimit = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
     if (showClearLogs) {
         AlertDialog(
             onDismissRequest = { showClearLogs = false },
-            title = { Text("Clear logs") },
-            text = { Text("The local event history will be deleted.") },
+            title = { Text(stringResource(R.string.settings_logs_clear)) },
+            text = { Text(stringResource(R.string.settings_logs_clear_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearLogs()
                     showClearLogs = false
-                }) { Text("Clear", color = Color.Red) }
+                }) { Text(stringResource(R.string.settings_clear), color = NeonRed) }
             },
-            dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
 
@@ -419,24 +488,24 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showClearHosts = false },
             icon = { Icon(Icons.Filled.DeleteSweep, null) },
-            title = { Text("Reset SSH trust") },
-            text = { Text("Known host fingerprints will be removed and verified again on the next connection.") },
+            title = { Text(stringResource(R.string.settings_reset_ssh_title)) },
+            text = { Text(stringResource(R.string.settings_reset_ssh_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearKnownHosts()
                     showClearHosts = false
-                }) { Text("Reset", color = Color.Red) }
+                }) { Text(stringResource(R.string.settings_reset), color = NeonRed) }
             },
-            dismissButton = { TextButton(onClick = { showClearHosts = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showClearHosts = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
     if (showIpMode) {
         AlertDialog(
             onDismissRequest = { showIpMode = false },
-            title = { Text("IP mode") },
+            title = { Text(stringResource(R.string.settings_ip_mode)) },
             text = { Column { IpMode.entries.forEach { mode -> TextButton(onClick = { viewModel.setIpMode(mode); showIpMode = false }) { Text(mode.label) } } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showIpMode = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showIpMode = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
@@ -446,43 +515,43 @@ fun SettingsScreen(
             title = { Text("TUN MTU") },
             text = { Column { NetworkPreferences.MTU_PRESETS.forEach { value -> TextButton(onClick = { viewModel.setTunMtu(value); showMtu = false }) { Text(value.toString()) } } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showMtu = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showMtu = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
     if (showDnsMode) {
         AlertDialog(
             onDismissRequest = { showDnsMode = false },
-            title = { Text("DNS mode") },
+            title = { Text(stringResource(R.string.settings_dns_mode)) },
             text = { Column { DnsMode.entries.forEach { mode -> TextButton(onClick = { if (mode == DnsMode.CUSTOM) { customDnsPrimary = state.networkPreferences.customDnsPrimary; customDnsSecondary = state.networkPreferences.customDnsSecondary; showCustomDns = true } else viewModel.setDnsMode(mode); showDnsMode = false }) { Text(mode.label) } } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showDnsMode = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showDnsMode = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
     if (showCustomDns) {
         AlertDialog(
             onDismissRequest = { showCustomDns = false },
-            title = { Text("Custom DNS") },
+            title = { Text(stringResource(R.string.settings_dns_custom)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = customDnsPrimary, onValueChange = { customDnsPrimary = it }, label = { Text("Primary resolver") }, singleLine = true)
-                    OutlinedTextField(value = customDnsSecondary, onValueChange = { customDnsSecondary = it }, label = { Text("Secondary resolver") }, singleLine = true)
-                    Text("Use literal IPv4 or IPv6 resolver addresses.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = customDnsPrimary, onValueChange = { customDnsPrimary = it }, label = { Text(stringResource(R.string.settings_resolver_primary)) }, singleLine = true)
+                    OutlinedTextField(value = customDnsSecondary, onValueChange = { customDnsSecondary = it }, label = { Text(stringResource(R.string.settings_resolver_secondary)) }, singleLine = true)
+                    Text(stringResource(R.string.settings_resolver_hint), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.setCustomDns(customDnsPrimary, customDnsSecondary); showCustomDns = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { showCustomDns = false }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { viewModel.setCustomDns(customDnsPrimary, customDnsSecondary); showCustomDns = false }) { Text(stringResource(R.string.settings_save)) } },
+            dismissButton = { TextButton(onClick = { showCustomDns = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
 
     if (showReconnectLimit) {
         AlertDialog(
             onDismissRequest = { showReconnectLimit = false },
-            title = { Text("Reconnect attempts") },
+            title = { Text(stringResource(R.string.settings_reconnect_attempts)) },
             text = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(3, 5, 8, 12).forEach { value -> AssistChip(onClick = { viewModel.setReconnectMaxAttempts(value); showReconnectLimit = false }, label = { Text(value.toString()) }) } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showReconnectLimit = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showReconnectLimit = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
@@ -495,26 +564,74 @@ private fun PermissionAccessRow(
     granted: Boolean,
     onClick: () -> Unit
 ) {
-    GhostCard(
-        modifier = Modifier.padding(horizontal = Dimens.SpaceSM, vertical = 4.dp),
-        borderColor = if (granted) NeonGreen.copy(alpha = 0.35f) else NeonAmber.copy(alpha = 0.35f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .clickable(enabled = !granted, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
+        Icon(
+            imageVector = if (granted) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
+            contentDescription = null,
+            tint = if (granted) NeonGreen else NeonAmber
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        HeaderChip(
+            text = stringResource(if (granted) R.string.settings_granted else R.string.settings_open),
+            container = if (granted) SuccessDim else PrimaryContainer,
+            content = if (granted) TextPrimary else OnPrimaryContainer
+        )
+    }
+}
+
+@Composable
+private fun AccentPicker() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Text(
+            stringResource(R.string.settings_accent),
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
-            Icon(
-                imageVector = if (granted) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
-                contentDescription = null,
-                tint = if (granted) NeonGreen else NeonAmber
-            )
-            Column(Modifier.weight(1f)) {
-                Text(title, color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            OutlinedButton(onClick = onClick, enabled = !granted) {
-                Text(if (granted) "Granted" else "Open")
+            AccentColor.entries.forEach { accent ->
+                val selected = UiPreferences.accent == accent
+                val label = stringResource(accent.labelRes)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(accent.swatch)
+                        .then(if (selected) Modifier.border(3.dp, TextPrimary, CircleShape) else Modifier)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { UiPreferences.updateAccent(accent) }
+                        )
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
+                    }
+                }
             }
         }
     }

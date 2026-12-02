@@ -1,8 +1,41 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.ghostnexora.vpn.ui.screens.profiles
 
+import com.ghostnexora.vpn.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FileDownload
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.HeaderAction
+import androidx.compose.material.icons.filled.Menu
+import com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+import com.ghostnexora.vpn.ui.theme.OnSecondaryContainer
+import com.ghostnexora.vpn.ui.theme.OnTertiaryContainer
+import com.ghostnexora.vpn.ui.theme.PrimaryContainer
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.TertiaryContainer
+import com.ghostnexora.vpn.ui.theme.BrandViolet
+import com.ghostnexora.vpn.ui.theme.ChipSelector
+import com.ghostnexora.vpn.ui.theme.FormField
+import com.ghostnexora.vpn.ui.theme.SwitchRow
+import androidx.compose.ui.text.input.KeyboardType
+import com.ghostnexora.vpn.ui.theme.ControlShape
+import com.ghostnexora.vpn.ui.theme.NeonGreen
+import com.ghostnexora.vpn.ui.theme.SurfaceElevated
+import com.ghostnexora.vpn.ui.theme.TextDisabled
+import com.ghostnexora.vpn.ui.theme.ghostFieldColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.ui.components.HtmlNoteDialog
+import com.ghostnexora.vpn.ui.theme.NeonRed
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.BorderSubtle
 import com.ghostnexora.vpn.ui.theme.Dimens
@@ -81,6 +115,7 @@ import com.ghostnexora.vpn.ui.theme.MonoStyle
 import com.ghostnexora.vpn.ui.theme.NeonAmber
 import com.ghostnexora.vpn.ui.theme.NeonCyan
 import com.ghostnexora.vpn.ui.theme.SurfaceVariant
+import com.ghostnexora.vpn.ui.theme.SurfaceDim
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
@@ -93,7 +128,8 @@ import java.io.File
 
 @Composable
 fun ProfileListScreen(
-    onBack: () -> Unit,
+    onOpenMenu: () -> Unit = {},
+    onImport: () -> Unit = {},
     onCreateNew: () -> Unit,
     onEditProfile: (String) -> Unit,
     viewModel: ProfileListViewModel = hiltViewModel()
@@ -106,6 +142,12 @@ fun ProfileListScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var noteToShow by remember { mutableStateOf<VpnProfile?>(null) }
+    val shareError = stringResource(R.string.profiles_share_error)
+    val filterLabels = mapOf(
+        ProfileFilter.ALL to stringResource(R.string.profiles_filter_all),
+        ProfileFilter.FAVORITES to stringResource(R.string.profiles_filter_favorites),
+        ProfileFilter.ENABLED to stringResource(R.string.profiles_filter_enabled)
+    )
 
     LaunchedEffect(uiState.snackbarMessage) {
         uiState.snackbarMessage?.let { message ->
@@ -119,7 +161,7 @@ fun ProfileListScreen(
             runCatching {
                 context.shareFile(File(path), JsonManager.MIME_GNX)
             }.onFailure {
-                snackbarHostState.showSnackbar("No se pudo abrir el menú para compartir")
+                snackbarHostState.showSnackbar(shareError)
             }
             viewModel.consumeSharedFile()
         }
@@ -127,7 +169,7 @@ fun ProfileListScreen(
 
     noteToShow?.let { profile ->
         HtmlNoteDialog(
-            title = profile.name.ifBlank { "Nota del creador" },
+            title = profile.name.ifBlank { stringResource(R.string.profiles_creator_note) },
             html = profile.displayNoteHtml,
             onDismiss = { noteToShow = null }
         )
@@ -142,6 +184,9 @@ fun ProfileListScreen(
             onUsePasswordChange = viewModel::setExportUsePassword,
             onPasswordChange = viewModel::setExportPassword,
             onPasswordConfirmationChange = viewModel::setExportPasswordConfirmation,
+            onLockDeviceChange = viewModel::setExportLockDevice,
+            onDeviceIdChange = viewModel::setExportDeviceId,
+            onUseThisDevice = viewModel::useThisDeviceForExport,
             onNoteChange = viewModel::setExportNoteHtml,
             onSave = { viewModel.exportIndividual(share = false) },
             onShare = { viewModel.exportIndividual(share = true) }
@@ -151,16 +196,16 @@ fun ProfileListScreen(
     uiState.profileToDelete?.let { pending ->
         AlertDialog(
             onDismissRequest = viewModel::dismissDelete,
-            title = { Text("Eliminar perfil") },
-            text = { Text("Se eliminará '${pending.name}'. Esta acción no se puede deshacer.") },
+            title = { Text(stringResource(R.string.profiles_delete_title)) },
+            text = { Text(stringResource(R.string.profiles_delete_message, pending.name)) },
             confirmButton = {
                 TextButton(
                     onClick = viewModel::confirmDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)
-                ) { Text("Eliminar") }
+                    colors = ButtonDefaults.textButtonColors(contentColor = NeonRed)
+                ) { Text(stringResource(R.string.btn_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissDelete) { Text("Cancelar") }
+                TextButton(onClick = viewModel::dismissDelete) { Text(stringResource(R.string.btn_cancel_action)) }
             }
         )
     }
@@ -168,42 +213,45 @@ fun ProfileListScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Mis perfiles")
-                        Text(
-                            "Buscar, exportar y clasificar configuraciones",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            ScreenHeader(
+                title = stringResource(R.string.profiles_header),
+                icon = Icons.Outlined.Dns,
+                chip = stringResource(R.string.profiles_count, profiles.size),
+                iconContainer = TertiaryContainer,
+                iconTint = OnTertiaryContainer,
+                actions = {
+                    HeaderAction(
+                        icon = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.editor_title_new),
+                        onClick = onCreateNew,
+                        container = PrimaryContainer,
+                        tint = OnPrimaryContainer
+                    )
+                    HeaderAction(
+                        icon = Icons.Outlined.FileDownload,
+                        contentDescription = stringResource(R.string.nav_import),
+                        onClick = onImport,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                    HeaderAction(
+                        icon = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.nav_open),
+                        onClick = onOpenMenu,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                }
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateNew,
-                containerColor = NeonCyan,
-                contentColor = TextOnAccent
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Nuevo perfil")
-            }
-        },
-        containerColor = Color.Transparent
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundDark)
                 .padding(padding)
-                .padding(horizontal = Dimens.ScreenPadding),
+                .padding(horizontal = Dimens.SpaceMD),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
             item {
@@ -211,35 +259,21 @@ fun ProfileListScreen(
                     value = query,
                     onValueChange = viewModel::onSearchQueryChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Host, nombre, protocolo o etiqueta") },
+                    label = { Text(stringResource(R.string.profiles_search)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true
+                    singleLine = true,
+                    shape = ControlShape,
+                    colors = ghostFieldColors()
                 )
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
-                ) {
-                    ProfileFilter.entries.forEach { option ->
-                        AssistChip(
-                            onClick = { viewModel.setFilter(option) },
-                            label = { Text(option.label) },
-                            leadingIcon = if (filter == option) {
-                                {
-                                    Icon(
-                                        Icons.Filled.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                }
+                ChipSelector(
+                    options = ProfileFilter.entries,
+                    selected = filter,
+                    label = { filterLabels[it] ?: it.label },
+                    onSelect = viewModel::setFilter
+                )
             }
 
             if (profiles.isEmpty()) {
@@ -286,140 +320,164 @@ private fun ProfileItem(
     onDelete: () -> Unit
 ) {
     val summary = remember(profile) { ProfileTechnicalSummaries.from(profile) }
-    GhostCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
-        backgroundColor = if (isActive) NeonCyan.copy(alpha = 0.08f) else SurfaceVariant,
-        borderColor = if (isActive) NeonCyan else BorderSubtle,
-        contentPadding = PaddingValues(Dimens.SpaceMD)
+    var menuOpen by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(28.dp)
+    val content = if (isActive) OnPrimaryContainer else TextPrimary
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (isActive) PrimaryContainer else SurfaceVariant)
+            .clickable(onClick = onSelect)
+            .padding(start = Dimens.SpaceLG, top = Dimens.SpaceMD, bottom = Dimens.SpaceSM, end = Dimens.SpaceXS),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isActive) OnPrimaryContainer else SurfaceDim),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(NeonCyan.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        when {
-                            profile.isLocked -> Icons.Filled.Lock
-                            isActive -> Icons.Filled.CheckCircle
-                            else -> Icons.Filled.VpnKey
-                        },
-                        contentDescription = null,
-                        tint = NeonCyan,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXS),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = profile.name.ifEmpty { "Perfil sin nombre" },
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (isActive) {
-                            Text("ACTIVO", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
-                        }
-                        if (profile.isLocked) {
-                            Text("BLOQUEADO", style = MaterialTheme.typography.labelSmall, color = NeonAmber)
-                        }
-                    }
-                    Text(
-                        text = "${summary.server} · ${summary.protocol} · ${summary.transport}",
-                        style = MonoStyle.copy(color = TextSecondary),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${summary.security}${summary.sni.takeIf(String::isNotBlank)?.let { " · SNI $it" }.orEmpty()}",
-                        color = TextTertiary,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (profile.tags.isNotEmpty()) {
-                        Text(
-                            profile.tags.take(4).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextTertiary
-                        )
-                    }
-                    Text(
-                        text = "Creado: ${profile.createdAt.toReadableDate()}${profile.lastUsed.takeIf(String::isNotBlank)?.let { " · Usado: $it" }.orEmpty()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextTertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    summary.warnings.firstOrNull()?.let {
-                        Text(it, color = NeonAmber, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                Icon(
+                    when {
+                        profile.isLocked -> Icons.Filled.Lock
+                        isActive -> Icons.Filled.CheckCircle
+                        else -> Icons.Filled.VpnKey
+                    },
+                    contentDescription = null,
+                    tint = if (isActive) PrimaryContainer else TextSecondary,
+                    modifier = Modifier.size(24.dp)
+                )
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = onFavorite) {
-                    Icon(
-                        if (profile.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = "Favorito",
-                        tint = if (profile.isFavorite) NeonAmber else TextTertiary
-                    )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = profile.name.ifEmpty { stringResource(R.string.profiles_unnamed) },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = summary.server,
+                    style = MaterialTheme.typography.bodyMedium.copy(color = content.copy(alpha = 0.75f)),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(onClick = onFavorite) {
+                Icon(
+                    if (profile.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = stringResource(R.string.profiles_favorite),
+                    tint = if (profile.isFavorite) NeonAmber else content.copy(alpha = 0.6f)
+                )
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.profiles_more_actions), tint = content.copy(alpha = 0.8f))
                 }
-                if (profile.displayNoteHtml.isNotBlank()) {
-                    IconButton(onClick = onViewNote) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Notes,
-                            contentDescription = "Ver nota del creador",
-                            tint = NeonAmber
-                        )
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    modifier = Modifier.background(SurfaceElevated)
+                ) {
+                    ProfileMenuItem(stringResource(R.string.btn_edit), Icons.Filled.Edit, enabled = !profile.isLocked) {
+                        menuOpen = false
+                        onEdit()
                     }
-                }
-                IconButton(onClick = onExport, enabled = !profile.isLocked) {
-                    Icon(
-                        Icons.Filled.Share,
-                        contentDescription = "Exportar configuración individual",
-                        tint = if (profile.isLocked) TextTertiary else NeonCyan
-                    )
-                }
-                IconButton(onClick = onDuplicate, enabled = !profile.isLocked) {
-                    Icon(
-                        Icons.Filled.ContentCopy,
-                        contentDescription = "Duplicar",
-                        tint = if (profile.isLocked) TextTertiary else TextSecondary
-                    )
-                }
-                IconButton(onClick = onEdit, enabled = !profile.isLocked) {
-                    Icon(
-                        Icons.Filled.Edit,
-                        contentDescription = "Editar",
-                        tint = if (profile.isLocked) TextTertiary else NeonCyan
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = "Eliminar",
-                        tint = Color.Red.copy(alpha = 0.7f)
-                    )
+                    ProfileMenuItem(stringResource(R.string.profiles_duplicate), Icons.Filled.ContentCopy, enabled = !profile.isLocked) {
+                        menuOpen = false
+                        onDuplicate()
+                    }
+                    ProfileMenuItem(stringResource(R.string.profiles_export_single), Icons.Filled.Share, enabled = !profile.isLocked) {
+                        menuOpen = false
+                        onExport()
+                    }
+                    if (profile.displayNoteHtml.isNotBlank()) {
+                        ProfileMenuItem(stringResource(R.string.profiles_view_note), Icons.AutoMirrored.Filled.Notes) {
+                            menuOpen = false
+                            onViewNote()
+                        }
+                    }
+                    HorizontalDivider(color = BorderSubtle)
+                    ProfileMenuItem(stringResource(R.string.btn_delete), Icons.Filled.Delete, tint = NeonRed) {
+                        menuOpen = false
+                        onDelete()
+                    }
                 }
             }
         }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(end = Dimens.SpaceMD),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (profile.isLocked) ProfileBadge(stringResource(R.string.profiles_badge_locked), NeonAmber)
+            ProfileBadge(summary.protocol, if (isActive) OnPrimaryContainer else OnSecondaryContainer)
+            summary.transport.takeIf(String::isNotBlank)?.let { ProfileBadge(it, BrandViolet) }
+            summary.security.takeIf(String::isNotBlank)?.let { ProfileBadge(it, NeonGreen) }
+            profile.tags.take(3).forEach { ProfileBadge("#$it", if (isActive) OnPrimaryContainer else TextSecondary) }
+        }
+
+        summary.warnings.firstOrNull()?.let {
+            Text(
+                it,
+                color = NeonAmber,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(end = Dimens.SpaceMD)
+            )
+        }
+        Text(
+            text = stringResource(R.string.profiles_created, profile.createdAt.toReadableDate()) +
+                profile.lastUsed.takeIf(String::isNotBlank)?.let { " · " + stringResource(R.string.profiles_used, it) }.orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            color = content.copy(alpha = 0.6f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
+}
+
+@Composable
+private fun ProfileBadge(text: String, color: Color) {
+    Text(
+        text,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun ProfileMenuItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    enabled: Boolean = true,
+    tint: Color = TextPrimary,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text(label, color = if (enabled) tint else TextDisabled) },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = if (enabled) tint else TextDisabled) },
+        enabled = enabled,
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -431,6 +489,9 @@ private fun IndividualExportDialog(
     onUsePasswordChange: (Boolean) -> Unit,
     onPasswordChange: (String) -> Unit,
     onPasswordConfirmationChange: (String) -> Unit,
+    onLockDeviceChange: (Boolean) -> Unit,
+    onDeviceIdChange: (String) -> Unit,
+    onUseThisDevice: () -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit
@@ -438,7 +499,7 @@ private fun IndividualExportDialog(
     var showPreview by remember(profile.id) { mutableStateOf(false) }
     if (showPreview) {
         HtmlNoteDialog(
-            title = "Vista previa de la nota",
+            title = stringResource(R.string.editor_note_preview),
             html = state.exportNoteHtml,
             onDismiss = { showPreview = false }
         )
@@ -450,9 +511,9 @@ private fun IndividualExportDialog(
         },
         title = {
             Column {
-                Text("Exportar archivo GNX3")
+                Text(stringResource(R.string.export_dialog_title))
                 Text(
-                    profile.name.ifBlank { "Perfil sin nombre" },
+                    profile.name.ifBlank { stringResource(R.string.profiles_unnamed) },
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary
                 )
@@ -464,76 +525,97 @@ private fun IndividualExportDialog(
                 verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
             ) {
                 Text(
-                    "Permisos después de importar",
+                    stringResource(R.string.export_permissions),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleSmall
                 )
                 ExportChoiceRow(
                     selected = !state.exportLocked,
-                    title = "Configuración editable",
-                    description = "El usuario podrá ver y modificar host, SSH, SNI, proxy y payload.",
+                    title = stringResource(R.string.export_editable),
+                    description = stringResource(R.string.export_editable_desc),
                     enabled = !state.exportInProgress,
                     onClick = { onLockedChange(false) }
                 )
                 ExportChoiceRow(
                     selected = state.exportLocked,
-                    title = "Configuración bloqueada",
-                    description = "Oculta los parámetros, impide editar, duplicar y volver a exportar.",
+                    title = stringResource(R.string.export_choice_locked),
+                    description = stringResource(R.string.export_locked_desc),
                     enabled = !state.exportInProgress,
                     onClick = { onLockedChange(true) }
                 )
 
                 Text(
-                    "Protección del archivo",
+                    stringResource(R.string.export_protection),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleSmall
                 )
-                ExportChoiceRow(
-                    selected = !state.exportUsePassword,
-                    title = "Cifrado automático por la aplicación",
-                    description = "Se importa sin escribir contraseña en APK oficiales firmadas por el desarrollador.",
-                    enabled = !state.exportInProgress,
-                    onClick = { onUsePasswordChange(false) }
+                Text(
+                    stringResource(R.string.export_footer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextTertiary
                 )
-                ExportChoiceRow(
-                    selected = state.exportUsePassword,
-                    title = "Contraseña personalizada",
-                    description = "El receptor deberá introducir exactamente esta contraseña para importar.",
+                SwitchRow(
+                    title = stringResource(R.string.export_custom_password),
+                    subtitle = stringResource(R.string.export_custom_password_desc),
+                    checked = state.exportUsePassword,
                     enabled = !state.exportInProgress,
-                    onClick = { onUsePasswordChange(true) }
+                    onCheckedChange = onUsePasswordChange
                 )
-
                 if (state.exportUsePassword) {
-                    OutlinedTextField(
+                    FormField(
                         value = state.exportPassword,
                         onValueChange = onPasswordChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Contraseña de importación") },
-                        supportingText = { Text("Mínimo 10 caracteres") },
+                        label = stringResource(R.string.export_import_password),
+                        helper = stringResource(R.string.export_password_hint),
+                        keyboardType = KeyboardType.Password,
                         visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
                         enabled = !state.exportInProgress
                     )
-                    OutlinedTextField(
+                    FormField(
                         value = state.exportPasswordConfirmation,
                         onValueChange = onPasswordConfirmationChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Confirmar contraseña") },
+                        label = stringResource(R.string.export_password_confirm),
+                        error = if (
+                            state.exportPasswordConfirmation.isNotBlank() &&
+                            state.exportPassword != state.exportPasswordConfirmation
+                        ) {
+                            stringResource(R.string.export_password_mismatch)
+                        } else {
+                            null
+                        },
+                        keyboardType = KeyboardType.Password,
                         visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        isError = state.exportPasswordConfirmation.isNotBlank() &&
-                            state.exportPassword != state.exportPasswordConfirmation,
                         enabled = !state.exportInProgress
                     )
+                }
+                SwitchRow(
+                    title = stringResource(R.string.export_device_lock),
+                    subtitle = stringResource(R.string.export_device_lock_desc),
+                    checked = state.exportLockDevice,
+                    enabled = !state.exportInProgress,
+                    onCheckedChange = onLockDeviceChange
+                )
+                if (state.exportLockDevice) {
+                    FormField(
+                        value = state.exportDeviceId,
+                        onValueChange = onDeviceIdChange,
+                        label = stringResource(R.string.export_device_id),
+                        helper = stringResource(R.string.export_device_id_hint),
+                        monospace = true,
+                        enabled = !state.exportInProgress
+                    )
+                    TextButton(onClick = onUseThisDevice, enabled = !state.exportInProgress) {
+                        Text(stringResource(R.string.export_device_use_this), color = BrandCyan)
+                    }
                 }
 
                 OutlinedTextField(
                     value = state.exportNoteHtml,
                     onValueChange = onNoteChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nota del creador · texto o HTML/CSS") },
+                    label = { Text(stringResource(R.string.export_note)) },
                     supportingText = {
-                        Text("Se mostrará completa en la pantalla Inicio del perfil importado.")
+                        Text(stringResource(R.string.export_note_hint))
                     },
                     minLines = 5,
                     maxLines = 10,
@@ -543,22 +625,20 @@ private fun IndividualExportDialog(
                     onClick = { showPreview = true },
                     enabled = state.exportNoteHtml.isNotBlank() && !state.exportInProgress
                 ) {
-                    Text("Vista previa de la nota", color = NeonCyan)
+                    Text(stringResource(R.string.editor_note_preview), color = NeonCyan)
                 }
 
                 Text(
-                    "Resultado: ${if (state.exportLocked) "bloqueada" else "editable"} · " +
-                        if (state.exportUsePassword) "protegida con contraseña" else "cifrado automático",
+                    stringResource(
+                        R.string.export_result,
+                        stringResource(if (state.exportLocked) R.string.export_result_locked else R.string.export_result_editable),
+                        stringResource(if (state.exportUsePassword) R.string.export_result_app_password else R.string.export_result_app)
+                    ) + if (state.exportLockDevice) " · " + stringResource(R.string.export_result_device) else "",
                     color = NeonAmber,
                     style = MaterialTheme.typography.bodySmall
                 )
-                Text(
-                    "GNX3 usa AES-GCM autenticado, claves derivadas y un nonce/IV aleatorio nuevo en cada exportación. El IV no se reutiliza ni se guarda como constante fija.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextTertiary
-                )
                 state.exportError?.let {
-                    Text(it, color = Color.Red, style = MaterialTheme.typography.bodySmall)
+                    Text(it, color = NeonRed, style = MaterialTheme.typography.bodySmall)
                 }
                 if (state.exportInProgress) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -570,7 +650,7 @@ private fun IndividualExportDialog(
                 onClick = onShare,
                 enabled = state.exportPasswordValid && !state.exportInProgress
             ) {
-                Text("Compartir")
+                Text(stringResource(R.string.btn_share))
             }
         },
         dismissButton = {
@@ -579,10 +659,10 @@ private fun IndividualExportDialog(
                     onClick = onSave,
                     enabled = state.exportPasswordValid && !state.exportInProgress
                 ) {
-                    Text("Guardar")
+                    Text(stringResource(R.string.btn_save))
                 }
                 TextButton(onClick = onDismiss, enabled = !state.exportInProgress) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.btn_cancel_action))
                 }
             }
         }
@@ -625,18 +705,18 @@ private fun EmptyProfilesState(onCreateNew: () -> Unit) {
         ) {
             Icon(Icons.Filled.VpnKey, null, tint = TextTertiary, modifier = Modifier.size(72.dp))
             Text(
-                "No tienes perfiles aún",
+                stringResource(R.string.profiles_empty_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = TextSecondary
             )
             Text(
-                text = "Crea tu primer perfil para comenzar\na usar la VPN",
+                text = stringResource(R.string.profiles_empty_message),
                 style = MaterialTheme.typography.bodyLarge,
                 color = TextTertiary,
                 textAlign = TextAlign.Center
             )
             GhostButton(
-                text = "Crear primer perfil",
+                text = stringResource(R.string.profiles_empty_action),
                 onClick = onCreateNew,
                 containerColor = NeonCyan,
                 contentColor = TextOnAccent
@@ -652,7 +732,7 @@ private fun EmptyFilteredState(onClear: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
-        Text("No hay perfiles que coincidan", color = TextSecondary)
-        TextButton(onClick = onClear) { Text("Limpiar búsqueda y filtros") }
+        Text(stringResource(R.string.profiles_no_match), color = TextSecondary)
+        TextButton(onClick = onClear) { Text(stringResource(R.string.btn_clear_filters)) }
     }
 }
