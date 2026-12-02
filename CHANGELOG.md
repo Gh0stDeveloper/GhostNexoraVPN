@@ -6,6 +6,13 @@ All notable changes to Ghost Nexora VPN are documented here. The project follows
 
 ### Added
 
+- `.nxt` configuration files sealed by a Rust library: built-in application
+  key split into masked fragments, optional password (Argon2id, never stored)
+  and optional device ID lock (HWID). The device ID is shown in Settings with
+  a copy button. Older `.gnx` files are still imported.
+- In-app language screen (system, Spanish, English) that applies the change
+  without opening Android settings.
+- Branded splash screen.
 - Import from other apps: .gnx, JSON and text files can be opened or shared
   from WhatsApp, Telegram or a file manager, and vless://, vmess://,
   trojan://, ss:// and hysteria2:// links open the app. The Import screen
@@ -14,6 +21,21 @@ All notable changes to Ghost Nexora VPN are documented here. The project follows
   option to turn off animations.
 
 ### Changed
+
+- The app is now called Nexora Tunnel VPN.
+- Logs are shown as cards with a level icon, colored label and time; the
+  server message has its own card.
+- Redesigned VPN notification: localized texts, state color, connection
+  timer, expanded details and Disconnect/Open actions.
+- The SSH method is chosen from a sheet that shows the components (SSH,
+  SSL/TLS, Payload, Proxy) of each method.
+- Decorative background shapes drift slowly (static when animations are off).
+- Screenshots and screen recording are no longer blocked.
+
+### Fixed
+
+- Text styles no longer force a white color, which made labels unreadable on
+  light accent buttons.
 
 - Tonal Material 3 redesign: layered gray surfaces without outlines, large
   headers with icon and chip, a floating pill navigation bar, static

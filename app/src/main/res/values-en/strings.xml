@@ -742,4 +742,22 @@
     <string name="language_english">English</string>
     <string name="language_english_desc">English</string>
     <string name="splash_tagline">Secure, verified tunnels</string>
+
+    <!-- Notification -->
+    <string name="notif_connected_title">Connected · Connection protected</string>
+    <string name="notif_connected_details">Profile: %1$s\nServer: %2$s</string>
+    <string name="notif_connecting_title">Connecting…</string>
+    <string name="notif_connecting_details">Verifying the server and data route of %1$s</string>
+    <string name="notif_reconnecting_title">Reconnecting securely</string>
+    <string name="notif_reconnecting_body">Attempt %1$d · traffic stays protected</string>
+    <string name="notif_disconnecting_title">Disconnecting</string>
+    <string name="notif_disconnecting_body">Closing the VPN connection</string>
+    <string name="notif_error_title">Connection interrupted</string>
+    <string name="notif_error_body">Connection error</string>
+    <string name="notif_idle_body">No active connection</string>
+    <string name="notif_open">Open</string>
+
+    <!-- SSH method picker -->
+    <string name="editor_ssh_variant_choose">Choose method</string>
+    <string name="editor_ssh_variant_hint">Each method shows the components the connection uses.</string>
 </resources>

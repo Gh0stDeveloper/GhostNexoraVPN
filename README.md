@@ -1,4 +1,4 @@
-# Ghost Nexora VPN
+# Nexora Tunnel VPN
 
 ### Android SSH and Xray VPN client
 
@@ -41,33 +41,38 @@ Use the Android Gradle project with the required SDK and NDK components. Signing
 
 **Ghost Nexora VPN — secure configuration and transparent connection behavior.**
 
-## GNX4 profile export
+## Configuration files (.nxt)
 
-Every individual or batch export produces a binary `.gnx` file with the same
-GNX4 identifier. A fixed 32-byte application secret derives the key pair used
-for hybrid ML-KEM-768 + X25519 encapsulation. Each export generates fresh
-ephemeral encapsulation material and nonces. HKDF-SHA256 derives two subkeys
-from the hybrid shared secret. AES-256-GCM encrypts the complete container and
-XChaCha20-Poly1305 encrypts the full AES-GCM output, including its tag. Both
-layers authenticate the header.
+Exports are produced by the Rust library in `native/nexora-guard`
+(`libnexoraguard.so`, format `NXT1`). Every file is sealed with a content key
+derived from:
 
-The base cryptographic flow runs in native code and works offline. The optional
-user password and the installation binding keep their additional protection.
-Import still accepts earlier GNX4 files and the historical formats. An older
-build can only open files created with a scheme it knows.
+- the **application key**, always. It is a 32-character secret embedded in the
+  native library as masked fragments stored in shuffled order; it never
+  appears contiguously in the binary;
+- an optional **creator password**, through Argon2id. The password is never
+  stored: the file only carries a short verifier so a wrong password is
+  reported clearly;
+- an optional **device ID lock (HWID)**: the file opens only on the phone whose
+  ID (Settings > Device ID) was entered when exporting.
 
-For APKs signed with the persistent certificate, configure the
-`GNX4_EXPORT_KEY` GitHub Actions secret with 32 random bytes encoded as 64
-hexadecimal digits. Keep the same value across releases so existing exports
-remain readable. For a local signed build, run
-`python3 scripts/generate-gnx4-key-shares.py PRIVATE_DIRECTORY` with that secret
-in the environment and pass the directory to the build through
-`GNX4_KEY_SOURCE_DIR`. Development builds use public test shares.
+The header is authenticated together with the content, so the password or
+device flags cannot be removed. Older `.gnx` files (GNX4, GNX3, GNX2) can still
+be imported.
 
-**Limitation:** XOR splitting and native sections only make superficial APK
-inspection harder. The distributed client can reconstruct the key, so the
-application key alone is obfuscation, not confidentiality. Use the optional
-password when a file must also depend on a user secret.
+### Application key
+
+Set the `NEXORA_EXPORT_KEY` GitHub Actions secret to a 32-character value that
+mixes letters, digits and symbols (non-ASCII characters are allowed), for
+example `N7x#ñQ€L!v@9$Zr^2&Wm*e~Tp(5)K]h{` — but generate your own. Keep the
+same value across releases: files exported by a build can only be opened by
+builds made with the same key. Without the secret the build uses a public
+development key and prints a warning.
+
+**Limitation:** a key shipped inside an app can eventually be recovered by
+someone who reverse engineers the library. The fragmentation makes casual
+extraction hard; only the optional password adds a secret that is not in the
+app.
 
 ## Repository layout
 
@@ -77,7 +82,8 @@ password when a file must also depend on a user secret.
 | `app/src/main/java/.../service` | `GhostVpnService` and notification handling (`:vpn` process) |
 | `app/src/main/java/.../tunnel` | SSH engine, Xray core integration and config generation |
 | `app/src/main/java/.../security` | Keystore secrets, GNX codecs, log and HTML sanitizers |
-| `app/src/main/cpp` | Native GNX4 envelope and vendored crypto (BearSSL, Monocypher, PQClean) |
+| `native/nexora-guard` | Rust protection of `.nxt` files (JNI library) |
+| `app/src/main/cpp` | Native reader for older GNX4 files |
 | `gradle/libs.versions.toml` | Single source of plugin and library versions |
 | `docs/` | Technical documentation; release notes in `docs/releases/` |
 | `scripts/` | Native core download, DNSTT build and emulator smoke tests |

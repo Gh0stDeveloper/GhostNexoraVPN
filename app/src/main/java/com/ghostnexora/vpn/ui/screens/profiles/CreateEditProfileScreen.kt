@@ -3,6 +3,11 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -279,12 +284,9 @@ private fun ProtocolSection(
             }
         )
         when (family) {
-            ProtocolFamily.SSH -> DropdownField(
-                label = stringResource(R.string.editor_ssh_variant),
-                options = family.modes,
+            ProtocolFamily.SSH -> SshMethodPicker(
                 selected = mode,
-                display = { it.label },
-                description = { it.description },
+                options = family.modes,
                 onSelect = viewModel::onConnectionModeChange
             )
             ProtocolFamily.TLS_PROXY -> SegmentedSelector(
@@ -946,4 +948,149 @@ private fun ImportLinkDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
         },
         modifier = Modifier.padding(vertical = Dimens.SpaceSM)
     )
+}
+
+// ── SSH method picker ────────────────────────────────────────────────────
+
+/** Components that make up each SSH method, shown as chips. */
+private fun sshComponents(mode: ConnectionMode): List<String> = buildList {
+    add("SSH")
+    if (mode.usesTls) add("SSL/TLS")
+    if (mode.requiresPayload) add("Payload")
+    if (mode.requiresProxy) add("Proxy")
+}
+
+@Composable
+private fun SshMethodPicker(
+    selected: ConnectionMode,
+    options: List<ConnectionMode>,
+    onSelect: (ConnectionMode) -> Unit
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(com.ghostnexora.vpn.ui.theme.ControlShape)
+            .background(com.ghostnexora.vpn.ui.theme.PrimaryContainer)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { open = true }
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                stringResource(R.string.editor_ssh_variant),
+                style = MaterialTheme.typography.labelMedium,
+                color = com.ghostnexora.vpn.ui.theme.OnPrimaryContainer.copy(alpha = 0.8f)
+            )
+            Text(
+                selected.label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                color = com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+            )
+            ComponentChips(sshComponents(selected), onAccent = true)
+        }
+        Icon(
+            Icons.Filled.UnfoldMore,
+            contentDescription = stringResource(R.string.editor_ssh_variant_choose),
+            tint = com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+        )
+    }
+
+    if (open) {
+        val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { open = false },
+            sheetState = sheetState,
+            containerColor = SurfaceDark
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Dimens.ScreenPadding)
+                    .padding(bottom = Dimens.SpaceXXL),
+                verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+            ) {
+                Text(
+                    stringResource(R.string.editor_ssh_variant_choose),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    stringResource(R.string.editor_ssh_variant_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                options.forEach { option ->
+                    val isSelected = option == selected
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(com.ghostnexora.vpn.ui.theme.ControlShape)
+                            .background(
+                                if (isSelected) com.ghostnexora.vpn.ui.theme.PrimaryContainer
+                                else com.ghostnexora.vpn.ui.theme.SurfaceDim
+                            )
+                            .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                onSelect(option)
+                                open = false
+                            }
+                            .padding(Dimens.SpaceLG),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                option.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = if (isSelected) com.ghostnexora.vpn.ui.theme.OnPrimaryContainer else TextPrimary
+                            )
+                            Text(
+                                option.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    com.ghostnexora.vpn.ui.theme.OnPrimaryContainer.copy(alpha = 0.8f)
+                                } else {
+                                    TextSecondary
+                                }
+                            )
+                            ComponentChips(sshComponents(option), onAccent = isSelected)
+                        }
+                        if (isSelected) {
+                            Icon(
+                                Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComponentChips(items: List<String>, onAccent: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { item ->
+            Text(
+                item,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (onAccent) com.ghostnexora.vpn.ui.theme.OnPrimaryContainer.copy(alpha = 0.16f)
+                        else BrandCyan.copy(alpha = 0.14f)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                color = if (onAccent) com.ghostnexora.vpn.ui.theme.OnPrimaryContainer else BrandCyan
+            )
+        }
+    }
 }

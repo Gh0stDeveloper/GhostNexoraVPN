@@ -765,4 +765,22 @@
     <string name="language_english">English</string>
     <string name="language_english_desc">Inglés</string>
     <string name="splash_tagline">Túneles seguros y verificados</string>
+
+    <!-- Notification -->
+    <string name="notif_connected_title">Conectado · Conexión protegida</string>
+    <string name="notif_connected_details">Perfil: %1$s\nServidor: %2$s</string>
+    <string name="notif_connecting_title">Conectando…</string>
+    <string name="notif_connecting_details">Verificando el servidor y la ruta de datos de %1$s</string>
+    <string name="notif_reconnecting_title">Reconectando de forma segura</string>
+    <string name="notif_reconnecting_body">Intento %1$d · el tráfico sigue protegido</string>
+    <string name="notif_disconnecting_title">Desconectando</string>
+    <string name="notif_disconnecting_body">Cerrando la conexión VPN</string>
+    <string name="notif_error_title">Conexión interrumpida</string>
+    <string name="notif_error_body">Error de conexión</string>
+    <string name="notif_idle_body">Sin conexión activa</string>
+    <string name="notif_open">Abrir</string>
+
+    <!-- SSH method picker -->
+    <string name="editor_ssh_variant_choose">Seleccionar método</string>
+    <string name="editor_ssh_variant_hint">Cada método muestra los componentes que usa la conexión.</string>
 </resources>

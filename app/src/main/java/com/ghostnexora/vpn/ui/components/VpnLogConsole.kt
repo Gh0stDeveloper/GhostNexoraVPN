@@ -57,6 +57,16 @@ import com.ghostnexora.vpn.data.model.LogLevel
 import com.ghostnexora.vpn.ui.theme.BorderNormal
 import com.ghostnexora.vpn.ui.theme.BorderSubtle
 import com.ghostnexora.vpn.ui.theme.Dimens
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.WarningAmber
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+import com.ghostnexora.vpn.ui.theme.PrimaryContainer
+import com.ghostnexora.vpn.ui.theme.SurfaceVariant
 import com.ghostnexora.vpn.ui.theme.NeonAmber
 import com.ghostnexora.vpn.ui.theme.NeonBlue
 import com.ghostnexora.vpn.ui.theme.NeonCyan
@@ -127,17 +137,13 @@ fun VpnLogConsole(
                             fontWeight = if (filter == option) FontWeight.SemiBold else FontWeight.Normal
                         )
                     },
+                    shape = RoundedCornerShape(12.dp),
+                    border = null,
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = SurfaceDark,
+                        containerColor = SurfaceVariant,
                         labelColor = TextSecondary,
-                        selectedContainerColor = NeonCyan.copy(alpha = 0.14f),
-                        selectedLabelColor = NeonCyan
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = filter == option,
-                        borderColor = BorderNormal,
-                        selectedBorderColor = NeonCyan.copy(alpha = 0.75f)
+                        selectedContainerColor = PrimaryContainer,
+                        selectedLabelColor = OnPrimaryContainer
                     )
                 )
             }
@@ -183,9 +189,8 @@ fun VpnLogConsole(
         }
         Surface(
             modifier = consoleModifier,
-            shape = if (embedded) RoundedCornerShape(0.dp) else RoundedCornerShape(18.dp),
-            color = if (embedded) Color.Black else SurfaceDark,
-            border = if (embedded) null else BorderStroke(1.dp, BorderSubtle),
+            shape = RoundedCornerShape(0.dp),
+            color = Color.Transparent,
             tonalElevation = 0.dp
         ) {
             if (orderedLogs.isEmpty()) {
@@ -203,7 +208,8 @@ fun VpnLogConsole(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = Dimens.SpaceXS)
+                    contentPadding = PaddingValues(vertical = Dimens.SpaceXS),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(orderedLogs, key = { it.id }) { entry ->
                         if (LogPresentation.serverMessageBody(entry.message) != null) {
@@ -227,114 +233,103 @@ fun VpnLogConsole(
 }
 
 @Composable
-private fun ServerMessageLogEntry(entry: LogEntry) {
-    Column(
+private fun LogCard(
+    entry: LogEntry,
+    isSelected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val tone = levelColor(entry.level)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimens.SpaceSM, vertical = Dimens.SpaceXS)
-            .clip(RoundedCornerShape(14.dp))
-            .background(NeonCyan.copy(alpha = 0.07f))
-            .padding(Dimens.SpaceMD),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+            .clip(RoundedCornerShape(26.dp))
+            .background(if (isSelected) SurfaceElevated else SurfaceVariant)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = Dimens.SpaceLG, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceLG),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(tone.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(NeonCyan.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Security,
-                    contentDescription = null,
-                    tint = NeonCyan,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.console_server_message),
-                    color = TextPrimary,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "SSH · ${entry.timeFormatted}",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-            StatusBadge(stringResource(R.string.console_server_badge), NeonCyan)
+            Icon(levelIcon(entry.level), contentDescription = null, tint = tone, modifier = Modifier.size(22.dp))
         }
-        HorizontalDivider(color = NeonCyan.copy(alpha = 0.18f))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    levelLabel(entry.level),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tone,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    entry.timeFormatted,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ServerMessageLogEntry(entry: LogEntry) {
+    LogCard(entry) {
+        Text(
+            stringResource(R.string.console_server_message) + ":",
+            color = TextPrimary,
+            style = MaterialTheme.typography.bodyLarge
+        )
         SshServerMessageView(
             message = entry.message,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Dimens.SpaceSM)
         )
     }
 }
 
 @Composable
 private fun HttpLogLine(entry: LogEntry, isSelected: Boolean, onClick: () -> Unit) {
-    val tone = eventColor(entry)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (isSelected) SurfaceElevated else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = Dimens.SpaceMD, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 3.dp)
-                .width(3.dp)
-                .height(38.dp)
-                .clip(RoundedCornerShape(50))
-                .background(tone)
+    val emphasis = eventColor(entry)
+    LogCard(entry, isSelected = isSelected, onClick = onClick) {
+        Text(
+            text = LogPresentation.displayMessage(entry),
+            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
+            color = if (emphasis == NeonAmber || emphasis == NeonGreen) emphasis else TextPrimary,
+            softWrap = true,
+            overflow = TextOverflow.Clip
         )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    entry.timeFormatted,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = TextTertiary
-                )
-                StatusBadge(entry.tag.ifBlank { "VPN" }.uppercase(), tagColor(entry.tag))
-                Text(
-                    levelLabel(entry.level),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tone,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Text(
-                text = LogPresentation.displayMessage(entry),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = tone,
-                softWrap = true,
-                overflow = TextOverflow.Clip
-            )
+        if (isSelected && entry.tag.isNotBlank()) {
+            StatusBadge(entry.tag.uppercase(), tagColor(entry.tag))
         }
     }
+}
+
+private fun levelColor(level: LogLevel): Color = when (level) {
+    LogLevel.ERROR -> NeonRed
+    LogLevel.WARNING -> NeonAmber
+    LogLevel.SUCCESS -> NeonGreen
+    LogLevel.DEBUG -> TextTertiary
+    LogLevel.INFO -> BrandCyan
+}
+
+private fun levelIcon(level: LogLevel) = when (level) {
+    LogLevel.ERROR -> Icons.Filled.ErrorOutline
+    LogLevel.WARNING -> Icons.Filled.WarningAmber
+    LogLevel.SUCCESS -> Icons.Filled.CheckCircle
+    LogLevel.DEBUG -> Icons.Filled.BugReport
+    LogLevel.INFO -> Icons.Filled.Info
 }
 
 @Composable
@@ -377,10 +372,10 @@ private fun eventColor(entry: LogEntry): Color {
 
 private fun levelLabel(level: LogLevel): String = when (level) {
     LogLevel.SUCCESS -> "OK"
-    LogLevel.WARNING -> "AVISO"
+    LogLevel.WARNING -> "Aviso"
     LogLevel.ERROR -> "ERROR"
-    LogLevel.DEBUG -> "DEBUG"
-    LogLevel.INFO -> "INFO"
+    LogLevel.DEBUG -> "Debug"
+    LogLevel.INFO -> "Info"
 }
 
 private fun tagColor(tag: String): Color = when (tag.uppercase()) {

@@ -18,6 +18,12 @@ public final class VpnNotificationHelper {
     private VpnNotificationHelper() {
     }
 
+    /** Accent used for the notification icon and actions (tonal blue). */
+    private static final int ACCENT = 0xFFAFC6FF;
+    private static final int ACCENT_CONNECTED = 0xFF7FD99A;
+    private static final int ACCENT_WARNING = 0xFFF5C26B;
+    private static final int ACCENT_ERROR = 0xFFFF8A80;
+
     public static Notification build(Context context, VpnConnectionState state) {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(
                 context,
@@ -27,48 +33,80 @@ public final class VpnNotificationHelper {
                 .setContentIntent(openAppIntent(context))
                 .setOngoing(!(state instanceof VpnConnectionState.Disconnected))
                 .setSilent(true)
+                .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .setShowWhen(state instanceof VpnConnectionState.Connected);
+                .setSubText(context.getString(R.string.app_name));
 
         String title;
         String body;
+        String details;
+        int color = ACCENT;
         if (state instanceof VpnConnectionState.Connected) {
             VpnConnectionState.Connected connected = (VpnConnectionState.Connected) state;
-            title = "VPN protegida";
-            body = connected.getProfileName() + " · " + connected.getServerIp();
+            title = context.getString(R.string.notif_connected_title);
+            body = connected.getProfileName();
+            details = context.getString(
+                    R.string.notif_connected_details,
+                    connected.getProfileName(),
+                    connected.getServerIp()
+            );
+            color = ACCENT_CONNECTED;
+            builder.setShowWhen(true)
+                    .setWhen(connected.getConnectedSince())
+                    .setUsesChronometer(true);
         } else if (state instanceof VpnConnectionState.Connecting) {
-            title = "Verificando VPN";
-            body = "Perfil: " + ((VpnConnectionState.Connecting) state).getProfileName();
+            title = context.getString(R.string.notif_connecting_title);
+            body = ((VpnConnectionState.Connecting) state).getProfileName();
+            details = context.getString(R.string.notif_connecting_details, body);
+            builder.setShowWhen(false);
         } else if (state instanceof VpnConnectionState.Reconnecting) {
             VpnConnectionState.Reconnecting reconnecting = (VpnConnectionState.Reconnecting) state;
-            title = "Reconectando de forma segura";
-            body = "Intento " + reconnecting.getAttempt() + " · TUN protegido";
+            title = context.getString(R.string.notif_reconnecting_title);
+            body = context.getString(R.string.notif_reconnecting_body, reconnecting.getAttempt());
+            details = body;
+            color = ACCENT_WARNING;
+            builder.setShowWhen(false);
         } else if (state instanceof VpnConnectionState.Disconnecting) {
-            title = "Desconectando";
-            body = "Cerrando la conexión VPN";
+            title = context.getString(R.string.notif_disconnecting_title);
+            body = context.getString(R.string.notif_disconnecting_body);
+            details = body;
+            builder.setShowWhen(false);
         } else if (state instanceof VpnConnectionState.Error) {
-            title = "Protección VPN";
+            title = context.getString(R.string.notif_error_title);
             String message = ((VpnConnectionState.Error) state).getMessage();
-            body = message == null || message.isEmpty() ? "Error de conexión" : message;
+            body = message == null || message.isEmpty() ? context.getString(R.string.notif_error_body) : message;
+            details = body;
+            color = ACCENT_ERROR;
+            builder.setShowWhen(false);
         } else {
-            title = "Nexora Tunnel VPN";
-            body = "Sin conexión activa";
+            title = context.getString(R.string.app_name);
+            body = context.getString(R.string.notif_idle_body);
+            details = body;
+            builder.setShowWhen(false);
         }
 
-        builder.setContentTitle(title).setContentText(body);
+        builder.setContentTitle(title)
+                .setContentText(body)
+                .setColor(color)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(details));
 
         if (state instanceof VpnConnectionState.Connected
                 || state instanceof VpnConnectionState.Reconnecting
                 || state instanceof VpnConnectionState.Error) {
             builder.addAction(new NotificationCompat.Action.Builder(
                     R.drawable.ic_vpn_notification,
-                    "Desconectar",
+                    context.getString(R.string.btn_disconnect),
                     disconnectIntent(context)
             ).build());
         }
+        builder.addAction(new NotificationCompat.Action.Builder(
+                R.drawable.ic_vpn_notification,
+                context.getString(R.string.notif_open),
+                openAppIntent(context)
+        ).build());
         if (state instanceof VpnConnectionState.Connecting
                 || state instanceof VpnConnectionState.Reconnecting
                 || state instanceof VpnConnectionState.Disconnecting) {

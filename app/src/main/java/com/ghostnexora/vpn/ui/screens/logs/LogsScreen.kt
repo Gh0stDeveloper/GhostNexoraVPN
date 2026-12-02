@@ -4,7 +4,7 @@ import com.ghostnexora.vpn.R
 import androidx.compose.material.icons.outlined.Description
 import com.ghostnexora.vpn.ui.theme.ScreenHeader
 import com.ghostnexora.vpn.ui.theme.HeaderAction
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,11 +116,23 @@ fun LogsScreen(
                 chip = stringResource(R.string.logs_count, logs.size),
                 actions = {
                     HeaderAction(
-                        icon = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.nav_open),
-                        onClick = onOpenMenu,
-                        container = SurfaceVariant,
-                        tint = TextPrimary
+                        icon = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.logs_copy),
+                        onClick = { copyText(viewModel.exportLogsAsText(logs), copiedLogsMessage) },
+                        container = com.ghostnexora.vpn.ui.theme.PrimaryContainer,
+                        tint = com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+                    )
+                    HeaderAction(
+                        icon = Icons.Filled.SaveAlt,
+                        contentDescription = stringResource(R.string.logs_export),
+                        onClick = { exportLauncher.launch(LogsViewModel.suggestedFileName()) },
+                        container = com.ghostnexora.vpn.ui.theme.SecondaryContainer,
+                        tint = com.ghostnexora.vpn.ui.theme.OnSecondaryContainer
+                    )
+                    HeaderAction(
+                        icon = Icons.Filled.DeleteSweep,
+                        contentDescription = stringResource(R.string.logs_clear),
+                        onClick = viewModel::requestClearLogs
                     )
                 }
             )
@@ -133,50 +145,6 @@ fun LogsScreen(
                 .padding(horizontal = Dimens.SpaceMD),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)
-            ) {
-                Text(
-                    stringResource(R.string.logs_subtitle),
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = {
-                    copyText(viewModel.exportLogsAsText(logs), copiedLogsMessage)
-                }) {
-                    Icon(Icons.Filled.ContentCopy, stringResource(R.string.logs_copy), tint = NeonCyan)
-                }
-                IconButton(onClick = { exportLauncher.launch(LogsViewModel.suggestedFileName()) }) {
-                    Icon(Icons.Filled.SaveAlt, stringResource(R.string.logs_export), tint = NeonCyan)
-                }
-                IconButton(onClick = viewModel::requestClearLogs) {
-                    Icon(Icons.Filled.Delete, stringResource(R.string.logs_clear), tint = NeonRed)
-                }
-            }
-
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::onSearchChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = TextTertiary)
-                },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
-                        IconButton(onClick = viewModel::clearSearch) {
-                            Icon(Icons.Filled.Close, stringResource(R.string.logs_clear_search), tint = TextSecondary)
-                        }
-                    }
-                } else null,
-                placeholder = { Text(stringResource(R.string.logs_search)) },
-                shape = com.ghostnexora.vpn.ui.theme.ControlShape,
-                colors = com.ghostnexora.vpn.ui.theme.ghostFieldColors()
-            )
-
             VpnLogConsole(
                 logs = logs,
                 modifier = Modifier.fillMaxWidth().weight(1f),
