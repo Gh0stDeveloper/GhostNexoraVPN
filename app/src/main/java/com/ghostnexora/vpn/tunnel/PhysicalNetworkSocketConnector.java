@@ -169,6 +169,42 @@ public final class PhysicalNetworkSocketConnector {
         );
     }
 
+    /** Resolves a host on the physical network (never through the VPN). */
+    public InetAddress[] resolveAll(String host) throws IOException {
+        List<Throwable> failures = new ArrayList<>();
+        for (Network network : physicalNetworks()) {
+            List<InetAddress> addresses = resolve(network, host, failures);
+            if (!addresses.isEmpty()) return addresses.toArray(new InetAddress[0]);
+        }
+        List<InetAddress> fallback = resolve(null, host, failures);
+        if (!fallback.isEmpty()) return fallback.toArray(new InetAddress[0]);
+        throw new IOException("No se pudo resolver " + host);
+    }
+
+    /**
+     * UDP socket connected to {@code remote}, protected from the VPN and bound
+     * to a physical network when one is available.
+     */
+    public java.net.DatagramSocket datagram(InetSocketAddress remote) throws IOException {
+        java.net.DatagramSocket socket = new java.net.DatagramSocket();
+        try {
+            if (!OutboundSocketProtection.protect(socket)) {
+                throw new IOException("[PROTECT-UDP] Android no permitió excluir el socket UDP de la VPN");
+            }
+            List<Network> networks = physicalNetworks();
+            if (!networks.isEmpty()) {
+                networks.get(0).bindSocket(socket);
+                status("[NETWORK] Socket UDP físico · " + networkLabel(networks.get(0)));
+            }
+            socket.connect(remote);
+            socket.setSoTimeout(500);
+            return socket;
+        } catch (IOException error) {
+            socket.close();
+            throw error;
+        }
+    }
+
     private void registerPhysicalNetworkCallback() {
         if (connectivityManager == null) {
             return;

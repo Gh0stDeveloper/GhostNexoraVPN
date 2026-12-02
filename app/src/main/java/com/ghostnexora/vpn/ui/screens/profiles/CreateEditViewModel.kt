@@ -18,6 +18,8 @@ import com.ghostnexora.vpn.data.model.XrayOptions
 import com.ghostnexora.vpn.data.model.XraySecurity
 import com.ghostnexora.vpn.data.repository.ProfileRepository
 import com.ghostnexora.vpn.security.HtmlNoteSanitizer
+import com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig
+import com.ghostnexora.vpn.tunnel.openvpn.OvpnException
 import com.ghostnexora.vpn.util.PayloadEngine
 import com.ghostnexora.vpn.util.ProtocolLinkParser
 import com.ghostnexora.vpn.util.isValidHost
@@ -173,6 +175,23 @@ class CreateEditViewModel @Inject constructor(
     fun updateWireGuard(transform: (WireGuardOptions) -> WireGuardOptions) =
         _uiState.update { it.copy(wireGuard = transform(it.wireGuard), error = null) }
 
+    /** Loads an OpenVPN profile; host, port and inline credentials are taken from it. */
+    fun onOvpnChange(text: String, fileName: String? = null) = _uiState.update { s ->
+        val config = runCatching { OvpnConfig.parse(text) }.getOrNull()
+        val remote = config?.remotes?.firstOrNull()
+        s.copy(
+            payload = text,
+            host = remote?.host ?: s.host,
+            port = remote?.port?.toString() ?: s.port,
+            username = s.username.ifBlank { config?.inlineUsername.orEmpty() },
+            password = s.password.ifBlank { config?.inlinePassword.orEmpty() },
+            name = s.name.ifBlank { fileName?.substringBeforeLast('.')?.trim().orEmpty() },
+            error = null,
+            hostError = null,
+            portError = null
+        )
+    }
+
     fun onUdpgwChange(v: String) = _uiState.update { it.copy(udpgw = v.trim(), error = null) }
 
     fun resetWebSocketPayload() = _uiState.update {
@@ -187,16 +206,24 @@ class CreateEditViewModel @Inject constructor(
         var portError: String? = null
 
         if (s.name.isBlank()) nameError = context.getString(R.string.editor_err_name)
-        if (s.host.isBlank()) {
+        if (mode == ConnectionMode.OPENVPN) {
+            // Host and port come from the .ovpn profile and are validated with it.
+        } else if (s.host.isBlank()) {
             hostError = context.getString(R.string.editor_err_host)
         } else if (!s.host.trim().isValidHost()) {
             hostError = context.getString(R.string.editor_err_host_invalid)
         }
-        if (s.port.isBlank() || !s.port.isValidPort()) {
+        if (mode != ConnectionMode.OPENVPN && (s.port.isBlank() || !s.port.isValidPort())) {
             portError = context.getString(R.string.editor_err_port)
         }
 
         var error: String? = when {
+            mode == ConnectionMode.OPENVPN -> try {
+                val config = OvpnConfig.parse(s.payload)
+                if (config.authUserPass && s.username.isBlank()) context.getString(R.string.openvpn_err_credentials) else null
+            } catch (failure: OvpnException) {
+                failure.message
+            }
             mode == ConnectionMode.DNSTT && runCatching {
                 com.ghostnexora.vpn.tunnel.DnsTunnelProfile.parse(s.payload)
             }.isFailure -> context.getString(R.string.editor_err_dnstt)
@@ -323,6 +350,7 @@ class CreateEditViewModel @Inject constructor(
     }
 
     private fun payloadKind(mode: ConnectionMode): String = when {
+        mode == ConnectionMode.OPENVPN -> "openvpn"
         mode.isWebSocket -> "ws"
         mode == ConnectionMode.SSH_SLOWDNS -> "slowdns"
         mode.isSsh -> "ssh"

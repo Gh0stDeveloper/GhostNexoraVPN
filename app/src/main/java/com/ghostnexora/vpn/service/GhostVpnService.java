@@ -202,6 +202,7 @@ public final class GhostVpnService extends VpnService {
             return Unit.INSTANCE;
         });
         OutboundSocketProtection.install(this::protect);
+        OutboundSocketProtection.installDatagram(this::protect);
 
         Network initial = findUsablePhysicalNetwork(null);
         if (initial != null) {

@@ -15,6 +15,8 @@ public final class TunnelManager {
     private final SshTunnelEngine sshEngine;
     private final XrayCoreEngine xrayEngine;
     private final Context appContext;
+    private final PhysicalNetworkSocketConnector openVpnConnector;
+    private volatile OpenVpnTunnel activeOpenVpn;
 
     public TunnelManager(Context context, Function1<? super String, Unit> onCoreStatus) {
         if (context == null) throw new IllegalArgumentException("context == null");
@@ -22,6 +24,7 @@ public final class TunnelManager {
         this.appContext = context.getApplicationContext();
         this.sshEngine = new SshTunnelEngine(appContext, this.onCoreStatus);
         this.xrayEngine = new XrayCoreEngine(appContext, this.onCoreStatus);
+        this.openVpnConnector = new PhysicalNetworkSocketConnector(appContext, this.onCoreStatus);
     }
 
     public TunnelManager(Context context) {
@@ -44,6 +47,14 @@ public final class TunnelManager {
             try (DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns)) {
                 String config = StableXrayConfigFactory.INSTANCE.buildDnstt(dns.getBackend(), transport.port, preferences);
                 return xrayEngine.verifyOutbound(config);
+            }
+        }
+        if (profile.getSelectedMode() == ConnectionMode.OPENVPN) {
+            try (OpenVpnTunnel tunnel = new OpenVpnTunnel(profile, preferences, openVpnConnector, onCoreStatus)) {
+                tunnel.start(-1);
+                OutboundCheck result = tunnel.verify();
+                status("[NETWORK] Salida remota verificada · " + result.getLatencyMs() + " ms");
+                return result;
             }
         }
         if (profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS) {
@@ -105,6 +116,19 @@ public final class TunnelManager {
                 transport.close();
                 throw rethrow(error);
             }
+        }
+        if (profile.getSelectedMode() == ConnectionMode.OPENVPN) {
+            OpenVpnTunnel tunnel = new OpenVpnTunnel(profile, preferences, openVpnConnector, onCoreStatus);
+            try {
+                tunnel.start(tunFd);
+            } catch (Throwable error) {
+                tunnel.close();
+                status("[ERROR] OpenVPN detenido · " + shortMessage(error, 180));
+                throw rethrow(error);
+            }
+            activeOpenVpn = tunnel;
+            status("[NETWORK] OpenVPN activo · pendiente de validar la ruta de datos");
+            return new TunnelRuntime(ConnectionMode.OPENVPN, null, null, tunnel);
         }
         if (profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS) {
             DnsTunnelProfile dns = DnsTunnelProfile.forSlowDns(profile);
@@ -193,9 +217,23 @@ public final class TunnelManager {
         status("[ROUTING] " + plan.getLimitations());
     }
 
-    public XrayTrafficDelta drainTraffic() { return xrayEngine.drainProxyTraffic(); }
+    public XrayTrafficDelta drainTraffic() {
+        OpenVpnTunnel tunnel = activeOpenVpn;
+        if (tunnel != null) return tunnel.drainTraffic();
+        return xrayEngine.drainProxyTraffic();
+    }
 
     public OutboundCheck verifyActiveDataPlane(TunnelRuntime runtime) {
+        OpenVpnTunnel tunnel = runtime.openVpn();
+        if (tunnel != null) {
+            status("[NETWORK] Verificando respuesta DNS por el túnel OpenVPN");
+            try {
+                return tunnel.verify();
+            } catch (RuntimeException error) {
+                throw new IllegalStateException(
+                        "El túnel OpenVPN no entregó una respuesta válida: " + shortMessage(error, 180), error);
+            }
+        }
         SshTunnelHandle ssh = runtime.sshHandle();
         status(ssh == null
                 ? "[NETWORK] Validando salida desde el Xray activo → proxy del perfil"
@@ -215,13 +253,15 @@ public final class TunnelManager {
     }
 
     public synchronized void stop(TunnelRuntime runtime) {
-        if (runtime == null && !xrayEngine.isRunning()) return;
+        if (runtime == null && !xrayEngine.isRunning() && activeOpenVpn == null) return;
         status("[TUN] Deteniendo core y liberando transporte");
         try { xrayEngine.stop(); } catch (Throwable ignored) { }
         try { if (runtime != null) runtime.closeTransport(); } catch (Throwable ignored) { }
+        activeOpenVpn = null;
     }
 
     public boolean isAlive(TunnelRuntime runtime) {
+        if (runtime != null && runtime.openVpn() != null) return runtime.openVpn().isAlive();
         return runtime != null && xrayEngine.isRunning() && runtime.hasConnectedSshSession() && runtime.hasLiveDnsTransport();
     }
 

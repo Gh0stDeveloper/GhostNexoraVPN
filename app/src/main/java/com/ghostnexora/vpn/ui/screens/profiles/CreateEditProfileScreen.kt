@@ -55,6 +55,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material3.Button
+import com.ghostnexora.vpn.ui.theme.ValueRow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -121,6 +123,7 @@ private enum class ProtocolFamily(val label: String, val modes: List<ConnectionM
     HYSTERIA("Hysteria2", listOf(ConnectionMode.UDP)),
     SHADOWSOCKS("Shadowsocks", listOf(ConnectionMode.SHADOWSOCKS)),
     WIREGUARD("WireGuard", listOf(ConnectionMode.WIREGUARD)),
+    OPENVPN("OpenVPN", listOf(ConnectionMode.OPENVPN)),
     TLS_PROXY("Proxy TLS", listOf(ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS)),
     DNSTT("DNSTT", listOf(ConnectionMode.DNSTT));
 
@@ -241,7 +244,11 @@ fun CreateEditProfileScreen(
                 )
             } else {
                 ProtocolSection(state, viewModel, onImportLink = { showLinkDialog = true })
-                ServerSection(state, viewModel)
+                if (state.selectedMode == ConnectionMode.OPENVPN) {
+                    OpenVpnSection(state, viewModel)
+                } else {
+                    ServerSection(state, viewModel)
+                }
                 CredentialsSection(state, viewModel)
 
                 when (state.selectedMode) {
@@ -250,6 +257,7 @@ fun CreateEditProfileScreen(
                     ConnectionMode.UDP -> HysteriaSection(state, viewModel)
                     ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
                     ConnectionMode.WIREGUARD -> WireGuardSection(state, viewModel)
+                    ConnectionMode.OPENVPN -> Unit
                     ConnectionMode.SSH_SLOWDNS -> {
                         SlowDnsSection(state, viewModel)
                         SshTransportSection(state, viewModel)
@@ -400,6 +408,12 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.tls_proxy_username)
             )
+            mode == ConnectionMode.OPENVPN -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.openvpn_username),
+                helper = stringResource(R.string.openvpn_credentials_hint)
+            )
         }
 
         if (mode == ConnectionMode.SHADOWSOCKS) {
@@ -419,6 +433,7 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
                 ConnectionMode.TROJAN -> stringResource(R.string.editor_trojan_password)
                 ConnectionMode.UDP -> stringResource(R.string.editor_hysteria_auth)
                 ConnectionMode.WIREGUARD -> stringResource(R.string.wireguard_private_key)
+                ConnectionMode.OPENVPN -> stringResource(R.string.openvpn_password)
                 else -> stringResource(R.string.editor_ssh_password)
             }
             FormField(
@@ -906,6 +921,81 @@ private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditV
                 monospace = true
             )
         }
+    }
+}
+
+@Composable
+private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var readError by rememberSaveable { mutableStateOf<String?>(null) }
+    val unreadable = stringResource(R.string.openvpn_err_read)
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val loaded = runCatching {
+            val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+            }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                input.readBytes().takeIf { it.size <= 512 * 1024 }
+            } ?: error("too large")
+            bytes.toString(Charsets.UTF_8) to name
+        }.getOrNull()
+        if (loaded == null) {
+            readError = unreadable
+        } else {
+            readError = null
+            viewModel.onOvpnChange(loaded.first, loaded.second)
+        }
+    }
+    val parsed = remember(state.payload) {
+        if (state.payload.isBlank()) null
+        else runCatching { com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(state.payload) }
+    }
+    SectionCard(
+        title = stringResource(R.string.openvpn_section),
+        subtitle = stringResource(R.string.openvpn_section_hint),
+        icon = Icons.Outlined.Dns
+    ) {
+        Button(
+            onClick = { picker.launch(arrayOf("*/*")) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(Dimens.SpaceSM))
+            Text(stringResource(R.string.openvpn_pick_file))
+        }
+        readError?.let { InfoBanner(it, tone = BannerTone.ERROR) }
+        parsed?.onSuccess { config ->
+            val first = config.remotes.first()
+            ValueRow(stringResource(R.string.openvpn_server), "${first.host}:${first.port}")
+            ValueRow(stringResource(R.string.openvpn_transport), config.transportSummary())
+            ValueRow(
+                stringResource(R.string.openvpn_authentication),
+                when {
+                    config.hasClientCertificate() && config.authUserPass -> stringResource(R.string.openvpn_auth_both)
+                    config.hasClientCertificate() -> stringResource(R.string.openvpn_auth_cert)
+                    else -> stringResource(R.string.openvpn_auth_password)
+                }
+            )
+            if (config.remotes.size > 1) {
+                ValueRow(stringResource(R.string.openvpn_alternatives), (config.remotes.size - 1).toString())
+            }
+            config.warnings.take(4).forEach { warning -> InfoBanner(warning, tone = BannerTone.WARNING) }
+        }?.onFailure { failure ->
+            InfoBanner(failure.message ?: unreadable, tone = BannerTone.ERROR)
+        }
+        FormField(
+            value = state.payload,
+            onValueChange = { viewModel.onOvpnChange(it) },
+            label = stringResource(R.string.openvpn_profile_text),
+            helper = stringResource(R.string.openvpn_profile_text_hint),
+            singleLine = false,
+            minLines = 5,
+            monospace = true
+        )
     }
 }
 

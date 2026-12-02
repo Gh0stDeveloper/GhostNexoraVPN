@@ -1,0 +1,500 @@
+package com.ghostnexora.vpn.tunnel.openvpn;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Parsed client configuration in the OpenVPN {@code .ovpn} format.
+ *
+ * <p>Only self-contained profiles are accepted: certificates and keys must be
+ * embedded as inline blocks, because the app cannot read files referenced by
+ * path. Options that the client does not implement yet fail with a clear
+ * message instead of producing a tunnel that silently does not work.</p>
+ */
+public final class OvpnConfig {
+    /** Data packet compression framing negotiated with the server. */
+    public enum Compression { NONE, LZO, V1, V2 }
+
+    public static final class Remote {
+        public final String host;
+        public final int port;
+        public final boolean tcp;
+
+        Remote(String host, int port, boolean tcp) {
+            this.host = host;
+            this.port = port;
+            this.tcp = tcp;
+        }
+
+        @Override
+        public String toString() {
+            return host + ":" + port + "/" + (tcp ? "tcp" : "udp");
+        }
+    }
+
+    public final List<Remote> remotes;
+    public final boolean remoteRandom;
+    public final String ca;
+    public final String cert;
+    public final String key;
+    public final String extraCerts;
+    public final byte[] pkcs12;
+    public final byte[] tlsAuthKey;
+    /** -1 = bidirectional, 0 or 1 = key-direction. */
+    public final int keyDirection;
+    public final byte[] tlsCryptKey;
+    public final String authDigest;
+    public final List<String> dataCiphers;
+    public final String cipher;
+    public final boolean authUserPass;
+    public final String inlineUsername;
+    public final String inlinePassword;
+    public final Compression compression;
+    public final boolean remoteCertTlsServer;
+    public final String verifyX509Name;
+    public final String verifyX509Type;
+    public final int renegSeconds;
+    public final int pingSeconds;
+    public final int pingRestartSeconds;
+    public final List<String> warnings;
+
+    private OvpnConfig(Builder b) {
+        remotes = Collections.unmodifiableList(b.remotes);
+        remoteRandom = b.remoteRandom;
+        ca = b.inline.get("ca");
+        cert = b.inline.get("cert");
+        key = b.inline.get("key");
+        extraCerts = b.inline.get("extra-certs");
+        pkcs12 = b.pkcs12;
+        tlsAuthKey = b.tlsAuthKey;
+        keyDirection = b.keyDirection;
+        tlsCryptKey = b.tlsCryptKey;
+        authDigest = b.authDigest;
+        dataCiphers = Collections.unmodifiableList(b.dataCiphers);
+        cipher = b.cipher;
+        authUserPass = b.authUserPass;
+        inlineUsername = b.inlineUsername;
+        inlinePassword = b.inlinePassword;
+        compression = b.compression;
+        remoteCertTlsServer = b.remoteCertTlsServer;
+        verifyX509Name = b.verifyX509Name;
+        verifyX509Type = b.verifyX509Type;
+        renegSeconds = b.renegSeconds;
+        pingSeconds = b.pingSeconds;
+        pingRestartSeconds = b.pingRestartSeconds;
+        warnings = Collections.unmodifiableList(b.warnings);
+    }
+
+    /** True when the profile authenticates with a client certificate. */
+    public boolean hasClientCertificate() {
+        return (cert != null && key != null) || pkcs12 != null;
+    }
+
+    /** Ciphers offered to the server, in preference order and restricted to supported AEAD ciphers. */
+    public List<String> offeredCiphers() {
+        List<String> result = new ArrayList<>();
+        List<String> source = dataCiphers.isEmpty()
+                ? java.util.Arrays.asList("AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305")
+                : dataCiphers;
+        for (String name : source) {
+            if (OvpnDataCipher.isSupported(name) && !result.contains(name)) result.add(name);
+        }
+        if (cipher != null && OvpnDataCipher.isSupported(cipher) && !result.contains(cipher)) result.add(cipher);
+        return result;
+    }
+
+    public String transportSummary() {
+        Remote first = remotes.get(0);
+        String wrap = tlsCryptKey != null ? "tls-crypt" : tlsAuthKey != null ? "tls-auth" : "sin tls-auth";
+        return (first.tcp ? "TCP" : "UDP") + " · " + wrap;
+    }
+
+    // ── Parsing ─────────────────────────────────────────────────────────
+
+    /** Fast heuristic used by importers before a full parse. */
+    public static boolean looksLikeOvpn(String text) {
+        if (text == null) return false;
+        String lower = text.toLowerCase(Locale.US);
+        return (lower.contains("\nremote ") || lower.startsWith("remote ") || lower.contains("<connection>"))
+                && (lower.contains("<ca>") || lower.contains("\nca ") || lower.contains("<pkcs12>")
+                || lower.contains("\nclient") || lower.contains("dev tun"));
+    }
+
+    public static OvpnConfig parse(String text) throws OvpnException {
+        if (text == null || text.trim().isEmpty()) throw new OvpnException("El perfil OpenVPN está vacío");
+        Builder b = new Builder();
+        String[] lines = text.replace("\r", "").split("\n");
+        String blockTag = null;
+        StringBuilder block = null;
+        boolean inConnection = false;
+        boolean connectionTcp = false;
+        int connectionPort = -1;
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (blockTag != null) {
+                if (line.equalsIgnoreCase("</" + blockTag + ">")) {
+                    b.inlineBlock(blockTag, block.toString());
+                    blockTag = null;
+                    block = null;
+                } else {
+                    block.append(rawLine).append('\n');
+                }
+                continue;
+            }
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue;
+            if (line.equalsIgnoreCase("<connection>")) {
+                inConnection = true;
+                connectionTcp = b.defaultTcp;
+                connectionPort = b.defaultPort;
+                continue;
+            }
+            if (line.equalsIgnoreCase("</connection>")) {
+                inConnection = false;
+                continue;
+            }
+            if (line.startsWith("<") && line.endsWith(">") && !line.startsWith("</")) {
+                blockTag = line.substring(1, line.length() - 1).trim().toLowerCase(Locale.US);
+                block = new StringBuilder();
+                continue;
+            }
+            List<String> args = tokenize(line);
+            if (args.isEmpty()) continue;
+            String name = args.get(0).toLowerCase(Locale.US);
+            if (name.startsWith("--")) name = name.substring(2);
+            if (inConnection) {
+                if (name.equals("proto")) {
+                    connectionTcp = parseProto(arg(args, 1, "proto"));
+                    continue;
+                }
+                if (name.equals("port") || name.equals("rport")) {
+                    connectionPort = parsePort(arg(args, 1, name));
+                    continue;
+                }
+                if (name.equals("remote")) {
+                    b.addRemote(args, connectionTcp, connectionPort);
+                    continue;
+                }
+            }
+            b.directive(name, args);
+        }
+        if (blockTag != null) throw new OvpnException("Bloque <" + blockTag + "> sin cerrar");
+        return b.build();
+    }
+
+    private static List<String> tokenize(String line) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        boolean any = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                quoted = !quoted;
+                any = true;
+            } else if (c == '\\' && quoted && i + 1 < line.length()) {
+                current.append(line.charAt(++i));
+            } else if (Character.isWhitespace(c) && !quoted) {
+                if (any || current.length() > 0) tokens.add(current.toString());
+                current.setLength(0);
+                any = false;
+            } else if ((c == '#' || c == ';') && !quoted && current.length() == 0 && !any) {
+                break; // trailing comment
+            } else {
+                current.append(c);
+            }
+        }
+        if (any || current.length() > 0) tokens.add(current.toString());
+        return tokens;
+    }
+
+    private static String arg(List<String> args, int index, String directive) throws OvpnException {
+        if (args.size() <= index) throw new OvpnException("Falta un valor en la opción " + directive);
+        return args.get(index);
+    }
+
+    private static int parsePort(String value) throws OvpnException {
+        try {
+            int port = Integer.parseInt(value);
+            if (port >= 1 && port <= 65535) return port;
+        } catch (NumberFormatException ignored) {
+            // handled below
+        }
+        throw new OvpnException("Puerto inválido: " + value);
+    }
+
+    private static boolean parseProto(String value) throws OvpnException {
+        String proto = value.toLowerCase(Locale.US);
+        if (proto.startsWith("udp")) return false;
+        if (proto.equals("tcp") || proto.equals("tcp4") || proto.equals("tcp6")
+                || proto.endsWith("-client")) return true;
+        throw new OvpnException("Protocolo no compatible: " + value);
+    }
+
+    private static final class Builder {
+        final List<Remote> remotes = new ArrayList<>();
+        final List<String[]> pendingRemotes = new ArrayList<>();
+        final Map<String, String> inline = new LinkedHashMap<>();
+        final List<String> warnings = new ArrayList<>();
+        final List<String> dataCiphers = new ArrayList<>();
+        boolean defaultTcp = false;
+        int defaultPort = 1194;
+        boolean remoteRandom;
+        byte[] pkcs12;
+        byte[] tlsAuthKey;
+        int keyDirection = -1;
+        byte[] tlsCryptKey;
+        String authDigest = "SHA1";
+        String cipher;
+        boolean authUserPass;
+        String inlineUsername;
+        String inlinePassword;
+        Compression compression = Compression.NONE;
+        boolean remoteCertTlsServer;
+        String verifyX509Name;
+        String verifyX509Type = "subject";
+        int renegSeconds = 3600;
+        int pingSeconds;
+        int pingRestartSeconds;
+        boolean tlsAuthReferenced;
+        boolean tlsCryptReferenced;
+
+        void addRemote(List<String> args, boolean tcp, int port) throws OvpnException {
+            String host = arg(args, 1, "remote");
+            int remotePort = args.size() > 2 ? parsePort(args.get(2)) : port;
+            boolean remoteTcp = args.size() > 3 ? parseProto(args.get(3)) : tcp;
+            remotes.add(new Remote(host, remotePort, remoteTcp));
+        }
+
+        void inlineBlock(String tag, String content) throws OvpnException {
+            switch (tag) {
+                case "ca":
+                case "cert":
+                case "key":
+                case "extra-certs":
+                    inline.put(tag, content);
+                    break;
+                case "tls-auth":
+                    tlsAuthKey = OvpnStaticKey.parse(content);
+                    break;
+                case "tls-crypt":
+                    tlsCryptKey = OvpnStaticKey.parse(content);
+                    break;
+                case "pkcs12":
+                    try {
+                        pkcs12 = java.util.Base64.getMimeDecoder().decode(content.trim());
+                    } catch (IllegalArgumentException error) {
+                        throw new OvpnException("El bloque <pkcs12> no es base64 válido");
+                    }
+                    break;
+                case "auth-user-pass": {
+                    String[] parts = content.replace("\r", "").split("\n");
+                    List<String> values = new ArrayList<>();
+                    for (String part : parts) if (!part.trim().isEmpty()) values.add(part.trim());
+                    authUserPass = true;
+                    if (!values.isEmpty()) inlineUsername = values.get(0);
+                    if (values.size() > 1) inlinePassword = values.get(1);
+                    break;
+                }
+                case "tls-crypt-v2":
+                    throw new OvpnException("tls-crypt-v2 todavía no es compatible (fase 2)");
+                case "secret":
+                    throw new OvpnException("El modo de clave estática (secret) no es compatible");
+                case "dh":
+                    break;
+                default:
+                    warnings.add("Bloque <" + tag + "> ignorado");
+            }
+        }
+
+        void directive(String name, List<String> args) throws OvpnException {
+            switch (name) {
+                case "dev":
+                case "dev-type": {
+                    String dev = arg(args, 1, name).toLowerCase(Locale.US);
+                    if (dev.startsWith("tap")) throw new OvpnException("dev tap no es compatible; Android solo admite tun");
+                    break;
+                }
+                case "proto":
+                    defaultTcp = parseProto(arg(args, 1, name));
+                    break;
+                case "port":
+                case "rport":
+                    defaultPort = parsePort(arg(args, 1, name));
+                    break;
+                case "remote":
+                    pendingRemotes.add(args.toArray(new String[0]));
+                    break;
+                case "remote-random":
+                    remoteRandom = true;
+                    break;
+                case "ca":
+                case "cert":
+                case "key":
+                case "extra-certs":
+                case "pkcs12":
+                    requireInline(name, args);
+                    break;
+                case "tls-auth":
+                    requireInline(name, args);
+                    tlsAuthReferenced = true;
+                    if (args.size() > 2) keyDirection = parseDirection(args.get(2));
+                    break;
+                case "tls-crypt":
+                    requireInline(name, args);
+                    tlsCryptReferenced = true;
+                    break;
+                case "key-direction":
+                    keyDirection = parseDirection(arg(args, 1, name));
+                    break;
+                case "cipher":
+                    cipher = normalizeCipher(arg(args, 1, name));
+                    break;
+                case "data-ciphers":
+                case "ncp-ciphers":
+                    dataCiphers.clear();
+                    for (String c : arg(args, 1, name).split(":")) {
+                        if (!c.trim().isEmpty()) dataCiphers.add(normalizeCipher(c.trim()));
+                    }
+                    break;
+                case "data-ciphers-fallback":
+                    cipher = normalizeCipher(arg(args, 1, name));
+                    break;
+                case "auth":
+                    authDigest = arg(args, 1, name).toUpperCase(Locale.US).replace("-", "");
+                    break;
+                case "auth-user-pass":
+                    authUserPass = true;
+                    if (args.size() > 1 && !args.get(1).equalsIgnoreCase("[inline]")) {
+                        warnings.add("auth-user-pass hace referencia a un archivo; escribe usuario y contraseña en el perfil");
+                    }
+                    break;
+                case "comp-lzo":
+                    compression = Compression.LZO;
+                    break;
+                case "compress": {
+                    String algorithm = args.size() > 1 ? args.get(1).toLowerCase(Locale.US) : "";
+                    if (algorithm.endsWith("-v2")) compression = Compression.V2;
+                    else if (algorithm.equals("lzo")) compression = Compression.LZO;
+                    else compression = Compression.V1;
+                    break;
+                }
+                case "remote-cert-tls":
+                    if (arg(args, 1, name).equalsIgnoreCase("server")) remoteCertTlsServer = true;
+                    break;
+                case "ns-cert-type":
+                    if (arg(args, 1, name).equalsIgnoreCase("server")) remoteCertTlsServer = true;
+                    break;
+                case "verify-x509-name":
+                    verifyX509Name = arg(args, 1, name);
+                    if (args.size() > 2) verifyX509Type = args.get(2).toLowerCase(Locale.US);
+                    break;
+                case "reneg-sec":
+                    renegSeconds = parseNumber(arg(args, 1, name));
+                    break;
+                case "keepalive":
+                    pingSeconds = parseNumber(arg(args, 1, name));
+                    pingRestartSeconds = parseNumber(arg(args, 2, name));
+                    break;
+                case "ping":
+                    pingSeconds = parseNumber(arg(args, 1, name));
+                    break;
+                case "ping-restart":
+                    pingRestartSeconds = parseNumber(arg(args, 1, name));
+                    break;
+                case "secret":
+                    throw new OvpnException("El modo de clave estática (secret) no es compatible");
+                case "tls-crypt-v2":
+                    throw new OvpnException("tls-crypt-v2 todavía no es compatible (fase 2)");
+                case "http-proxy":
+                case "socks-proxy":
+                    throw new OvpnException("OpenVPN a través de proxy llegará en la fase 2");
+                case "fragment":
+                    throw new OvpnException("La opción fragment no es compatible");
+                case "tls-server":
+                case "server":
+                case "mode":
+                    if (name.equals("mode") && args.size() > 1 && args.get(1).equalsIgnoreCase("p2p")) break;
+                    throw new OvpnException("El archivo es una configuración de servidor, no de cliente");
+                default:
+                    if (!IGNORED.contains(name)) warnings.add("Opción ignorada: " + name);
+            }
+        }
+
+        void requireInline(String name, List<String> args) throws OvpnException {
+            if (args.size() > 1 && !args.get(1).equalsIgnoreCase("[inline]")) {
+                throw new OvpnException("La opción " + name + " apunta al archivo \"" + args.get(1)
+                        + "\". Usa un .ovpn con los certificados incrustados (<" + name + ">)");
+            }
+        }
+
+        static int parseDirection(String value) throws OvpnException {
+            if (value.equals("0")) return 0;
+            if (value.equals("1")) return 1;
+            throw new OvpnException("key-direction inválido: " + value);
+        }
+
+        static int parseNumber(String value) throws OvpnException {
+            try {
+                return Math.max(0, Integer.parseInt(value));
+            } catch (NumberFormatException error) {
+                throw new OvpnException("Valor numérico inválido: " + value);
+            }
+        }
+
+        OvpnConfig build() throws OvpnException {
+            for (String[] remote : pendingRemotes) {
+                List<String> args = new ArrayList<>();
+                Collections.addAll(args, remote);
+                addRemote(args, defaultTcp, defaultPort);
+            }
+            if (remotes.isEmpty()) throw new OvpnException("El perfil no contiene ningún servidor (remote)");
+            if (inline.get("ca") == null && pkcs12 == null) {
+                throw new OvpnException("Falta el certificado de la autoridad (<ca>)");
+            }
+            boolean hasCert = inline.get("cert") != null;
+            boolean hasKey = inline.get("key") != null;
+            if (hasCert != hasKey) throw new OvpnException("El certificado y la clave del cliente deben ir juntos");
+            if (!hasCert && pkcs12 == null && !authUserPass) {
+                throw new OvpnException("El perfil no tiene certificado de cliente ni auth-user-pass");
+            }
+            if (tlsAuthReferenced && tlsAuthKey == null) throw new OvpnException("Falta el bloque <tls-auth>");
+            if (tlsCryptReferenced && tlsCryptKey == null) throw new OvpnException("Falta el bloque <tls-crypt>");
+            if (tlsAuthKey != null && tlsCryptKey != null) {
+                throw new OvpnException("tls-auth y tls-crypt no pueden usarse a la vez");
+            }
+            if (tlsAuthKey != null && OvpnControlWrapper.hmacLength(authDigest) <= 0) {
+                throw new OvpnException("Algoritmo auth no compatible con tls-auth: " + authDigest);
+            }
+            return new OvpnConfig(this);
+        }
+    }
+
+    static String normalizeCipher(String name) {
+        String upper = name.trim().toUpperCase(Locale.US);
+        if (upper.equals("CHACHA20POLY1305")) return "CHACHA20-POLY1305";
+        return upper;
+    }
+
+    private static final java.util.Set<String> IGNORED = new java.util.HashSet<>(java.util.Arrays.asList(
+            "client", "tls-client", "pull", "nobind", "persist-key", "persist-tun", "resolv-retry",
+            "verb", "mute", "mute-replay-warnings", "sndbuf", "rcvbuf", "float", "explicit-exit-notify",
+            "route", "route-ipv6", "redirect-gateway", "block-outside-dns", "dhcp-option", "script-security",
+            "up", "down", "tun-mtu", "mssfix", "remote-cert-eku", "remote-cert-ku", "server-poll-timeout",
+            "connect-retry", "connect-retry-max", "connect-timeout", "hand-window", "ignore-unknown-option",
+            "pull-filter", "route-nopull", "auth-nocache", "allow-compression", "tun-mtu-extra", "user",
+            "group", "setenv", "setenv-safe", "push-peer-info", "tls-version-min", "tls-version-max",
+            "tls-cipher", "tls-ciphersuites", "tls-cert-profile", "auth-retry", "comp-noadapt", "route-delay",
+            "route-method", "register-dns", "tun-ipv6", "topology", "ifconfig-nowarn", "auth-token-user",
+            "remote-random-hostname", "machine-readable-output", "management", "management-query-passwords",
+            "management-hold", "data-ciphers-fallback", "tls-timeout", "reneg-bytes", "reneg-pkts", "inactive",
+            "replay-window", "mtu-test", "ping-timer-rem", "disable-occ", "windows-driver", "dev-node",
+            "lport", "bind", "local", "fast-io", "txqueuelen", "key-method", "auth-token", "static-challenge",
+            "route-metric", "ip-win32", "block-ipv6", "x509-track", "pkcs11-id", "pkcs11-providers",
+            "cryptoapicert", "redirect-private", "max-routes", "ifconfig-ipv6", "tls-exit", "ping-exit",
+            "socket-flags", "passtos", "show-net-up", "dns", "auth-gen-token"
+    ));
+}

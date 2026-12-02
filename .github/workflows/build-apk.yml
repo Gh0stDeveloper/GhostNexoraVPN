@@ -258,6 +258,16 @@ jobs:
           print("Profile migrations 2 -> 3 -> 4 -> 5 verified")
           PY
 
+      - name: Start reference OpenVPN servers
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openvpn > /dev/null
+          openvpn --version | head -1
+          sudo scripts/openvpn-interop-server.sh "$RUNNER_TEMP/ovpn-interop"
+          sudo chmod -R a+rX "$RUNNER_TEMP/ovpn-interop/clients"
+          echo "OVPN_INTEROP_DIR=$RUNNER_TEMP/ovpn-interop" >> "$GITHUB_ENV"
+
       - name: Run unit tests
         shell: bash
         run: |

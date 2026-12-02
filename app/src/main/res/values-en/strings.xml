@@ -810,4 +810,23 @@
     <string name="wireguard_allowed_ips">Allowed IPs</string>
     <string name="wireguard_reserved">Reserved (optional)</string>
     <string name="wireguard_reserved_hint">Only for servers that require it, such as WARP.</string>
+
+    <!-- OpenVPN -->
+    <string name="openvpn_err_credentials">This OpenVPN profile requires a username and password.</string>
+    <string name="openvpn_username">Username</string>
+    <string name="openvpn_password">Password</string>
+    <string name="openvpn_credentials_hint">Only if the profile uses auth-user-pass.</string>
+    <string name="openvpn_err_read">The file could not be read. Use a .ovpn smaller than 512 KB.</string>
+    <string name="openvpn_section">OpenVPN profile</string>
+    <string name="openvpn_section_hint">Import your provider\'s .ovpn file with the certificates embedded.</string>
+    <string name="openvpn_pick_file">Import .ovpn file</string>
+    <string name="openvpn_server">Server</string>
+    <string name="openvpn_transport">Transport</string>
+    <string name="openvpn_authentication">Authentication</string>
+    <string name="openvpn_auth_both">Certificate and password</string>
+    <string name="openvpn_auth_cert">Certificate</string>
+    <string name="openvpn_auth_password">Username and password</string>
+    <string name="openvpn_alternatives">Alternative servers</string>
+    <string name="openvpn_profile_text">Profile content</string>
+    <string name="openvpn_profile_text_hint">You can also paste the .ovpn text here.</string>
 </resources>

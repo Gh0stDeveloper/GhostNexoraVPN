@@ -167,6 +167,13 @@ enum class ConnectionMode(
         family = "wireguard",
         description = "WireGuard con Xray: túnel UDP ligero con claves Curve25519. Admite archivos .conf y enlaces wireguard://.",
         requiredFields = listOf("Endpoint", "Puerto", "Clave privada", "Clave pública del peer", "Dirección")
+    ),
+    OPENVPN(
+        id = "openvpn",
+        label = "OpenVPN",
+        family = "openvpn",
+        description = "Cliente propio compatible con servidores OpenVPN 2.4+: UDP o TCP, tls-auth, tls-crypt, certificados y usuario/contraseña.",
+        requiredFields = listOf("Perfil .ovpn")
     );
 
     val isTlsProxy: Boolean get() = this == HTTPS_PROXY || this == SOCKS5_TLS
@@ -198,6 +205,7 @@ enum class ConnectionMode(
                 method.contains("shadowsocks") -> SHADOWSOCKS
                 method.contains("trojan") -> TROJAN
                 method.contains("wireguard") -> WIREGUARD
+                method.contains("openvpn") -> OPENVPN
                 method.contains("slowdns") -> SSH_SLOWDNS
                 method.contains("udp") || method.contains("hysteria") -> UDP
                 method.contains("payload") && method.contains("proxy") && (method.contains("ssl") || sslEnabled == true) -> SSH_PAYLOAD_PROXY_SSL

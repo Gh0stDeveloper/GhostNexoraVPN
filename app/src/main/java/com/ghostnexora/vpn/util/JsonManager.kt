@@ -358,6 +358,24 @@ class JsonManager @Inject constructor(
                 )), "Perfil DNSTT")
             }.getOrElse { ImportResult.Error("Perfil DNSTT inválido o backend no compatible") }
         }
+        if (com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.looksLikeOvpn(trimmed)) {
+            return try {
+                val config = com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(trimmed)
+                val remote = config.remotes.first()
+                ImportResult.Success(listOf(VpnProfile(
+                    name = "OpenVPN ${remote.host}",
+                    host = remote.host,
+                    port = remote.port,
+                    username = config.inlineUsername.orEmpty(),
+                    password = config.inlinePassword.orEmpty(),
+                    connectionMode = ConnectionMode.OPENVPN.id,
+                    method = ConnectionMode.OPENVPN.family,
+                    payload = trimmed
+                )), "Perfil OpenVPN")
+            } catch (error: com.ghostnexora.vpn.tunnel.openvpn.OvpnException) {
+                ImportResult.Error(error.message ?: "Perfil OpenVPN no compatible")
+            }
+        }
         com.ghostnexora.vpn.data.model.WireGuardImport.parseConf(trimmed)?.let { wireGuard ->
             return ImportResult.Success(listOf(wireGuard.toProfile()), "Configuración WireGuard")
         }

@@ -8,12 +8,18 @@ public final class TunnelRuntime {
     private final ConnectionMode mode;
     private final SshTunnelHandle sshHandle;
     private final DnsTunnelProcess dnsTransport;
+    private final OpenVpnTunnel openVpn;
 
     TunnelRuntime(ConnectionMode mode, SshTunnelHandle sshHandle) {
         this(mode, sshHandle, null);
     }
 
     TunnelRuntime(ConnectionMode mode, SshTunnelHandle sshHandle, DnsTunnelProcess dnsTransport) {
+        this(mode, sshHandle, dnsTransport, null);
+    }
+
+    TunnelRuntime(ConnectionMode mode, SshTunnelHandle sshHandle, DnsTunnelProcess dnsTransport, OpenVpnTunnel openVpn) {
+        this.openVpn = openVpn;
         this.mode = mode;
         this.dnsTransport = dnsTransport;
         this.sshHandle = sshHandle;
@@ -22,6 +28,8 @@ public final class TunnelRuntime {
     public ConnectionMode getMode() { return mode; }
 
     SshTunnelHandle sshHandle() { return sshHandle; }
+
+    OpenVpnTunnel openVpn() { return openVpn; }
 
     public boolean hasConnectedSshSession() {
         if (sshHandle == null) return true;
@@ -36,5 +44,6 @@ public final class TunnelRuntime {
     void closeTransport() {
         if (sshHandle != null) sshHandle.close();
         if (dnsTransport != null) dnsTransport.close();
+        if (openVpn != null) openVpn.close();
     }
 }

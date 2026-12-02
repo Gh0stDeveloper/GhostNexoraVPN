@@ -61,6 +61,7 @@
                 <data android:mimeType="application/vnd.ghostnexora.gnx" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/json" />
+                <data android:mimeType="application/x-openvpn-profile" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
@@ -71,6 +72,7 @@
                 <data android:mimeType="application/vnd.ghostnexora.gnx" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/json" />
+                <data android:mimeType="application/x-openvpn-profile" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
 

@@ -11,7 +11,7 @@ class NativeRuntimeArchitectureTest {
             .filter { it.supported }
             .forEach { mode ->
                 val plan = NativeRuntimeArchitecture.plan(mode)
-                assertTrue(plan.tunAdapter.contains("Xray TUN", ignoreCase = true))
+                assertTrue(plan.tunAdapter.contains("TUN", ignoreCase = true))
                 assertTrue(plan.protocolCore.isNotBlank())
                 assertTrue(NativeRuntimeArchitecture.statusLine(mode).isNotBlank())
             }
