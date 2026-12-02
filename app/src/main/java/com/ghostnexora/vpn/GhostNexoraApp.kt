@@ -26,6 +26,7 @@ class GhostNexoraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.ghostnexora.vpn.util.AppText.init(this)
         com.ghostnexora.vpn.ui.theme.UiPreferences.init(this)
         createNotificationChannels()
 

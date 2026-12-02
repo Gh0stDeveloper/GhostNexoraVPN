@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.logs
 
+import com.ghostnexora.vpn.util.AppText
+
 import com.ghostnexora.vpn.R
 import android.content.Context
 import android.net.Uri
@@ -76,7 +78,7 @@ class LogsViewModel @Inject constructor(
         viewModelScope.launch {
             val result = runCatching {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8).use { writer ->
-                    checkNotNull(writer) { "Android no pudo abrir el archivo seleccionado" }
+                    checkNotNull(writer) { AppText.get(R.string.logs_err_open_file) }
                     writer.write(exportLogsAsText(logs))
                 }
             }

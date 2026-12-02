@@ -110,10 +110,11 @@ fun PayloadGeneratorSheet(
             )
 
             FieldCaption(stringResource(R.string.payload_generator_injection))
+            val injectionLabels = PayloadInjection.entries.associateWith { injectionLabel(it) }
             ChipSelector(
                 options = PayloadInjection.entries,
                 selected = injection,
-                label = { injectionLabel(it) },
+                label = { injectionLabels.getValue(it) },
                 onSelect = { injection = it }
             )
             Text(injectionHint(injection), style = MaterialTheme.typography.bodySmall, color = TextSecondary)

@@ -1,5 +1,9 @@
 package com.ghostnexora.vpn.data.model
 
+import androidx.annotation.StringRes
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 /**
  * Modos de conexión disponibles para un perfil.
  *
@@ -9,172 +13,158 @@ package com.ghostnexora.vpn.data.model
  */
 enum class ConnectionMode(
     val id: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val family: String,
-    val description: String,
+    @StringRes val descriptionRes: Int,
     val usesTls: Boolean = false,
     val requiresSni: Boolean = false,
     val requiresProxy: Boolean = false,
     val requiresPayload: Boolean = false,
-    val requiredFields: List<String> = emptyList(),
     val supported: Boolean = true
 ) {
     SSH_DIRECT(
         id = "ssh_direct",
-        label = "Conexión directa",
+        labelRes = R.string.mode_ssh_direct,
         family = "ssh",
-        description = "Túnel SSH directo con transporte cifrado y tráfico Android enrutado por TUN.",
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña")
+        descriptionRes = R.string.mode_ssh_direct_desc
     ),
     SSL_SNI(
         id = "ssl_sni",
-        label = "SSH + SSL",
+        labelRes = R.string.mode_ssl_sni,
         family = "ssh",
-        description = "SSH encapsulado en TLS con política SNI estricta o flexible.",
+        descriptionRes = R.string.mode_ssl_sni_desc,
         usesTls = true,
-        requiresSni = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "SNI")
+        requiresSni = true
     ),
     SSH_PAYLOAD(
         id = "ssh_payload",
-        label = "SSH + Payload",
+        labelRes = R.string.mode_ssh_payload,
         family = "ssh",
-        description = "Inyección de payload HTTP antes del handshake SSH.",
-        requiresPayload = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "Payload")
+        descriptionRes = R.string.mode_ssh_payload_desc,
+        requiresPayload = true
     ),
     SSH_PAYLOAD_SSL(
         id = "ssh_payload_ssl",
-        label = "SSH + SSL + Payload",
+        labelRes = R.string.mode_ssh_payload_ssl,
         family = "ssh",
-        description = "TLS con SNI estricto o compatible, payload HTTP y sesión SSH cifrada.",
+        descriptionRes = R.string.mode_ssh_payload_ssl_desc,
         usesTls = true,
         requiresSni = true,
-        requiresPayload = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "SNI", "Payload")
+        requiresPayload = true
     ),
     SSH_PROXY(
         id = "ssh_proxy",
-        label = "SSH + Proxy",
+        labelRes = R.string.mode_ssh_proxy,
         family = "ssh",
-        description = "SSH a través de proxy HTTP CONNECT o SOCKS5.",
-        requiresProxy = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "Proxy Host", "Proxy Puerto", "Tipo de proxy")
+        descriptionRes = R.string.mode_ssh_proxy_desc,
+        requiresProxy = true
     ),
     SSH_PAYLOAD_PROXY(
         id = "ssh_payload_proxy",
-        label = "SSH + Payload + Proxy:Port",
+        labelRes = R.string.mode_ssh_payload_proxy,
         family = "ssh",
-        description = "Payload personalizado enviado a través del proxy antes de levantar SSH.",
+        descriptionRes = R.string.mode_ssh_payload_proxy_desc,
         requiresProxy = true,
-        requiresPayload = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "Payload", "Proxy Host", "Proxy Puerto", "Tipo de proxy")
+        requiresPayload = true
     ),
     SSH_PAYLOAD_PROXY_SSL(
         id = "ssh_payload_proxy_ssl",
-        label = "SSH + Payload + Proxy:Port + SSL",
+        labelRes = R.string.mode_ssh_payload_proxy_ssl,
         family = "ssh",
-        description = "Proxy, payload, TLS con política SNI seleccionable y SSH en una única cadena.",
+        descriptionRes = R.string.mode_ssh_payload_proxy_ssl_desc,
         usesTls = true,
         requiresSni = true,
         requiresProxy = true,
-        requiresPayload = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "SNI", "Payload", "Proxy Host", "Proxy Puerto")
+        requiresPayload = true
     ),
     SSH_WS(
         id = "ssh_ws",
-        label = "SSH + WebSocket",
+        labelRes = R.string.mode_ssh_ws,
         family = "ssh",
-        description = "SSH sobre WebSocket (HTTP Upgrade). Compatible con CDN y proxies inversos que aceptan WebSocket.",
-        requiresPayload = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "Payload WebSocket")
+        descriptionRes = R.string.mode_ssh_ws_desc,
+        requiresPayload = true
     ),
     SSH_WS_SSL(
         id = "ssh_ws_ssl",
-        label = "SSH + WebSocket + SSL",
+        labelRes = R.string.mode_ssh_ws_ssl,
         family = "ssh",
-        description = "SSH sobre WebSocket seguro (WSS) con SNI. Recomendado para CDN como Cloudflare en el puerto 443.",
+        descriptionRes = R.string.mode_ssh_ws_ssl_desc,
         usesTls = true,
         requiresSni = true,
-        requiresPayload = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "SNI", "Payload WebSocket")
+        requiresPayload = true
     ),
     SSH_SLOWDNS(
         id = "ssh_slowdns",
-        label = "SlowDNS (SSH)",
+        labelRes = R.string.mode_ssh_slowdns,
         family = "ssh",
-        description = "SSH transportado dentro de consultas DNS mediante un servidor SlowDNS/DNSTT. Funciona en redes que solo permiten DNS.",
-        requiredFields = listOf("Nameserver", "Clave pública", "Resolver DNS", "Usuario", "Contraseña")
+        descriptionRes = R.string.mode_ssh_slowdns_desc
     ),
     UDP(
         id = "udp",
-        label = "Hysteria2 / UDP",
+        labelRes = R.string.mode_udp,
         family = "udp",
-        description = "Túnel UDP dedicado mediante Hysteria2 sobre QUIC/TLS. No representa UDP genérico sobre SSH.",
+        descriptionRes = R.string.mode_udp_desc,
         usesTls = true,
-        requiresSni = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Contraseña/Auth", "SNI")
+        requiresSni = true
     ),
     V2RAY(
         id = "v2ray",
-        label = "V2Ray / Xray",
+        labelRes = R.string.mode_v2ray,
         family = "v2ray",
-        description = "Motor Xray compatible con perfiles VLESS y VMess y transportes modernos.",
-        requiredFields = listOf("Host/IP", "Puerto", "UUID / User ID")
+        descriptionRes = R.string.mode_v2ray_desc
     ),
     SHADOWSOCKS(
         id = "shadowsocks",
-        label = "Shadowsocks",
+        labelRes = R.string.mode_shadowsocks,
         family = "shadowsocks",
-        description = "Shadowsocks con Xray para TCP y UDP.",
-        requiredFields = listOf("Host/IP", "Puerto", "Cifrado", "Contraseña")
+        descriptionRes = R.string.mode_shadowsocks_desc
     ),
     HTTPS_PROXY(
         id = "https_proxy",
-        label = "Proxy HTTPS",
+        labelRes = R.string.mode_https_proxy,
         family = "https_proxy",
-        description = "Proxy HTTP CONNECT protegido por TLS. Solo TCP.",
-        usesTls = true,
-        requiredFields = listOf("Host/IP", "Puerto")
+        descriptionRes = R.string.mode_https_proxy_desc,
+        usesTls = true
     ),
     SOCKS5_TLS(
         id = "socks5_tls",
-        label = "SOCKS5 + TLS",
+        labelRes = R.string.mode_socks5_tls,
         family = "socks5_tls",
-        description = "Proxy SOCKS5 accesible mediante TLS. Solo TCP.",
-        usesTls = true,
-        requiredFields = listOf("Host/IP", "Puerto")
+        descriptionRes = R.string.mode_socks5_tls_desc,
+        usesTls = true
     ),
     DNSTT(
         id = "dnstt",
-        label = "DNSTT + Xray",
+        labelRes = R.string.mode_dnstt,
         family = "dnstt",
-        description = "Túnel DNS autenticado con un servidor DNSTT y un backend TCP.",
-        requiredFields = listOf("Dominio", "Resolver", "Clave pública", "Backend TCP")
+        descriptionRes = R.string.mode_dnstt_desc
     ),
     TROJAN(
         id = "trojan",
-        label = "Trojan",
+        labelRes = R.string.mode_trojan,
         family = "trojan",
-        description = "Trojan cifrado con TLS y validación SNI.",
+        descriptionRes = R.string.mode_trojan_desc,
         usesTls = true,
-        requiresSni = true,
-        requiredFields = listOf("Host/IP", "Puerto", "Password", "SNI")
+        requiresSni = true
     ),
     WIREGUARD(
         id = "wireguard",
-        label = "WireGuard",
+        labelRes = R.string.mode_wireguard,
         family = "wireguard",
-        description = "WireGuard con Xray: túnel UDP ligero con claves Curve25519. Admite archivos .conf y enlaces wireguard://.",
-        requiredFields = listOf("Endpoint", "Puerto", "Clave privada", "Clave pública del peer", "Dirección")
+        descriptionRes = R.string.mode_wireguard_desc
     ),
     OPENVPN(
         id = "openvpn",
-        label = "OpenVPN",
+        labelRes = R.string.mode_openvpn,
         family = "openvpn",
-        description = "Cliente propio compatible con servidores OpenVPN 2.4+: UDP o TCP, tls-auth, tls-crypt, certificados y usuario/contraseña.",
-        requiredFields = listOf("Perfil .ovpn")
+        descriptionRes = R.string.mode_openvpn_desc
     );
+
+    /** Localized name of the method. */
+    val label: String get() = AppText.get(labelRes)
+
+    /** Localized description of the method. */
+    val description: String get() = AppText.get(descriptionRes)
 
     val isTlsProxy: Boolean get() = this == HTTPS_PROXY || this == SOCKS5_TLS
 

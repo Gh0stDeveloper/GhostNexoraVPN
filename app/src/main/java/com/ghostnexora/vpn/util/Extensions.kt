@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.util
 
+import com.ghostnexora.vpn.R
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,7 +55,7 @@ fun Long.toRelativeTime(): String {
         diff < TimeUnit.MINUTES.toMillis(1)  -> "hace un momento"
         diff < TimeUnit.HOURS.toMillis(1)    -> "hace ${TimeUnit.MILLISECONDS.toMinutes(diff)} min"
         diff < TimeUnit.DAYS.toMillis(1)     -> "hace ${TimeUnit.MILLISECONDS.toHours(diff)} h"
-        else                                 -> "hace ${TimeUnit.MILLISECONDS.toDays(diff)} días"
+        else                                 -> AppText.get(R.string.time_days_ago, TimeUnit.MILLISECONDS.toDays(diff))
     }
 }
 
@@ -117,7 +119,7 @@ fun Context.shareFile(file: File, mimeType: String = "application/json") {
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    startActivity(Intent.createChooser(intent, "Compartir perfil VPN"))
+    startActivity(Intent.createChooser(intent, AppText.get(R.string.share_profile_chooser)))
 }
 
 /**

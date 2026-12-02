@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.service;
 
+import com.ghostnexora.vpn.util.AppText;
+
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -127,7 +129,7 @@ public final class GhostVpnService extends VpnService {
     private volatile Network underlyingNetwork;
     private volatile Network activeVpnNetwork;
     private volatile boolean physicalNetworkAvailable;
-    private volatile String physicalNetworkType = "Sin red";
+    private volatile String physicalNetworkType = AppText.get(R.string.net_none);
     private volatile boolean intentionalDisconnect;
     private volatile boolean destroyed;
     private volatile long sessionConnectedSince;
@@ -161,11 +163,11 @@ public final class GhostVpnService extends VpnService {
                         Network preferred = findUsablePhysicalNetwork(null);
                         if (preferred == null) return;
                         registerUnderlyingNetwork(preferred);
-                        log(LogLevel.INFO, "Red física disponible: " + physicalNetworkType,
+                        log(LogLevel.INFO, AppText.get(R.string.svc_physical_available, physicalNetworkType),
                                 profileId(), "NETWORK");
                         if (VpnRuntimeStateStore.currentConnectionState()
                                 instanceof VpnConnectionState.Reconnecting) {
-                            triggerReconnect("La red física volvió a estar disponible");
+                            triggerReconnect(AppText.get(R.string.svc_physical_back));
                         }
                     });
                 }
@@ -229,13 +231,13 @@ public final class GhostVpnService extends VpnService {
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_CONNECT.equals(action)) {
-            startPreparingForeground("Preparando conexión");
+            startPreparingForeground(AppText.get(R.string.svc_preparing));
             String profileId = intent.getStringExtra(EXTRA_PROFILE_ID);
             submit(() -> {
                 commandStartId = startId;
                 if (profileId == null || profileId.trim().isEmpty()) {
-                    publishState(new VpnConnectionState.Error("Sin perfil especificado", ""));
-                    log(LogLevel.ERROR, "No se especificó un perfil", null, "VPN");
+                    publishState(new VpnConnectionState.Error(AppText.get(R.string.svc_no_profile), ""));
+                    log(LogLevel.ERROR, AppText.get(R.string.svc_no_profile_log), null, "VPN");
                     stopAfterCommand();
                     return;
                 }
@@ -246,8 +248,8 @@ public final class GhostVpnService extends VpnService {
             cancelTask(reconnectTask);
             submit(() -> {
                 commandStartId = startId;
-                log(LogLevel.INFO, "Orden de desconexión recibida · origen: " +
-                        (source != null ? source : "sin identificar"), profileId(), "VPN");
+                log(LogLevel.INFO, AppText.get(R.string.svc_disconnect_order,
+                source != null ? source : AppText.get(R.string.svc_unknown_source)), profileId(), "VPN");
                 handleDisconnect();
             });
         } else {
@@ -260,7 +262,7 @@ public final class GhostVpnService extends VpnService {
     public void onRevoke() {
         cancelTask(reconnectTask);
         submit(() -> {
-            log(LogLevel.WARNING, "Permiso VPN revocado por Android", profileId(), "VPN");
+            log(LogLevel.WARNING, AppText.get(R.string.svc_revoked), profileId(), "VPN");
             handleDisconnect();
         });
     }
@@ -286,7 +288,7 @@ public final class GhostVpnService extends VpnService {
             if (requestedStop || previousState instanceof VpnConnectionState.Disconnecting) {
                 publishState(VpnConnectionState.Disconnected.INSTANCE);
             } else {
-                String message = "Android detuvo el motor VPN antes de finalizar la sesión [VPN-ENGINE-EXIT]";
+                String message = AppText.get(R.string.svc_engine_exit);
                 publishState(new VpnConnectionState.Error(message, ""));
                 log(LogLevel.ERROR, message, profileId(), "VPN");
             }
@@ -310,11 +312,11 @@ public final class GhostVpnService extends VpnService {
         try {
             profile = repositoryBridge.getProfileForConnection(profileId);
         } catch (Throwable error) {
-            failStartup(profileId, null, safeMessage(error, "No se pudo abrir el perfil protegido"));
+            failStartup(profileId, null, safeMessage(error, AppText.get(R.string.svc_protected_open_failed)));
             return;
         }
         if (profile == null) {
-            failStartup(profileId, null, "Perfil no encontrado");
+            failStartup(profileId, null, AppText.get(R.string.svc_profile_not_found));
             return;
         }
 
@@ -350,7 +352,7 @@ public final class GhostVpnService extends VpnService {
             activeNetworkPreferences = preferences;
             log(LogLevel.INFO,
                     "Red VPN: " + preferences.getIpMode().getLabel() + " · MTU " +
-                            preferences.getValidatedMtu() + " · " + (preferences.getVpnDnsEnabled() ? preferences.getDnsMode().getLabel() : "DNS del sistema"),
+                            preferences.getValidatedMtu() + " · " + (preferences.getVpnDnsEnabled() ? preferences.getDnsMode().getLabel() : AppText.get(R.string.svc_system_dns)),
                     profile.getId(), "SETTINGS");
             log(LogLevel.INFO, "Iniciando " + profile.getConnectionModeLabel(), profile.getId(), "VPN");
             logConnectionSnapshot(profile);
@@ -409,7 +411,7 @@ public final class GhostVpnService extends VpnService {
 
         publishState(VpnConnectionState.Disconnecting.INSTANCE);
         VpnNotificationHelper.update(this, VpnConnectionState.Disconnecting.INSTANCE);
-        log(LogLevel.INFO, "Cerrando túnel y sesión de transporte", profileId, "VPN");
+        log(LogLevel.INFO, AppText.get(R.string.svc_closing), profileId, "VPN");
 
         cleanupTunnel();
         stopService(new Intent(this, FloatingWindowService.class));
@@ -453,14 +455,14 @@ public final class GhostVpnService extends VpnService {
         boolean killSwitch = repositoryBridge.killSwitch();
         if (!autoReconnect) {
             if (killSwitch) {
-                String message = "Conexión perdida. Kill Switch mantiene el tráfico bloqueado.";
+                String message = AppText.get(R.string.svc_lost_killswitch);
                 VpnConnectionState.Error state = new VpnConnectionState.Error(message, profile.getName());
                 publishState(state);
                 VpnNotificationHelper.update(this, state);
                 log(LogLevel.WARNING, reason + " · " + message, profile.getId(), "NETWORK");
             } else {
                 cleanupTunnel();
-                publishState(new VpnConnectionState.Error("Conexión perdida", profile.getName()));
+                publishState(new VpnConnectionState.Error(AppText.get(R.string.svc_lost), profile.getName()));
                 stopAfterCommand();
             }
             return;
@@ -470,7 +472,7 @@ public final class GhostVpnService extends VpnService {
         NetworkPreferences preferences = activeNetworkPreferences != null
                 ? activeNetworkPreferences : repositoryBridge.networkPreferences();
         int maxAttempts = preferences.getValidatedReconnectAttempts();
-        log(LogLevel.WARNING, reason + " · iniciando reconexión protegida · máximo " + maxAttempts,
+        log(LogLevel.WARNING, AppText.get(R.string.svc_reconnect_start, reason, maxAttempts),
                 profile.getId(), "NETWORK");
 
         while (!Thread.currentThread().isInterrupted() && !destroyed
@@ -492,7 +494,7 @@ public final class GhostVpnService extends VpnService {
                 }
                 if (!physicalNetworkAvailable) {
                     log(LogLevel.WARNING,
-                            "Esperando que vuelva la red física antes del intento " + attemptNumber,
+                            AppText.get(R.string.svc_waiting_network, attemptNumber),
                             profile.getId(), "NETWORK");
                     return;
                 }
@@ -510,7 +512,7 @@ public final class GhostVpnService extends VpnService {
                     tunnelManager.stop(tunnelRuntime);
                     tunnelRuntime = null;
                     if (tunInterface == null) {
-                        throw new IllegalStateException("TUN no disponible durante reconexión");
+                        throw new IllegalStateException(AppText.get(R.string.svc_tun_unavailable));
                     }
                     tunnelRuntime = tunnelManager.start(profile, tunInterface.getFd(), preferences);
                 }
@@ -520,7 +522,7 @@ public final class GhostVpnService extends VpnService {
                     return;
                 }
                 throw new IllegalStateException(
-                        "El transporte se cerró antes de validar la reconexión"
+                        AppText.get(R.string.svc_closed_before_validation)
                 );
             } catch (Throwable error) {
                 reconnectFailureCount = attemptNumber;
@@ -582,7 +584,7 @@ public final class GhostVpnService extends VpnService {
                     generation,
                     afterReconnect,
                     reconnectAttempt,
-                    new IllegalStateException("La red VPN de Android no está disponible")
+                    new IllegalStateException(AppText.get(R.string.svc_vpn_network_unavailable))
             );
             return;
         }
@@ -647,7 +649,7 @@ public final class GhostVpnService extends VpnService {
                     afterReconnect,
                     reconnectAttempt,
                     new IllegalStateException(
-                            "Android retiró la red VPN antes de terminar la validación"
+                            AppText.get(R.string.svc_vpn_withdrawn)
                     )
             );
             return;
@@ -660,7 +662,7 @@ public final class GhostVpnService extends VpnService {
                     afterReconnect,
                     reconnectAttempt,
                     new IllegalStateException(
-                            "El transporte se cerró durante la validación de la ruta de datos"
+                            AppText.get(R.string.svc_closed_during_validation)
                     )
             );
             return;
@@ -691,7 +693,7 @@ public final class GhostVpnService extends VpnService {
         try {
             repositoryBridge.markLastUsed(profile.getId());
         } catch (Exception error) {
-            log(LogLevel.WARNING, "No se pudo actualizar el último uso del perfil", profile.getId(), "VPN");
+            log(LogLevel.WARNING, AppText.get(R.string.svc_last_used_failed), profile.getId(), "VPN");
         }
     }
 
@@ -706,9 +708,8 @@ public final class GhostVpnService extends VpnService {
         if (!claimDataPlaneVerification(profile, expectedRuntime, generation)) {
             return;
         }
-        String detail = safeMessage(error, "sin respuesta del outbound");
-        String message = "La interfaz VPN se creó, pero la ruta de datos no entregó " +
-                "una respuesta real: " + detail + " [ROUTE-DATA-204]";
+        String detail = safeMessage(error, AppText.get(R.string.svc_no_outbound_answer));
+        String message = AppText.get(R.string.svc_no_data_path, detail) + " [ROUTE-DATA-204]";
 
         if (!afterReconnect) {
             VpnConnectionState.Error state = new VpnConnectionState.Error(
@@ -742,7 +743,7 @@ public final class GhostVpnService extends VpnService {
                 && reconnectFailureCount < maxAttempts
                 && tunInterface != null
                 && !intentionalDisconnect) {
-            triggerReconnect("La ruta de datos no respondió");
+            triggerReconnect(AppText.get(R.string.svc_data_path_silent));
         } else {
             finishReconnectExhausted(profile, maxAttempts, repositoryBridge.killSwitch());
         }
@@ -812,16 +813,16 @@ public final class GhostVpnService extends VpnService {
                 }
             }
             if (!tunnelManager.isAlive(tunnelRuntime)) {
-                log(LogLevel.WARNING, "El transporte dejó de responder [HEALTH-TRANSPORT]",
+                log(LogLevel.WARNING, AppText.get(R.string.svc_health_transport),
                         profile.getId(), "CORE");
-                triggerReconnect("Fallo detectado en el transporte");
+                triggerReconnect(AppText.get(R.string.svc_transport_failure));
                 return;
             }
             Network expectedVpn = activeVpnNetwork;
             if (expectedVpn == null || !isExpectedOwnedVpnNetwork(expectedVpn)) {
-                log(LogLevel.WARNING, "Android dejó de registrar la interfaz VPN [HEALTH-VPN]",
+                log(LogLevel.WARNING, AppText.get(R.string.svc_health_vpn),
                         profile.getId(), "VPN");
-                triggerReconnect("La interfaz VPN del sistema dejó de estar activa");
+                triggerReconnect(AppText.get(R.string.svc_vpn_inactive));
             }
         }, 5L, 5L, TimeUnit.SECONDS);
     }
@@ -882,41 +883,41 @@ public final class GhostVpnService extends VpnService {
 
     private void validateProfile(VpnProfile profile) {
         if (profile.getHost().trim().isEmpty()) {
-            throw new IllegalArgumentException("El host del servidor es obligatorio");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_host));
         }
         if (profile.getPort() < 1 || profile.getPort() > 65_535) {
-            throw new IllegalArgumentException("El puerto del servidor es inválido");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_port));
         }
         ConnectionMode mode = profile.getSelectedMode();
         if (!mode.getSupported()) {
-            throw new IllegalArgumentException(profile.getConnectionModeLabel() + " no está disponible");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_mode_unavailable, profile.getConnectionModeLabel()));
         }
         if (mode.isSsh()) {
             if (profile.getUsername().trim().isEmpty()) {
-                throw new IllegalArgumentException("El usuario SSH es obligatorio");
+                throw new IllegalArgumentException(AppText.get(R.string.svc_err_ssh_user));
             }
             if (profile.getPassword().trim().isEmpty()) {
-                throw new IllegalArgumentException("La contraseña SSH es obligatoria");
+                throw new IllegalArgumentException(AppText.get(R.string.svc_err_ssh_password));
             }
         }
         if (mode == ConnectionMode.V2RAY && profile.getUsername().trim().isEmpty()) {
-            throw new IllegalArgumentException("V2Ray requiere UUID / User ID");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_uuid));
         }
         if ((mode == ConnectionMode.TROJAN || mode == ConnectionMode.UDP)
                 && profile.getPassword().trim().isEmpty()) {
-            throw new IllegalArgumentException("El método seleccionado requiere contraseña/auth");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_auth));
         }
         if (mode.getRequiresSni() && profile.getSni().trim().isEmpty()) {
-            throw new IllegalArgumentException("El método seleccionado requiere SNI");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_sni));
         }
         if (mode.getRequiresPayload() && profile.getPayload().trim().isEmpty()) {
-            throw new IllegalArgumentException("El método seleccionado requiere payload");
+            throw new IllegalArgumentException(AppText.get(R.string.svc_err_payload));
         }
         if (mode.getRequiresProxy()) {
             if (profile.getProxy().getHost().trim().isEmpty()
                     || profile.getProxy().getPort() < 1
                     || profile.getProxy().getPort() > 65_535) {
-                throw new IllegalArgumentException("El método seleccionado requiere un proxy válido");
+                throw new IllegalArgumentException(AppText.get(R.string.svc_err_proxy));
             }
         }
     }
@@ -946,7 +947,7 @@ public final class GhostVpnService extends VpnService {
     private void ensurePhysicalNetwork() {
         Network network = underlyingNetwork != null ? underlyingNetwork : findUsablePhysicalNetwork(null);
         if (network == null) {
-            throw new IllegalStateException("No hay una red móvil o Wi-Fi con acceso a Internet");
+            throw new IllegalStateException(AppText.get(R.string.svc_err_no_internet));
         }
         registerUnderlyingNetwork(network);
     }
@@ -998,12 +999,12 @@ public final class GhostVpnService extends VpnService {
                     try { established.close(); } catch (Throwable ignored) { }
                 }
                 throw new IllegalStateException(
-                        "Android no activó la interfaz VPN; confirma nuevamente el permiso del sistema"
+                        AppText.get(R.string.svc_err_tun_denied)
                 );
             }
             return established;
         } catch (Throwable error) {
-            log(LogLevel.ERROR, "Error creando TUN: " + safeMessage(error, "sin detalle"),
+            log(LogLevel.ERROR, AppText.get(R.string.svc_err_tun_create, safeMessage(error, AppText.get(R.string.svc_no_detail))),
                     profile.getId(), "NETWORK");
             return null;
         }
@@ -1019,19 +1020,19 @@ public final class GhostVpnService extends VpnService {
         while (!destroyed && !intentionalDisconnect && SystemClock.elapsedRealtime() < deadline) {
             ParcelFileDescriptor tun = tunInterface;
             if (tun == null || !tun.getFileDescriptor().valid()) {
-                throw new IllegalStateException("Android cerró el descriptor TUN antes de registrar la VPN");
+                throw new IllegalStateException(AppText.get(R.string.svc_err_tun_closed));
             }
             Network vpn = findOwnedVpnNetwork();
             if (vpn != null) {
                 log(LogLevel.SUCCESS,
-                        "Android confirmó la VPN propia · dirección TUN y ruta predeterminada activas",
+                        AppText.get(R.string.svc_vpn_confirmed),
                         profile.getId(), "VPN");
                 return vpn;
             }
             sleep(50L);
         }
         throw new IllegalStateException(
-                "Android no registró la red VPN para esta aplicación; no se publicará un estado Conectado falso"
+                AppText.get(R.string.svc_err_vpn_not_registered)
         );
     }
 
@@ -1106,7 +1107,7 @@ public final class GhostVpnService extends VpnService {
             builder.addDisallowedApplication(getPackageName());
         } else if (mode == AppRoutingMode.ONLY_SELECTED) {
             if (packages.isEmpty()) {
-                throw new IllegalStateException("App-routing invalid: no selected application [APP-ROUTE-001]");
+                throw new IllegalStateException(AppText.get(R.string.svc_err_app_routing));
             }
             for (String packageName : packages) {
                 builder.addAllowedApplication(packageName);
@@ -1127,7 +1128,7 @@ public final class GhostVpnService extends VpnService {
         try {
             connectivityManager.registerNetworkCallback(request, networkCallback);
         } catch (Throwable error) {
-            log(LogLevel.WARNING, "No se pudo registrar callback de red física: " + safeMessage(error, ""),
+            log(LogLevel.WARNING, AppText.get(R.string.svc_err_network_callback, safeMessage(error, "")),
                     null, "NETWORK");
         }
     }
@@ -1138,20 +1139,20 @@ public final class GhostVpnService extends VpnService {
         Network replacement = findUsablePhysicalNetwork(lost);
         if (replacement != null) {
             registerUnderlyingNetwork(replacement);
-            log(LogLevel.INFO, "Cambio de red física: " + physicalNetworkType, profileId(), "NETWORK");
+            log(LogLevel.INFO, AppText.get(R.string.svc_network_changed, physicalNetworkType), profileId(), "NETWORK");
             return;
         }
         underlyingNetwork = null;
         physicalNetworkAvailable = false;
-        physicalNetworkType = "Sin red";
+        physicalNetworkType = AppText.get(R.string.net_none);
         try {
             setUnderlyingNetworks(null);
         } catch (Throwable ignored) {
         }
         if (activeProfile != null && tunnelRuntime != null) {
-            log(LogLevel.WARNING, "Red física perdida; activando protección de reconexión",
+            log(LogLevel.WARNING, AppText.get(R.string.svc_network_lost_protect),
                     profileId(), "NETWORK");
-            triggerReconnect("Red física perdida");
+            triggerReconnect(AppText.get(R.string.svc_network_lost));
         }
     }
 
@@ -1267,13 +1268,13 @@ public final class GhostVpnService extends VpnService {
         log(LogLevel.INFO,
                 "Nexora Tunnel VPN " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")",
                 profile.getId(), "SYSTEM");
-        log(LogLevel.INFO, "Red de salida: " + physicalNetworkType, profile.getId(), "NETWORK");
+        log(LogLevel.INFO, AppText.get(R.string.svc_exit_network, physicalNetworkType), profile.getId(), "NETWORK");
         if (profile.isLocked()) {
             log(LogLevel.INFO,
-                    "Configuración bloqueada · servidor, método y parámetros [OCULTOS]",
+                    AppText.get(R.string.svc_locked_snapshot),
                     profile.getId(), "PROTECTED");
         } else {
-            log(LogLevel.INFO, "Servidor " + profile.getHost() + ":" + profile.getPort(),
+            log(LogLevel.INFO, AppText.get(R.string.svc_server, profile.getHost() + ":" + profile.getPort()),
                     profile.getId(), "NETWORK");
         }
     }
@@ -1294,7 +1295,7 @@ public final class GhostVpnService extends VpnService {
     }
 
     private String friendlyConnectionError(Throwable error, VpnProfile profile) {
-        String detail = safeMessage(error, "Fallo de conexión");
+        String detail = safeMessage(error, AppText.get(R.string.svc_connection_failed));
         return detail + " [" + profile.getConnectionModeLabel() + "]";
     }
 

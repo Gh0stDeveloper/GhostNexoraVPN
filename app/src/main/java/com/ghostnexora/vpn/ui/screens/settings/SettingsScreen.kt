@@ -155,9 +155,6 @@ fun SettingsScreen(
     val batteryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { viewModel.refreshPermissions() }
-    val installLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { viewModel.refreshPermissions() }
 
     LaunchedEffect(state.snackbarMessage) {
         state.snackbarMessage?.let {
@@ -375,14 +372,6 @@ fun SettingsScreen(
                     granted = state.permissionStatus.overlay,
                     onClick = {
                         overlayLauncher.launch(PermissionHelper.overlayPermissionIntent(context))
-                    }
-                )
-                PermissionAccessRow(
-                    title = stringResource(R.string.settings_install_updates),
-                    description = stringResource(R.string.settings_install_updates_desc),
-                    granted = state.permissionStatus.unknownSources,
-                    onClick = {
-                        installLauncher.launch(PermissionHelper.installUnknownAppsIntent(context))
                     }
                 )
             }

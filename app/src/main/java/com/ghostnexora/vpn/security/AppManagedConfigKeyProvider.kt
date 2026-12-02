@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -53,7 +56,7 @@ class AppManagedConfigKeyProvider @Inject constructor(
         }
         val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val signingInfo = packageInfo.signingInfo
-                ?: error("El APK no contiene información de firma")
+                ?: error(AppText.get(R.string.sec_signature))
             if (signingInfo.hasMultipleSigners()) {
                 signingInfo.apkContentsSigners
             } else {
@@ -63,7 +66,7 @@ class AppManagedConfigKeyProvider @Inject constructor(
             packageInfo.signatures
         }
         val verified = signatures?.toList().orEmpty()
-        require(verified.isNotEmpty()) { "No se pudo verificar la firma del APK" }
+        require(verified.isNotEmpty()) { AppText.get(R.string.sec_signature) }
         return verified.map { it.toByteArray() }
     }
 

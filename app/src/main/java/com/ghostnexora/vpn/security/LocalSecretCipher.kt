@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -69,9 +72,9 @@ class LocalSecretCipher @Inject constructor() {
 
         return runCatching {
             val packed = Base64.decode(value.removePrefix(PREFIX), Base64.NO_WRAP)
-            require(packed.size > 1 + 12 + 16) { "Secreto local truncado" }
+            require(packed.size > 1 + 12 + 16) { AppText.get(R.string.sec_locked_invalid) }
             val nonceLength = packed[0].toInt() and 0xff
-            require(nonceLength in 12..16 && packed.size > 1 + nonceLength) { "Nonce local inválido" }
+            require(nonceLength in 12..16 && packed.size > 1 + nonceLength) { AppText.get(R.string.sec_locked_invalid) }
 
             val nonce = packed.copyOfRange(1, 1 + nonceLength)
             val encrypted = packed.copyOfRange(1 + nonceLength, packed.size)

@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -107,7 +110,7 @@ object SecureConfigCodec {
 
     fun decrypt(container: ByteArray, passphrase: CharArray): String {
         require(container.size in (HEADER_BYTES + MAC_BYTES + 1)..MAX_ENCRYPTED_BYTES) {
-            "Archivo cifrado inválido o demasiado grande"
+            AppText.get(R.string.sec_invalid_file)
         }
         requireStrongPassphrase(passphrase)
 
@@ -121,7 +124,7 @@ object SecureConfigCodec {
         try {
             val expectedMac = hmacSha256(macKey, parsed.authenticatedBody)
             if (!MessageDigest.isEqual(expectedMac, parsed.mac)) {
-                throw SecureConfigException("Contraseña incorrecta o archivo alterado")
+                throw SecureConfigException(AppText.get(R.string.sec_wrong_password))
             }
 
             dataKey = aesGcmDecrypt(
@@ -130,7 +133,7 @@ object SecureConfigCodec {
                 ciphertext = parsed.wrappedKey,
                 aad = aad("key")
             )
-            require(dataKey.size == DATA_KEY_BYTES) { "Clave de datos inválida" }
+            require(dataKey.size == DATA_KEY_BYTES) { AppText.get(R.string.sec_invalid_file) }
 
             compressed = aesGcmDecrypt(
                 key = dataKey,
@@ -141,11 +144,11 @@ object SecureConfigCodec {
             val plaintext = gunzipLimited(compressed, MAX_PLAINTEXT_BYTES)
             return plaintext.toString(Charsets.UTF_8)
         } catch (error: AEADBadTagException) {
-            throw SecureConfigException("Contraseña incorrecta o archivo alterado", error)
+            throw SecureConfigException(AppText.get(R.string.sec_wrong_password), error)
         } catch (error: SecureConfigException) {
             throw error
         } catch (error: Throwable) {
-            throw SecureConfigException(error.message ?: "No se pudo descifrar la configuración", error)
+            throw SecureConfigException(error.message ?: AppText.get(R.string.sec_open_failed), error)
         } finally {
             NativeGuard.wipe(dataKey, compressed, derived, wrappingKey, macKey)
         }
@@ -161,31 +164,31 @@ object SecureConfigCodec {
 
     fun decodeTextEnvelope(rawText: String): ByteArray {
         if (rawText.length > MAX_TEXT_ENVELOPE_CHARS) {
-            throw SecureConfigException("Contenedor GNX2 en texto demasiado grande")
+            throw SecureConfigException(AppText.get(R.string.sec_too_large))
         }
         val encoded = rawText.trim().removePrefix(TEXT_PREFIX)
         return runCatching { Base64.getUrlDecoder().decode(encoded) }
-            .getOrElse { throw SecureConfigException("Contenedor GNX2 en texto inválido", it) }
+            .getOrElse { throw SecureConfigException(AppText.get(R.string.sec_invalid_file), it) }
     }
 
     fun validatePassphrase(passphrase: CharArray): Boolean = passphrase.size >= 10
 
     private fun requireStrongPassphrase(passphrase: CharArray) {
         require(validatePassphrase(passphrase)) {
-            "La contraseña de protección debe tener al menos 10 caracteres"
+            AppText.get(R.string.sec_password_short)
         }
     }
 
     private fun parse(container: ByteArray): ParsedContainer {
         val buffer = ByteBuffer.wrap(container).order(ByteOrder.BIG_ENDIAN)
         val magic = ByteArray(MAGIC.size).also(buffer::get)
-        require(magic.contentEquals(MAGIC)) { "Formato GNX2 no reconocido" }
+        require(magic.contentEquals(MAGIC)) { AppText.get(R.string.sec_invalid_file) }
 
         val version = buffer.get()
-        require(version == VERSION) { "Versión de configuración cifrada no soportada: $version" }
+        require(version == VERSION) { AppText.get(R.string.sec_unsupported) }
 
         val iterations = buffer.int
-        require(iterations in 100_000..2_000_000) { "Parámetros KDF inválidos" }
+        require(iterations in 100_000..2_000_000) { AppText.get(R.string.sec_invalid_file) }
 
         val saltLength = buffer.get().toInt() and 0xff
         val wrapNonceLength = buffer.get().toInt() and 0xff
@@ -193,13 +196,13 @@ object SecureConfigCodec {
         val wrappedKeyLength = buffer.short.toInt() and 0xffff
         val ciphertextLength = buffer.int
 
-        require(saltLength in 16..64) { "Salt inválido" }
-        require(wrapNonceLength in 12..16 && dataNonceLength in 12..16) { "Nonce inválido" }
-        require(wrappedKeyLength in 32..128) { "Clave envuelta inválida" }
-        require(ciphertextLength in 16..MAX_ENCRYPTED_BYTES) { "Contenido cifrado inválido" }
+        require(saltLength in 16..64) { AppText.get(R.string.sec_invalid_file) }
+        require(wrapNonceLength in 12..16 && dataNonceLength in 12..16) { AppText.get(R.string.sec_invalid_file) }
+        require(wrappedKeyLength in 32..128) { AppText.get(R.string.sec_invalid_file) }
+        require(ciphertextLength in 16..MAX_ENCRYPTED_BYTES) { AppText.get(R.string.sec_invalid_file) }
 
         val required = HEADER_BYTES + saltLength + wrapNonceLength + dataNonceLength + wrappedKeyLength + ciphertextLength + MAC_BYTES
-        require(required == container.size) { "Longitud del contenedor GNX2 inválida" }
+        require(required == container.size) { AppText.get(R.string.sec_invalid_file) }
 
         val salt = ByteArray(saltLength).also(buffer::get)
         val wrapNonce = ByteArray(wrapNonceLength).also(buffer::get)
@@ -269,7 +272,7 @@ object SecureConfigCodec {
                 val read = gzip.read(buffer)
                 if (read < 0) break
                 total += read
-                if (total > maxBytes) throw SecureConfigException("La configuración descifrada excede el límite permitido")
+                if (total > maxBytes) throw SecureConfigException(AppText.get(R.string.sec_too_large))
                 output.write(buffer, 0, read)
             }
             output.toByteArray()

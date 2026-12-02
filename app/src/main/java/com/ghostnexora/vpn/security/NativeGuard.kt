@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import android.os.Debug
 import java.security.SecureRandom
 
@@ -33,20 +36,20 @@ object NativeGuard {
     private external fun nativeOpenGnx4(input: ByteArray): ByteArray?
 
     fun sealGnx4(input: ByteArray): ByteArray {
-        check(nativeLoaded) { "El módulo de cifrado GNX4 no está disponible" }
+        check(nativeLoaded) { AppText.get(R.string.sec_unavailable) }
         // XChaCha20 nonce, AES-GCM nonce and encapsulation randomness for ML-KEM and X25519.
         val randomness = ByteArray(24 + 12 + 32 + 32)
         return try {
             exportRandom.nextBytes(randomness)
-            checkNotNull(nativeSealGnx4(input, randomness)) { "No se pudo cifrar el archivo GNX4" }
+            checkNotNull(nativeSealGnx4(input, randomness)) { AppText.get(R.string.sec_seal_failed) }
         } finally {
             wipe(randomness)
         }
     }
 
     fun openGnx4(input: ByteArray): ByteArray {
-        check(nativeLoaded) { "El módulo de cifrado GNX4 no está disponible" }
-        return requireNotNull(nativeOpenGnx4(input)) { "El archivo GNX4 no es válido o fue alterado" }
+        check(nativeLoaded) { AppText.get(R.string.sec_unavailable) }
+        return requireNotNull(nativeOpenGnx4(input)) { AppText.get(R.string.sec_invalid_file) }
     }
 
     fun domainSeparator(): ByteArray = if (nativeLoaded) {
@@ -87,7 +90,7 @@ object NativeGuard {
 
     fun requireProtectedRuntime() {
         check(!isInstrumentationDetected()) {
-            "Entorno de instrumentación detectado; el perfil bloqueado no se abrirá"
+            AppText.get(R.string.sec_instrumentation)
         }
     }
 

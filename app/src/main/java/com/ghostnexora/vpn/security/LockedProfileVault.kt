@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -32,7 +35,7 @@ class LockedProfileVault @Inject constructor() {
         profile: VpnProfile,
         packageId: String = profile.lockedPackageId
     ): VpnProfile {
-        require(packageId.isNotBlank()) { "El paquete bloqueado no tiene identidad" }
+        require(packageId.isNotBlank()) { AppText.get(R.string.sec_locked_invalid) }
         val normalized = profile.copy(
             isLocked = true,
             sealedConfig = "",
@@ -61,15 +64,15 @@ class LockedProfileVault @Inject constructor() {
 
     fun open(record: VpnProfile): VpnProfile {
         require(record.isLocked && isSealed(record)) {
-            "El perfil bloqueado no contiene un sobre local válido"
+            AppText.get(R.string.sec_locked_invalid)
         }
         NativeGuard.requireProtectedRuntime()
         val packed = Base64.decode(record.sealedConfig.removePrefix(PREFIX), Base64.NO_WRAP)
-        require(packed.size > 2 + 12 + 16) { "Sobre local truncado" }
-        require(packed[0] == LOCAL_FORMAT_VERSION) { "Versión de sobre local no soportada" }
+        require(packed.size > 2 + 12 + 16) { AppText.get(R.string.sec_locked_invalid) }
+        require(packed[0] == LOCAL_FORMAT_VERSION) { AppText.get(R.string.sec_locked_invalid) }
         val nonceLength = packed[1].toInt() and 0xff
         require(nonceLength in 12..16 && packed.size > 2 + nonceLength + 16) {
-            "Nonce del sobre local inválido"
+            AppText.get(R.string.sec_locked_invalid)
         }
         val nonce = packed.copyOfRange(2, 2 + nonceLength)
         val ciphertext = packed.copyOfRange(2 + nonceLength, packed.size)
@@ -86,9 +89,9 @@ class LockedProfileVault @Inject constructor() {
                 plaintext.toString(Charsets.UTF_8),
                 VpnProfile::class.java
             )
-            require(decoded.id == record.id) { "Identidad local del perfil alterada" }
+            require(decoded.id == record.id) { AppText.get(R.string.sec_locked_invalid) }
             require(decoded.lockedPackageId == record.lockedPackageId) {
-                "Identidad del paquete bloqueado alterada"
+                AppText.get(R.string.sec_locked_invalid)
             }
             decoded.copy(
                 name = record.name,

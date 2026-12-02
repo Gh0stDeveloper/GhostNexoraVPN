@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.util
 
+import com.ghostnexora.vpn.R
+
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.VpnProfile
 
@@ -21,10 +23,10 @@ object ProfileTechnicalSummaries {
     fun from(profile: VpnProfile): ProfileTechnicalSummary {
         if (profile.isLocked) {
             return ProfileTechnicalSummary(
-                protocol = "PROTEGIDO",
+                protocol = AppText.get(R.string.summary_protected),
                 server = "[OCULTO]",
                 transport = "[OCULTO]",
-                security = "GNX3 bloqueado",
+                security = AppText.get(R.string.summary_locked_security),
                 sni = "",
                 hostHeader = "",
                 path = "",
@@ -49,8 +51,8 @@ object ProfileTechnicalSummaries {
             else -> "SSH"
         }
         val transport = when {
-            profile.selectedMode == ConnectionMode.DNSTT -> "TCP sobre DNSTT"
-            profile.selectedMode == ConnectionMode.SSH_SLOWDNS -> "SSH sobre DNS"
+            profile.selectedMode == ConnectionMode.DNSTT -> AppText.get(R.string.summary_transport_dnstt)
+            profile.selectedMode == ConnectionMode.SSH_SLOWDNS -> AppText.get(R.string.summary_transport_slowdns)
             profile.selectedMode == ConnectionMode.WIREGUARD -> "UDP"
             profile.selectedMode == ConnectionMode.OPENVPN -> runCatching {
                 com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(profile.payload).transportSummary()
@@ -59,7 +61,7 @@ object ProfileTechnicalSummaries {
             profile.selectedMode.isTlsProxy -> "TCP"
             profile.selectedMode == ConnectionMode.SHADOWSOCKS -> "TCP/UDP"
             profile.selectedMode.isSsh && profile.selectedMode.requiresProxy -> "${profile.proxy.type.ifBlank { "http" }.uppercase()} → SSH"
-            profile.selectedMode.isSsh && profile.selectedMode.requiresPayload -> "HTTP payload → SSH"
+            profile.selectedMode.isSsh && profile.selectedMode.requiresPayload -> AppText.get(R.string.summary_transport_payload)
             profile.selectedMode.isSsh -> "TCP"
             else -> normalizeTransport(options["net"] ?: options["type"] ?: "tcp")
         }
@@ -72,7 +74,7 @@ object ProfileTechnicalSummaries {
             profile.selectedMode.isSsh -> "SSH"
             profile.selectedMode == ConnectionMode.WIREGUARD -> "WireGuard"
             profile.selectedMode == ConnectionMode.OPENVPN -> "TLS"
-            else -> "Sin TLS"
+            else -> AppText.get(R.string.summary_no_tls)
         }
         val sni = profile.sni.ifBlank { options["sni"].orEmpty() }
             .takeUnless {
@@ -87,17 +89,17 @@ object ProfileTechnicalSummaries {
             ?.let { "${it.type.ifBlank { "http" }.uppercase()} ${it.host}:${it.port}" }
             .orEmpty()
         val warnings = buildList {
-            if ((security.startsWith("TLS") || security == "REALITY") && sni.isBlank()) add("SNI no configurado")
+            if ((security.startsWith("TLS") || security == "REALITY") && sni.isBlank()) add(AppText.get(R.string.summary_warn_no_sni))
             if (
                 profile.selectedMode.isSsh &&
                 profile.selectedMode.usesTls &&
                 !profile.selectedTlsVerificationMode.verifiesHostname
             ) {
-                add("Compatibilidad TLS activa: no se validan CA ni SNI/SAN; la identidad final depende de la huella SSH")
+                add(AppText.get(R.string.summary_warn_tls_compat))
             }
-            if (profile.selectedMode == ConnectionMode.V2RAY && protocol == "VLESS" && profile.username.isBlank()) add("UUID vacío")
-            if (profile.selectedMode.requiresPayload && PayloadEngine.validate(profile.payload).isValid.not()) add("Payload con errores de sintaxis")
-            if (profile.selectedMode.requiresProxy && proxy.isBlank()) add("Proxy incompleto")
+            if (profile.selectedMode == ConnectionMode.V2RAY && protocol == "VLESS" && profile.username.isBlank()) add(AppText.get(R.string.summary_warn_uuid))
+            if (profile.selectedMode.requiresPayload && PayloadEngine.validate(profile.payload).isValid.not()) add(AppText.get(R.string.summary_warn_payload))
+            if (profile.selectedMode.requiresProxy && proxy.isBlank()) add(AppText.get(R.string.summary_warn_proxy))
         }
         return ProfileTechnicalSummary(
             protocol = protocol,

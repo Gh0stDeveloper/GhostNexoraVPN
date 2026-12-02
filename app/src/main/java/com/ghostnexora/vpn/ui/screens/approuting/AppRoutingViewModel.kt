@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.approuting
 
+import com.ghostnexora.vpn.util.AppText
+
 import com.ghostnexora.vpn.R
 import android.content.Context
 import android.content.Intent
@@ -158,7 +160,7 @@ data class AppRoutingUiState(
 
     val selectionWarning: String?
         get() = if (mode == AppRoutingMode.ONLY_SELECTED && selectedPackages.isEmpty()) {
-            "Selecciona al menos una aplicación. La VPN rechazará la conexión para evitar una regla ambigua."
+            AppText.get(R.string.routing_err_select_one)
         } else {
             null
         }

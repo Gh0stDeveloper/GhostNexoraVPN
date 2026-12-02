@@ -124,7 +124,7 @@ data class VpnProfile(
 
     /** Representación legible del servidor */
     val serverAddress: String
-        get() = if (isLocked) "[OCULTO]" else "$host:$port"
+        get() = if (isLocked) com.ghostnexora.vpn.util.AppText.get(com.ghostnexora.vpn.R.string.profile_hidden) else "$host:$port"
 
     /** Indica si el perfil tiene credenciales configuradas */
     val hasCredentials: Boolean
@@ -140,7 +140,7 @@ data class VpnProfile(
 
     /** Etiqueta amigable para mostrar en UI */
     val connectionModeLabel: String
-        get() = if (isLocked) "Configuración protegida" else selectedMode.label
+        get() = if (isLocked) com.ghostnexora.vpn.util.AppText.get(com.ghostnexora.vpn.R.string.profile_protected_config) else selectedMode.label
 
     /** True si el perfil requiere un host SNI */
     val requiresSni: Boolean

@@ -47,21 +47,6 @@ object PermissionHelper {
         }
     }
 
-    // ── Instalación de APKs desde fuentes desconocidas ───────────────────
-
-    fun hasInstallUnknownAppsPermission(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.packageManager.canRequestPackageInstalls()
-        } else {
-            true
-        }
-    }
-
-    fun installUnknownAppsIntent(context: Context): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-            data = android.net.Uri.parse("package:${context.packageName}")
-        }
-
     // ── Optimización de batería ───────────────────────────────────────────
 
     /**
@@ -91,8 +76,7 @@ object PermissionHelper {
         PermissionStatus(
             overlay      = hasOverlayPermission(context),
             notification = hasNotificationPermission(context),
-            battery      = isBatteryOptimizationIgnored(context),
-            unknownSources = hasInstallUnknownAppsPermission(context)
+            battery      = isBatteryOptimizationIgnored(context)
         )
 
     fun storagePermissions(): Array<String> = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
@@ -121,17 +105,8 @@ object PermissionHelper {
 data class PermissionStatus(
     val overlay: Boolean,
     val notification: Boolean,
-    val battery: Boolean,
-    val unknownSources: Boolean = false
+    val battery: Boolean
 ) {
     /** True si los permisos opcionales también están concedidos */
-    val allOptionalGranted: Boolean get() = overlay && battery && unknownSources
-
-    /** Descripción de qué falta */
-    fun missingList(): List<String> = buildList {
-        if (!notification)    add("Notificaciones")
-        if (!overlay)        add("Ventana flotante (overlay)")
-        if (!battery)        add("Optimización de batería")
-        if (!unknownSources)  add("Instalar apps desconocidas")
-    }
+    val allOptionalGranted: Boolean get() = overlay && battery
 }

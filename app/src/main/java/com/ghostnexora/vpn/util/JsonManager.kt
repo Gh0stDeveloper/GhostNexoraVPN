@@ -53,21 +53,21 @@ class JsonManager @Inject constructor(
         return try {
             val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
                 input.readBytesLimited(MAX_IMPORT_BYTES)
-            } ?: return ImportResult.Error("No se pudo abrir el archivo")
+            } ?: return ImportResult.Error(AppText.get(R.string.import_err_open))
             try {
                 parseImportBytes(bytes, passphrase)
             } finally {
                 NativeGuard.wipe(bytes)
             }
         } catch (error: Throwable) {
-            ImportResult.Error("Error al leer el archivo: ${safeError(error)}")
+            ImportResult.Error(AppText.get(R.string.import_err_read, safeError(error)))
         }
     }
 
     fun importFromString(rawText: String, passphrase: CharArray? = null): ImportResult {
-        if (rawText.isBlank()) return ImportResult.Error("El contenido está vacío")
+        if (rawText.isBlank()) return ImportResult.Error(AppText.get(R.string.import_err_empty_content))
         if (rawText.length > MAX_IMPORT_TEXT_CHARS) {
-            return ImportResult.Error("El contenido en texto excede el límite permitido")
+            return ImportResult.Error(AppText.get(R.string.import_err_text_too_large))
         }
         return if (Gnx3ConfigCodec.isTextEnvelope(rawText)) {
             runCatching { Gnx3ConfigCodec.decodeTextEnvelope(rawText) }
@@ -76,7 +76,7 @@ class JsonManager @Inject constructor(
                     onFailure = { ImportResult.Error(safeError(it)) }
                 )
         } else if (SecureConfigCodec.isTextEnvelope(rawText)) {
-            val password = passphrase ?: return ImportResult.PasswordRequired("La configuración GNX2 requiere contraseña")
+            val password = passphrase ?: return ImportResult.PasswordRequired(AppText.get(R.string.import_err_password_required))
             runCatching { SecureConfigCodec.decodeTextEnvelope(rawText) }
                 .fold(
                     onSuccess = { parseEncrypted(it, password) },
@@ -112,7 +112,7 @@ class JsonManager @Inject constructor(
         fileName: String
     ): File {
         require(!profile.isLocked) {
-            "Una configuración bloqueada no se puede reexportar"
+            AppText.get(R.string.import_err_locked_reexport)
         }
         val encrypted = encryptIndividual(profile, options)
         val root = File(context.cacheDir, "shared_configs").apply { mkdirs() }
@@ -146,19 +146,19 @@ class JsonManager @Inject constructor(
 
     fun validatePassphrase(passphrase: CharArray): ValidationResult =
         if (SecureConfigCodec.validatePassphrase(passphrase)) {
-            ValidationResult(true, "Contraseña de protección válida", 0)
+            ValidationResult(true, AppText.get(R.string.import_password_valid), 0)
         } else {
-            ValidationResult(false, "Usa al menos 10 caracteres", 0)
+            ValidationResult(false, AppText.get(R.string.import_password_short), 0)
         }
 
     private fun parseImportBytes(bytes: ByteArray, passphrase: CharArray?): ImportResult {
-        if (bytes.isEmpty()) return ImportResult.Error("El archivo está vacío")
+        if (bytes.isEmpty()) return ImportResult.Error(AppText.get(R.string.import_err_empty_file))
         if (NexoraGuard.isNxt(bytes)) return parseNxt(bytes, passphrase)
         if (bytes.size >= GNX4_MAGIC.size && GNX4_MAGIC.indices.all { bytes[it] == GNX4_MAGIC[it] }) {
             val inner = NativeGuard.openGnx4(bytes)
             try {
                 return parseBinaryEnvelope(inner, passphrase)
-                    ?: ImportResult.Error("Formato interno GNX4 no reconocido")
+                    ?: ImportResult.Error(AppText.get(R.string.import_err_unknown_format))
             } finally {
                 NativeGuard.wipe(inner)
             }
@@ -225,11 +225,11 @@ class JsonManager @Inject constructor(
             return parseGnx3Bundle(json, sourceName, expiresAt)
         }
         val document = gson.fromJson(json, Gnx3ProfileDocument::class.java)
-            ?: return ImportResult.Error("El paquete está vacío")
-        require(document.packageId.isNotBlank()) { "Paquete sin identidad" }
+            ?: return ImportResult.Error(AppText.get(R.string.import_err_empty_package))
+        require(document.packageId.isNotBlank()) { AppText.get(R.string.import_err_package_identity) }
         if (document.locked) NativeGuard.requireProtectedRuntime()
         val mapped = document.profile?.toVpnProfile()
-            ?: return ImportResult.Error("El paquete no contiene un perfil válido")
+            ?: return ImportResult.Error(AppText.get(R.string.import_err_no_valid_profile))
         val sanitizedNote = HtmlNoteSanitizer.sanitize(document.noteHtml.orEmpty())
         val imported = mapped.copy(
             id = UUID.randomUUID().toString(),
@@ -264,7 +264,7 @@ class JsonManager @Inject constructor(
             parseGnx3(bytes, passphrase)
         } else if (SecureConfigCodec.isEncrypted(bytes)) {
             passphrase?.let { parseEncrypted(bytes, it) }
-                ?: ImportResult.PasswordRequired("Este archivo .gnx requiere contraseña")
+                ?: ImportResult.PasswordRequired(AppText.get(R.string.import_err_password_required_file))
         } else {
             null
         }
@@ -277,9 +277,9 @@ class JsonManager @Inject constructor(
                     is ImportResult.Success -> result.copy(sourceName = "GNX2")
                     else -> result
                 }
-            } ?: ImportResult.Error("El contenido descifrado no contiene perfiles válidos")
+            } ?: ImportResult.Error(AppText.get(R.string.import_err_no_profiles_inside))
         } catch (error: SecureConfigException) {
-            ImportResult.Error(error.message ?: "No se pudo descifrar la configuración")
+            ImportResult.Error(error.message ?: AppText.get(R.string.import_err_cannot_open))
         } catch (error: Throwable) {
             ImportResult.Error(safeError(error))
         }
@@ -295,7 +295,7 @@ class JsonManager @Inject constructor(
             val decoded = when (info.protectionMode) {
                 Gnx3ProtectionMode.PASSWORD -> {
                     val password = passphrase ?: return ImportResult.PasswordRequired(
-                        "La configuración GNX3 requiere contraseña"
+                        AppText.get(R.string.import_err_password_required_config)
                     )
                     Gnx3ConfigCodec.decrypt(
                         bytes,
@@ -316,18 +316,18 @@ class JsonManager @Inject constructor(
             }
             // Older GNX3 exports store one profile under "profile".
             if (com.google.gson.JsonParser.parseString(decoded.json).asJsonObject.has("profiles")) {
-                require(!decoded.info.locked) { "El paquete de perfiles tiene un bloqueo inválido" }
+                require(!decoded.info.locked) { AppText.get(R.string.import_err_invalid_lock) }
                 return parseGnx3Bundle(decoded.json, "GNX3")
             }
             val document = gson.fromJson(decoded.json, Gnx3ProfileDocument::class.java)
-                ?: return ImportResult.Error("El paquete GNX3 está vacío")
-            require(document.formatVersion == 3) { "Documento GNX3 no soportado" }
-            require(document.packageId.isNotBlank()) { "Paquete GNX3 sin identidad" }
+                ?: return ImportResult.Error(AppText.get(R.string.import_err_package_empty))
+            require(document.formatVersion == 3) { AppText.get(R.string.import_err_unsupported_document) }
+            require(document.packageId.isNotBlank()) { AppText.get(R.string.import_err_package_no_identity) }
             require(document.locked == decoded.info.locked) {
-                "La política de bloqueo GNX3 fue alterada"
+                AppText.get(R.string.import_err_lock_altered)
             }
             val mapped = document.profile?.toVpnProfile()
-                ?: return ImportResult.Error("El paquete GNX3 no contiene un perfil válido")
+                ?: return ImportResult.Error(AppText.get(R.string.import_err_package_no_profile))
             val sanitizedNote = HtmlNoteSanitizer.sanitize(document.noteHtml.orEmpty())
             val imported = mapped.copy(
                 id = UUID.randomUUID().toString(),
@@ -349,21 +349,21 @@ class JsonManager @Inject constructor(
             ImportResult.Success(
                 profiles = listOf(lockedProfileVault.visible(ready)),
                 sourceName = if (document.locked) {
-                    "Configuración individual GNX3 bloqueada"
+                    AppText.get(R.string.import_source_individual_locked)
                 } else {
-                    "Configuración individual GNX3"
+                    AppText.get(R.string.import_source_individual)
                 },
                 storageProfiles = listOf(ready)
             )
         } catch (error: Gnx3ConfigException) {
-            ImportResult.Error(error.message ?: "No se pudo abrir la configuración GNX3")
+            ImportResult.Error(error.message ?: AppText.get(R.string.import_err_open_config))
         } catch (error: Throwable) {
             ImportResult.Error(safeError(error))
         }
     }
 
     private fun parseImportText(rawText: String): ImportResult {
-        if (rawText.isBlank()) return ImportResult.Error("El archivo está vacío")
+        if (rawText.isBlank()) return ImportResult.Error(AppText.get(R.string.import_err_empty_file))
         val trimmed = rawText.trim()
         val dnstt = if (trimmed.startsWith("{")) runCatching { JSONObject(trimmed) }.getOrNull() else null
         if (dnstt?.optString("type") == "gnx-dnstt") {
@@ -376,8 +376,8 @@ class JsonManager @Inject constructor(
                     connectionMode = ConnectionMode.DNSTT.id,
                     method = ConnectionMode.DNSTT.family,
                     payload = trimmed
-                )), "Perfil DNSTT")
-            }.getOrElse { ImportResult.Error("Perfil DNSTT inválido o backend no compatible") }
+                )), AppText.get(R.string.import_source_dnstt))
+            }.getOrElse { ImportResult.Error(AppText.get(R.string.import_err_dnstt)) }
         }
         if (com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.looksLikeOvpn(trimmed)) {
             return try {
@@ -392,18 +392,18 @@ class JsonManager @Inject constructor(
                     connectionMode = ConnectionMode.OPENVPN.id,
                     method = ConnectionMode.OPENVPN.family,
                     payload = trimmed
-                )), "Perfil OpenVPN")
+                )), AppText.get(R.string.import_source_openvpn))
             } catch (error: com.ghostnexora.vpn.tunnel.openvpn.OvpnException) {
-                ImportResult.Error(error.message ?: "Perfil OpenVPN no compatible")
+                ImportResult.Error(error.message ?: AppText.get(R.string.import_err_openvpn))
             }
         }
         com.ghostnexora.vpn.data.model.WireGuardImport.parseConf(trimmed)?.let { wireGuard ->
-            return ImportResult.Success(listOf(wireGuard.toProfile()), "Configuración WireGuard")
+            return ImportResult.Success(listOf(wireGuard.toProfile()), AppText.get(R.string.import_source_wireguard))
         }
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
             val xrayProfiles = ProtocolLinkParser.parseXrayJson(trimmed)
             if (xrayProfiles.isNotEmpty()) {
-                return ImportResult.Success(xrayProfiles, "Configuración JSON Xray")
+                return ImportResult.Success(xrayProfiles, AppText.get(R.string.import_source_xray_json))
             }
             parseJson(trimmed)?.let { return it }
         }
@@ -411,19 +411,19 @@ class JsonManager @Inject constructor(
         val protocolProfiles = ProtocolLinkParser.parseText(rawText)
         if (protocolProfiles.isNotEmpty()) {
             val source = when {
-                rawText.contains("vmess://", true) -> "Enlaces VMess"
-                rawText.contains("vless://", true) -> "Enlaces VLESS"
-                rawText.contains("ss://", true) -> "Enlaces Shadowsocks"
-                rawText.contains("trojan://", true) -> "Enlaces Trojan"
-                rawText.contains("hysteria2://", true) || rawText.contains("hy2://", true) -> "Enlaces Hysteria2"
-                rawText.contains("ssh://", true) -> "Enlaces SSH"
-                rawText.contains("wireguard://", true) || rawText.contains("wg://", true) -> "Enlaces WireGuard"
-                rawText.contains("[Interface]", true) -> "Configuración WireGuard"
-                else -> "Lista de enlaces compatible"
+                rawText.contains("vmess://", true) -> AppText.get(R.string.import_source_vmess)
+                rawText.contains("vless://", true) -> AppText.get(R.string.import_source_vless)
+                rawText.contains("ss://", true) -> AppText.get(R.string.import_source_shadowsocks)
+                rawText.contains("trojan://", true) -> AppText.get(R.string.import_source_trojan)
+                rawText.contains("hysteria2://", true) || rawText.contains("hy2://", true) -> AppText.get(R.string.import_source_hysteria2)
+                rawText.contains("ssh://", true) -> AppText.get(R.string.import_source_ssh)
+                rawText.contains("wireguard://", true) || rawText.contains("wg://", true) -> AppText.get(R.string.import_source_wireguard_links)
+                rawText.contains("[Interface]", true) -> AppText.get(R.string.import_source_wireguard)
+                else -> AppText.get(R.string.import_source_links)
             }
             return ImportResult.Success(protocolProfiles, source)
         }
-        return ImportResult.Error("Formato GNX4/GNX3/GNX2, JSON legado o enlace de protocolo no reconocido")
+        return ImportResult.Error(AppText.get(R.string.import_err_unrecognized))
     }
 
     private fun parseJson(jsonString: String): ImportResult? {
@@ -433,16 +433,16 @@ class JsonManager @Inject constructor(
             if (trimmed.startsWith("[")) {
                 val profiles = gson.fromJson(trimmed, Array<VpnProfileJson>::class.java)?.toList().orEmpty()
                 val mapped = profiles.mapNotNull(VpnProfileJson::toVpnProfile)
-                if (mapped.isEmpty()) ImportResult.Error("No se encontraron perfiles válidos")
-                else ImportResult.Success(mapped, "Importación JSON legado")
+                if (mapped.isEmpty()) ImportResult.Error(AppText.get(R.string.import_err_no_profiles))
+                else ImportResult.Success(mapped, AppText.get(R.string.import_source_legacy_json))
             } else {
                 val document = gson.fromJson(trimmed, VpnProfileDocument::class.java)
                 val mapped = document?.profiles.orEmpty().mapNotNull(VpnProfileJson::toVpnProfile)
-                if (mapped.isEmpty()) ImportResult.Error("No se encontraron perfiles válidos")
-                else ImportResult.Success(mapped, document?.appName ?: "Importación externa")
+                if (mapped.isEmpty()) ImportResult.Error(AppText.get(R.string.import_err_no_profiles))
+                else ImportResult.Success(mapped, document?.appName ?: AppText.get(R.string.import_source_external))
             }
         } catch (error: JsonSyntaxException) {
-            ImportResult.Error("JSON malformado: ${error.message?.take(80).orEmpty()}")
+            ImportResult.Error(AppText.get(R.string.import_err_malformed_json, error.message?.take(80).orEmpty()))
         } catch (error: Throwable) {
             ImportResult.Error(safeError(error))
         }
@@ -451,14 +451,14 @@ class JsonManager @Inject constructor(
     private fun parseGnx3Bundle(json: String, sourceName: String, expiresAt: Long = 0L): ImportResult {
         val bundle = gson.fromJson(json, VpnProfileDocument::class.java)
         val profiles = bundle?.profiles.orEmpty().map { entry ->
-            val profile = requireNotNull(entry.toVpnProfile()) { "Perfil inválido en el paquete GNX" }
+            val profile = requireNotNull(entry.toVpnProfile()) { AppText.get(R.string.import_err_invalid_profile_in_package) }
             profile.copy(
                 id = UUID.randomUUID().toString(),
                 noteHtml = HtmlNoteSanitizer.sanitize(profile.displayNoteHtml),
                 expiresAt = expiresAt
             )
         }
-        require(profiles.isNotEmpty()) { "El paquete GNX no contiene perfiles" }
+        require(profiles.isNotEmpty()) { AppText.get(R.string.import_err_package_without_profiles) }
         return ImportResult.Success(profiles, sourceName)
     }
 
@@ -477,7 +477,7 @@ class JsonManager @Inject constructor(
         options: IndividualExportOptions
     ): ByteArray {
         require(!profile.isLocked) {
-            "Una configuración bloqueada no se puede reexportar"
+            AppText.get(R.string.import_err_locked_reexport)
         }
         val packageId = UUID.randomUUID().toString()
         val sanitizedNote = HtmlNoteSanitizer.sanitize(options.noteHtml)
@@ -633,14 +633,14 @@ class JsonManager @Inject constructor(
             val read = read(buffer)
             if (read < 0) break
             total += read
-            require(total <= maxBytes) { "El archivo excede el límite permitido" }
+            require(total <= maxBytes) { AppText.get(R.string.import_err_file_too_large) }
             output.write(buffer, 0, read)
         }
         return output.toByteArray()
     }
 
     private fun safeError(error: Throwable): String =
-        error.message?.take(160)?.takeIf(String::isNotBlank) ?: "Operación no disponible"
+        error.message?.take(160)?.takeIf(String::isNotBlank) ?: AppText.get(R.string.import_err_unavailable)
 
     companion object {
         private val GNX4_MAGIC = "GNX4".toByteArray(Charsets.US_ASCII)
