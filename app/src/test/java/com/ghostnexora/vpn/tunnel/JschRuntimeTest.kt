@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel
 
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 import com.jcraft.jsch.JSch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,7 +20,7 @@ class JschRuntimeTest {
             JSch.getConfig("random")
         )
         assertTrue(JschRuntime.isDirectProviderInstalled())
-        assertTrue(messages.any { it.contains("algoritmos esenciales verificados") })
+        assertTrue(messages.any { it.contains(AppText.get(R.string.jsch_05).substringBefore(" ")) })
     }
 
     @Test

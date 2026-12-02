@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel
 
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,8 +28,7 @@ class SshSocksBridgeTest {
         assertTrue(userInfo.hasServerMessage())
         assertEquals(
             listOf(
-                "[SSH] Mensaje del servidor · " +
-                    "<font color=\"#69F0AE\">Bienvenido</font>\nGhost VPS"
+                "[SSH] " + AppText.get(R.string.ssh_46, "<font color=\"#69F0AE\">Bienvenido</font>\nGhost VPS")
             ),
             statuses
         )

@@ -20,10 +20,10 @@ object AppText {
         com.ghostnexora.vpn.tunnel.OpenVpnStrings.install()
     }
 
-    /** Resource text, or the resource name when called before [init] (unit tests). */
+    /** Resource text, or `#id` followed by the arguments when called before [init] (unit tests). */
     @JvmStatic
     fun get(@StringRes id: Int, vararg args: Any?): String {
-        val current = context ?: return "#$id"
+        val current = context ?: return "#$id" + args.joinToString("") { " $it" }
         return if (args.isEmpty()) current.getString(id) else current.getString(id, *args)
     }
 }

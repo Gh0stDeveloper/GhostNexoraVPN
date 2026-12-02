@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.ui
 
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 import com.ghostnexora.vpn.data.model.LogEntry
 import com.ghostnexora.vpn.data.model.LogLevel
 import com.ghostnexora.vpn.ui.components.LogPresentation
@@ -14,7 +17,7 @@ class LogPresentationTest {
     @Test
     fun extractsOnlyTheExplicitSshServerBanner() {
         val banner = LogPresentation.serverMessageBody(
-            "[SSH] Mensaje del servidor · <b><font color=\"#fff\">Hola</font></b>"
+            "[SSH] $MARKER <b><font color=\"#fff\">Hola</font></b>"
         )
 
         assertEquals("<b><font color=\"#fff\">Hola</font></b>", banner)
@@ -24,7 +27,7 @@ class LogPresentationTest {
     @Test
     fun sanitizesRichBannerAndKeepsSafeColors() {
         val html = LogPresentation.serverMessageHtml(
-            "[SSH] Mensaje del servidor · " +
+            "[SSH] $MARKER " +
                 "<b><font color=\"#00FFFF\">HEX</font></b><script>bad()</script>"
         )
 
@@ -41,7 +44,7 @@ class LogPresentationTest {
         val banner = LogEntry(
             level = LogLevel.INFO,
             tag = "SSH",
-            message = "[SSH] Mensaje del servidor · Bienvenido"
+            message = "[SSH] $MARKER Bienvenido"
         )
         val verbose = LogEntry(
             level = LogLevel.INFO,
@@ -64,14 +67,19 @@ class LogPresentationTest {
 
     @Test
     fun recognizesTheLegacyUbuntuMotdWithoutHidingNormalBanners() {
-        val motd = "[SSH] Mensaje del servidor · Welcome to Ubuntu 24.04 LTS " +
+        val motd = "[SSH] $MARKER Welcome to Ubuntu 24.04 LTS " +
             "System information as of today Usage of /: 12% System restart required"
 
         assertTrue(LogPresentation.isLegacyVpsMotd(motd))
         assertFalse(
             LogPresentation.isLegacyVpsMotd(
-                "[SSH] Mensaje del servidor · <b>Bienvenido a mi servidor</b>"
+                "[SSH] $MARKER <b>Bienvenido a mi servidor</b>"
             )
         )
+    }
+
+    private companion object {
+        /** Server banner prefix, read from the same resource the SSH engine writes. */
+        val MARKER = AppText.get(R.string.ssh_46, "").trim()
     }
 }
