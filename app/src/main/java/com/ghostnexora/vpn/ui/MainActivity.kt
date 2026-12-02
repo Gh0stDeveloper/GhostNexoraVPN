@@ -16,10 +16,22 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +69,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ghostnexora.vpn.navigation.GhostBottomBar
 import com.ghostnexora.vpn.navigation.GhostNavHost
 import com.ghostnexora.vpn.navigation.GhostNavigationDrawer
 import com.ghostnexora.vpn.navigation.Screen
@@ -64,7 +77,10 @@ import com.ghostnexora.vpn.ui.components.UpdateDialog
 import com.ghostnexora.vpn.ui.screens.settings.SettingsViewModel
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.GhostNexoraTheme
-import com.ghostnexora.vpn.ui.theme.NeonCyan
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.BrandViolet
+import com.ghostnexora.vpn.ui.theme.SurfaceDark
+import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.update.UpdateViewModel
 import com.ghostnexora.vpn.util.PermissionHelper
@@ -102,6 +118,9 @@ private fun GhostNexoraApp() {
     val currentRoute = currentBackStack?.destination?.route
     var dashboardLogsExpanded by rememberSaveable { mutableStateOf(false) }
     val hideTopBar = currentRoute == Screen.Dashboard.route && dashboardLogsExpanded
+    // Screens that draw their own TopAppBar must not get the global one too.
+    val showGlobalTopBar = !hideTopBar && currentRoute in Screen.globalTopBarRoutes
+    val showBottomBar = !hideTopBar && currentRoute in Screen.bottomItems.map(Screen::route)
 
     SensitiveWindowProtection(currentRoute)
 
@@ -152,8 +171,8 @@ private fun GhostNexoraApp() {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                if (!hideTopBar) GhostTopBar(
-                    title = stringResource(R.string.app_name),
+                if (showGlobalTopBar) GhostTopBar(
+                    route = currentRoute,
                     onMenuClick = {
                         coroutineScope.launch {
                             if (drawerState.isClosed) drawerState.open() else drawerState.close()
@@ -161,14 +180,19 @@ private fun GhostNexoraApp() {
                     }
                 )
             },
+            bottomBar = {
+                if (showBottomBar) GhostBottomBar(navController = navController, currentRoute = currentRoute)
+            },
             containerColor = BackgroundDark,
-            contentColor = TextPrimary
+            contentColor = TextPrimary,
+            contentWindowInsets = WindowInsets.navigationBars
         ) { paddingValues ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(BackgroundDark)
                     .padding(paddingValues)
+                    .consumeWindowInsets(paddingValues)
             ) {
                 GhostNavHost(
                     navController = navController,
@@ -271,31 +295,57 @@ private fun NativePermissionBootstrap(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GhostTopBar(
-    title: String,
+    route: String?,
     onMenuClick: () -> Unit
 ) {
     TopAppBar(
         title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (route == Screen.Dashboard.route) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.linearGradient(listOf(BrandCyan, BrandViolet))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = TextOnAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                val title = Screen.drawerItems.firstOrNull { it.route == route }?.title ?: R.string.app_name
+                Text(
+                    text = stringResource(title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary
+                )
+            }
         },
         navigationIcon = {
             IconButton(onClick = onMenuClick) {
                 Icon(
                     imageVector = Icons.Filled.Menu,
                     contentDescription = stringResource(R.string.nav_open),
-                    tint = NeonCyan
+                    tint = TextPrimary
                 )
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = BackgroundDark,
-            scrolledContainerColor = BackgroundDark,
-            navigationIconContentColor = NeonCyan,
+            scrolledContainerColor = SurfaceDark,
+            navigationIconContentColor = TextPrimary,
             titleContentColor = TextPrimary
         )
     )

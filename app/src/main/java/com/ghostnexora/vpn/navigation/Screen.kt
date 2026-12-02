@@ -124,6 +124,13 @@ sealed class Screen(
          * screen referenced at launch. Release/R8 can then capture Dashboard's
          * not-yet-initialized INSTANCE as a null list element.
          */
+        val bottomItems: List<Screen>
+            get() = listOf(Dashboard, Profiles, Logs, Settings)
+
+        /** Routes whose screens have no TopAppBar of their own. */
+        val globalTopBarRoutes: Set<String>
+            get() = setOf(Dashboard.route, Logs.route, About.route)
+
         val drawerItems: List<Screen>
             get() = listOf(
                 Dashboard,

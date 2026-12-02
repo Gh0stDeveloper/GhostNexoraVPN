@@ -2,39 +2,44 @@
 
 package com.ghostnexora.vpn.ui.screens.profiles
 
-import com.ghostnexora.vpn.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.SettingsEthernet
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -45,31 +50,73 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
+import com.ghostnexora.vpn.data.model.XrayChoices
+import com.ghostnexora.vpn.data.model.XrayProtocol
+import com.ghostnexora.vpn.data.model.XraySecurity
+import com.ghostnexora.vpn.data.model.XrayTransport
 import com.ghostnexora.vpn.ui.components.HtmlNoteDialog
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
-import com.ghostnexora.vpn.ui.theme.BorderSubtle
+import com.ghostnexora.vpn.ui.theme.BannerTone
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.BrandViolet
+import com.ghostnexora.vpn.ui.theme.ChipSelector
 import com.ghostnexora.vpn.ui.theme.Dimens
+import com.ghostnexora.vpn.ui.theme.DropdownField
+import com.ghostnexora.vpn.ui.theme.ExpandableBlock
+import com.ghostnexora.vpn.ui.theme.FieldCaption
+import com.ghostnexora.vpn.ui.theme.FormField
 import com.ghostnexora.vpn.ui.theme.GhostButton
-import com.ghostnexora.vpn.ui.theme.GhostCard
-import com.ghostnexora.vpn.ui.theme.NeonAmber
-import com.ghostnexora.vpn.ui.theme.NeonCyan
+import com.ghostnexora.vpn.ui.theme.InfoBanner
+import com.ghostnexora.vpn.ui.theme.SectionCard
+import com.ghostnexora.vpn.ui.theme.SegmentedSelector
+import com.ghostnexora.vpn.ui.theme.Success
+import com.ghostnexora.vpn.ui.theme.SurfaceDark
+import com.ghostnexora.vpn.ui.theme.SwitchRow
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
-import com.ghostnexora.vpn.util.PayloadGenerator
-import com.ghostnexora.vpn.util.PayloadUseCase
+import com.ghostnexora.vpn.ui.theme.Warning
+
+/** Protocol families shown as the first choice of the editor. */
+private enum class ProtocolFamily(val label: String, val modes: List<ConnectionMode>) {
+    SSH(
+        "SSH",
+        listOf(
+            ConnectionMode.SSH_DIRECT,
+            ConnectionMode.SSL_SNI,
+            ConnectionMode.SSH_PAYLOAD,
+            ConnectionMode.SSH_PAYLOAD_SSL,
+            ConnectionMode.SSH_PROXY,
+            ConnectionMode.SSH_PAYLOAD_PROXY,
+            ConnectionMode.SSH_PAYLOAD_PROXY_SSL
+        )
+    ),
+    V2RAY("V2Ray / Xray", listOf(ConnectionMode.V2RAY)),
+    TROJAN("Trojan", listOf(ConnectionMode.TROJAN)),
+    HYSTERIA("Hysteria2", listOf(ConnectionMode.UDP)),
+    SHADOWSOCKS("Shadowsocks", listOf(ConnectionMode.SHADOWSOCKS)),
+    TLS_PROXY("Proxy TLS", listOf(ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS)),
+    DNSTT("DNSTT", listOf(ConnectionMode.DNSTT));
+
+    companion object {
+        fun of(mode: ConnectionMode): ProtocolFamily = entries.first { mode in it.modes }
+    }
+}
 
 @Composable
 fun CreateEditProfileScreen(
@@ -80,466 +127,823 @@ fun CreateEditProfileScreen(
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showNotePreview by remember { mutableStateOf(false) }
+    var showLinkDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showNotePreview) {
         HtmlNoteDialog(
-            title = "Vista previa de la nota",
+            title = stringResource(R.string.editor_note_preview),
             html = state.noteHtml,
             onDismiss = { showNotePreview = false }
         )
     }
-
-    LaunchedEffect(profileId) {
-        viewModel.loadProfile(profileId)
+    if (showLinkDialog) {
+        ImportLinkDialog(
+            onDismiss = { showLinkDialog = false },
+            onApply = { text -> if (viewModel.applyLink(text)) showLinkDialog = false }
+        )
     }
+
+    LaunchedEffect(profileId) { viewModel.loadProfile(profileId) }
     LaunchedEffect(state.error) {
         state.error?.let { error ->
             snackbarHostState.showSnackbar(error)
             viewModel.clearError()
         }
     }
+    LaunchedEffect(state.message) {
+        state.message?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearMessage()
+        }
+    }
     LaunchedEffect(state.savedSuccessfully) {
         if (state.savedSuccessfully) onBack()
     }
+
+    val title = stringResource(if (state.isEditMode) R.string.editor_title_edit else R.string.editor_title_new)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(state.title) },
+                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
                 actions = {
-                    TextButton(onClick = viewModel::save, enabled = !state.isSaving) {
-                        Text(if (state.isSaving) "Guardando" else "Guardar", color = NeonAmber)
+                    IconButton(onClick = { showLinkDialog = true }, enabled = !state.isLockedProfile) {
+                        Icon(Icons.Filled.ContentPaste, contentDescription = stringResource(R.string.editor_import_link))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = BackgroundDark,
+                    scrolledContainerColor = SurfaceDark
+                )
             )
         },
-        containerColor = Color.Transparent
+        bottomBar = {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceDark)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceMD)
+            ) {
+                GhostButton(
+                    text = stringResource(
+                        when {
+                            state.isSaving -> R.string.editor_saving
+                            state.isEditMode -> R.string.editor_save_changes
+                            else -> R.string.editor_create
+                        }
+                    ),
+                    onClick = viewModel::save,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isSaving && !state.isLockedProfile,
+                    containerColor = BrandCyan,
+                    contentColor = TextOnAccent
+                )
+            }
+        },
+        containerColor = BackgroundDark
     ) { padding ->
-        Column(
+        if (state.isLoading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = BrandCyan)
+            }
+        } else Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundDark)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(Dimens.ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXL)
+                .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceSM),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
         ) {
-            GhostCard(borderColor = BorderSubtle, contentPadding = PaddingValues(Dimens.SpaceMD)) {
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)) {
-                    Text("Servidor y protocolo", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            if (state.isLockedProfile) {
+                InfoBanner(
+                    text = stringResource(R.string.editor_locked_message),
+                    tone = BannerTone.WARNING,
+                    title = state.name
+                )
+            } else {
+                ProtocolSection(state, viewModel, onImportLink = { showLinkDialog = true })
+                ServerSection(state, viewModel)
+                CredentialsSection(state, viewModel)
 
-                    OutlinedTextField(
-                        value = state.name,
-                        onValueChange = viewModel::onNameChange,
-                        label = { Text("Nombre del perfil") },
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = state.nameError != null,
-                        supportingText = { state.nameError?.let { Text(it, color = Color.Red) } }
-                    )
-
-                    ModeSelector(
-                        selectedMode = state.selectedMode,
-                        onModeSelected = viewModel::onConnectionModeChange,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    ModeInfoPanel(mode = state.selectedMode)
-
-                    OutlinedTextField(
-                        value = state.host,
-                        onValueChange = viewModel::onHostChange,
-                        label = { Text("Servidor / Host") },
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = state.hostError != null,
-                        supportingText = { state.hostError?.let { Text(it, color = Color.Red) } }
-                    )
-
-                    OutlinedTextField(
-                        value = state.port,
-                        onValueChange = viewModel::onPortChange,
-                        label = { Text("Puerto") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-                        isError = state.portError != null,
-                        supportingText = { state.portError?.let { Text(it, color = Color.Red) } }
-                    )
-
-                    ProtocolCredentialFields(state = state, viewModel = viewModel)
+                when (state.selectedMode) {
+                    ConnectionMode.V2RAY -> XraySection(state, viewModel, trojan = false)
+                    ConnectionMode.TROJAN -> XraySection(state, viewModel, trojan = true)
+                    ConnectionMode.UDP -> HysteriaSection(state, viewModel)
+                    ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
+                    else -> SshTransportSection(state, viewModel)
                 }
+
+                MetadataSection(state, viewModel, onPreview = { showNotePreview = true })
             }
-
-            GhostCard(borderColor = BorderSubtle, contentPadding = PaddingValues(Dimens.SpaceMD)) {
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)) {
-                    Text("Transporte y seguridad", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-
-                    if (state.selectedMode == ConnectionMode.DNSTT) {
-                        OutlinedTextField(
-                            value = state.payload,
-                            onValueChange = viewModel::onPayloadChange,
-                            label = { Text("Perfil JSON DNSTT") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 5
-                        )
-                    }
-                    if (state.selectedMode == ConnectionMode.SHADOWSOCKS) {
-                        var showCiphers by remember { mutableStateOf(false) }
-                        Text(stringResource(R.string.shadowsocks_cipher), style = MaterialTheme.typography.labelMedium)
-                        Box {
-                            OutlinedButton(onClick = { showCiphers = true }) {
-                                Text(state.payload)
-                            }
-                            DropdownMenu(expanded = showCiphers, onDismissRequest = { showCiphers = false }) {
-                                ShadowsocksCipher.entries.forEach { cipher ->
-                                    DropdownMenuItem(text = { Text(cipher.id) }, onClick = {
-                                        viewModel.onPayloadChange(cipher.id)
-                                        showCiphers = false
-                                    })
-                                }
-                            }
-                        }
-                    }
-
-                    if (state.selectedMode == ConnectionMode.V2RAY) {
-                        SwitchRow(
-                            title = "Usar TLS",
-                            subtitle = "Verifica el certificado del servidor; no se permite insecure por defecto.",
-                            checked = state.sslEnabled,
-                            onCheckedChange = viewModel::onSslChange
-                        )
-                    }
-
-                    if (state.selectedMode.isTlsProxy || state.selectedMode.requiresSni || (state.selectedMode == ConnectionMode.V2RAY && state.sslEnabled)) {
-                        OutlinedTextField(
-                            value = state.sni,
-                            onValueChange = viewModel::onSniChange,
-                            label = { Text("SNI / Host TLS") },
-                            modifier = Modifier.fillMaxWidth(),
-                            supportingText = {
-                                Text(
-                                    if (
-                                        state.selectedMode.isSsh &&
-                                        state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI
-                                    ) {
-                                        "Se enviará este SNI aunque el certificado use otra CA o identidad."
-                                    } else {
-                                        "Debe coincidir con un nombre válido del certificado TLS."
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    if (state.selectedMode.isSsh && state.selectedMode.usesTls) {
-                        SwitchRow(
-                            title = "Compatibilidad TLS para SSH",
-                            subtitle = if (
-                                state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI
-                            ) {
-                                "Activa: acepta certificados privados/autofirmados y SNI/SAN distintos. Úsala solo con perfiles confiables; SSH conserva la huella del servidor."
-                            } else {
-                                "Desactivada: TLS estricto exige que el certificado pertenezca al SNI."
-                            },
-                            checked = state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI,
-                            onCheckedChange = viewModel::onCustomSniCompatibilityChange
-                        )
-                    }
-
-                    if (state.selectedMode.requiresPayload) {
-                        AdvancedPayloadEditor(
-                            payload = state.payload,
-                            host = state.host,
-                            port = state.port.toIntOrNull() ?: 443,
-                            sni = state.sni,
-                            proxyHost = state.proxyHost,
-                            proxyPort = state.proxyPort.toIntOrNull() ?: 0,
-                            onPayloadChange = viewModel::onPayloadChange
-                        )
-                    }
-
-                    if (state.selectedMode == ConnectionMode.V2RAY) {
-                        OutlinedTextField(
-                            value = state.payload,
-                            onValueChange = viewModel::onPayloadChange,
-                            label = { Text("Parámetros V2Ray / Xray") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3,
-                            supportingText = {
-                                Text("Ejemplo: net=ws | host=cdn.example.com | path=/ws | security=tls | fp=chrome")
-                            }
-                        )
-                    }
-
-                    if (state.selectedMode.requiresProxy) {
-                        OutlinedTextField(
-                            value = state.proxyHost,
-                            onValueChange = viewModel::onProxyHostChange,
-                            label = { Text("Proxy Host") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)) {
-                            OutlinedTextField(
-                                value = state.proxyPort,
-                                onValueChange = viewModel::onProxyPortChange,
-                                label = { Text("Puerto") },
-                                modifier = Modifier.weight(1f),
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number)
-                            )
-                            ProxyTypeSelector(
-                                selected = state.proxyType,
-                                onSelected = viewModel::onProxyTypeChange,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    SwitchRow(
-                        title = "Perfil habilitado",
-                        subtitle = "Permite seleccionar y usar este perfil para conectar.",
-                        checked = state.enabled,
-                        onCheckedChange = viewModel::onEnabledChange
-                    )
-                }
-            }
-
-            GhostCard(borderColor = BorderSubtle, contentPadding = PaddingValues(Dimens.SpaceMD)) {
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)) {
-                    Text("Metadatos", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    OutlinedTextField(
-                        value = state.tags,
-                        onValueChange = viewModel::onTagsChange,
-                        label = { Text("Tags") },
-                        modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text("Para V2Ray usa vmess o vless para indicar el protocolo.") }
-                    )
-                    OutlinedTextField(
-                        value = state.noteHtml,
-                        onValueChange = viewModel::onNoteHtmlChange,
-                        label = { Text("Nota HTML/CSS") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 4,
-                        supportingText = {
-                            Text("Texto, estilos, tablas y enlaces de contacto seguros.")
-                        }
-                    )
-                    TextButton(
-                        onClick = { showNotePreview = true },
-                        enabled = state.noteHtml.isNotBlank()
-                    ) {
-                        Text("Vista previa HTML", color = NeonCyan)
-                    }
-                }
-            }
-
-            GhostButton(
-                text = if (state.isSaving) "Guardando..." else if (state.isEditMode) "Guardar cambios" else "Crear perfil",
-                onClick = viewModel::save,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSaving,
-                containerColor = NeonAmber,
-                contentColor = TextOnAccent
-            )
-
-            Spacer(Modifier.height(Dimens.Space3XL))
+            Spacer(Modifier.height(Dimens.SpaceLG))
         }
     }
 }
 
+// ── Protocol ─────────────────────────────────────────────────────────────
+
 @Composable
-private fun ProtocolCredentialFields(
+private fun ProtocolSection(
     state: CreateEditUiState,
-    viewModel: CreateEditViewModel
+    viewModel: CreateEditViewModel,
+    onImportLink: () -> Unit
 ) {
     val mode = state.selectedMode
-
-    if (mode.isSsh || mode.isTlsProxy || mode == ConnectionMode.V2RAY) {
-        OutlinedTextField(
-            value = state.username,
-            onValueChange = viewModel::onUsernameChange,
-            label = {
-                Text(when {
-                    mode.isTlsProxy -> stringResource(R.string.tls_proxy_username)
-                    mode == ConnectionMode.V2RAY -> "UUID / User ID"
-                    else -> "Usuario SSH"
-                })
-            },
-            modifier = Modifier.fillMaxWidth()
+    val family = ProtocolFamily.of(mode)
+    SectionCard(
+        title = stringResource(R.string.editor_section_protocol),
+        subtitle = stringResource(R.string.editor_section_protocol_hint),
+        icon = Icons.Outlined.Layers
+    ) {
+        FormField(
+            value = state.name,
+            onValueChange = viewModel::onNameChange,
+            label = stringResource(R.string.editor_profile_name),
+            error = state.nameError
         )
-    }
-
-    if (mode.isSsh || mode.isTlsProxy || mode == ConnectionMode.TROJAN || mode == ConnectionMode.UDP || mode == ConnectionMode.SHADOWSOCKS) {
-        val label = when (mode) {
-            ConnectionMode.SHADOWSOCKS -> stringResource(R.string.shadowsocks_password)
-            ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS -> stringResource(R.string.tls_proxy_password)
-            ConnectionMode.TROJAN -> "Contraseña Trojan"
-            ConnectionMode.UDP -> "Auth / Contraseña Hysteria2"
-            else -> "Contraseña SSH"
+        FieldCaption(stringResource(R.string.editor_caption_family))
+        ChipSelector(
+            options = ProtocolFamily.entries,
+            selected = family,
+            label = { it.label },
+            onSelect = { selected ->
+                if (selected != family) viewModel.onConnectionModeChange(selected.modes.first())
+            }
+        )
+        when (family) {
+            ProtocolFamily.SSH -> DropdownField(
+                label = stringResource(R.string.editor_ssh_variant),
+                options = family.modes,
+                selected = mode,
+                display = { it.label },
+                description = { it.description },
+                onSelect = viewModel::onConnectionModeChange
+            )
+            ProtocolFamily.TLS_PROXY -> SegmentedSelector(
+                options = family.modes,
+                selected = mode,
+                label = { it.label },
+                onSelect = viewModel::onConnectionModeChange
+            )
+            else -> Unit
         }
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = viewModel::onPasswordChange,
-            label = { Text(label) },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = viewModel::togglePasswordVisible) {
-                    Icon(
-                        if (state.passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (state.passwordVisible) "Ocultar" else "Mostrar"
+        Text(mode.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        if (family in setOf(ProtocolFamily.V2RAY, ProtocolFamily.TROJAN, ProtocolFamily.HYSTERIA, ProtocolFamily.SHADOWSOCKS)) {
+            OutlinedButton(onClick = onImportLink, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(Dimens.SpaceSM))
+                Text(stringResource(R.string.editor_import_link))
+            }
+        }
+    }
+}
+
+// ── Server ───────────────────────────────────────────────────────────────
+
+@Composable
+private fun ServerSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    SectionCard(
+        title = stringResource(R.string.editor_section_server),
+        icon = Icons.Outlined.Dns
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = state.host,
+                onValueChange = viewModel::onHostChange,
+                label = stringResource(R.string.editor_host),
+                placeholder = "vpn.example.com",
+                error = state.hostError,
+                keyboardType = KeyboardType.Uri,
+                modifier = Modifier.weight(0.68f)
+            )
+            FormField(
+                value = state.port,
+                onValueChange = viewModel::onPortChange,
+                label = stringResource(R.string.editor_port),
+                error = state.portError,
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(0.32f)
+            )
+        }
+    }
+}
+
+// ── Credentials ──────────────────────────────────────────────────────────
+
+@Composable
+private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val mode = state.selectedMode
+    if (mode != ConnectionMode.DNSTT) SectionCard(
+        title = stringResource(R.string.editor_section_credentials),
+        icon = Icons.Outlined.VpnKey,
+        accent = BrandViolet
+    ) {
+        when {
+            mode == ConnectionMode.V2RAY -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.editor_uuid),
+                helper = stringResource(R.string.editor_uuid_hint),
+                monospace = true,
+                trailingIcon = {
+                    IconButton(onClick = viewModel::generateUuid) {
+                        Icon(Icons.Filled.Autorenew, contentDescription = stringResource(R.string.editor_generate_uuid))
+                    }
+                }
+            )
+            mode.isSsh -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.editor_ssh_user)
+            )
+            mode.isTlsProxy -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.tls_proxy_username)
+            )
+        }
+
+        if (mode == ConnectionMode.SHADOWSOCKS) {
+            DropdownField(
+                label = stringResource(R.string.shadowsocks_cipher),
+                options = ShadowsocksCipher.entries,
+                selected = ShadowsocksCipher.fromId(state.payload) ?: ShadowsocksCipher.AES_256_GCM,
+                display = { it.id },
+                onSelect = { viewModel.onPayloadChange(it.id) }
+            )
+        }
+
+        if (mode != ConnectionMode.V2RAY) {
+            val label = when (mode) {
+                ConnectionMode.SHADOWSOCKS -> stringResource(R.string.shadowsocks_password)
+                ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS -> stringResource(R.string.tls_proxy_password)
+                ConnectionMode.TROJAN -> stringResource(R.string.editor_trojan_password)
+                ConnectionMode.UDP -> stringResource(R.string.editor_hysteria_auth)
+                else -> stringResource(R.string.editor_ssh_password)
+            }
+            FormField(
+                value = state.password,
+                onValueChange = viewModel::onPasswordChange,
+                label = label,
+                keyboardType = KeyboardType.Password,
+                visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = viewModel::togglePasswordVisible) {
+                        Icon(
+                            if (state.passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = stringResource(
+                                if (state.passwordVisible) R.string.editor_hide_secret else R.string.editor_show_secret
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+// ── V2Ray / Trojan ───────────────────────────────────────────────────────
+
+@Composable
+private fun XraySection(state: CreateEditUiState, viewModel: CreateEditViewModel, trojan: Boolean) {
+    val options = state.xray
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val noneLabel = stringResource(R.string.editor_security_none)
+    val defaultLabel = stringResource(R.string.editor_default_value)
+
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.editor_section_transport_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        if (!trojan) {
+            FieldCaption(stringResource(R.string.editor_caption_protocol))
+            SegmentedSelector(
+                options = XrayProtocol.entries,
+                selected = options.protocol,
+                label = { it.label },
+                onSelect = { protocol -> viewModel.updateXray { it.copy(protocol = protocol) } }
+            )
+        }
+
+        FieldCaption(stringResource(R.string.editor_caption_transport))
+        ChipSelector(
+            options = XrayTransport.entries,
+            selected = options.transport,
+            label = { it.label },
+            onSelect = { transport ->
+                viewModel.updateXray {
+                    it.copy(
+                        transport = transport,
+                        security = if (it.security == XraySecurity.REALITY && !transport.supportsReality) {
+                            XraySecurity.TLS
+                        } else {
+                            it.security
+                        },
+                        flow = if (transport == XrayTransport.TCP) it.flow else ""
                     )
                 }
             }
         )
-    }
-}
 
-@Composable
-private fun ModeSelector(
-    selectedMode: ConnectionMode,
-    onModeSelected: (ConnectionMode) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(selectedMode.label, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+        when (options.transport) {
+            XrayTransport.WS, XrayTransport.HTTP_UPGRADE, XrayTransport.XHTTP -> {
+                FormField(
+                    value = options.host,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(host = value.trim()) } },
+                    label = stringResource(R.string.editor_ws_host),
+                    helper = stringResource(R.string.editor_ws_host_hint),
+                    keyboardType = KeyboardType.Uri
+                )
+                FormField(
+                    value = options.path,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(path = value.trim()) } },
+                    label = stringResource(R.string.editor_path),
+                    placeholder = "/",
+                    monospace = true
+                )
+                if (options.transport == XrayTransport.XHTTP) {
+                    DropdownField(
+                        label = stringResource(R.string.editor_xhttp_mode),
+                        options = XrayChoices.xhttpModes,
+                        selected = options.xhttpMode,
+                        display = { it },
+                        onSelect = { mode -> viewModel.updateXray { it.copy(xhttpMode = mode) } }
+                    )
+                }
+            }
+            XrayTransport.GRPC -> {
+                FormField(
+                    value = options.serviceName,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(serviceName = value.trim()) } },
+                    label = stringResource(R.string.editor_grpc_service),
+                    monospace = true
+                )
+                SwitchRow(
+                    title = stringResource(R.string.editor_grpc_multi),
+                    subtitle = stringResource(R.string.editor_grpc_multi_hint),
+                    checked = options.grpcMultiMode,
+                    onCheckedChange = { enabled -> viewModel.updateXray { it.copy(grpcMultiMode = enabled) } }
+                )
+            }
+            XrayTransport.TCP -> {
+                SwitchRow(
+                    title = stringResource(R.string.editor_tcp_http_header),
+                    subtitle = stringResource(R.string.editor_tcp_http_header_hint),
+                    checked = options.tcpHttpHeader,
+                    onCheckedChange = { enabled -> viewModel.updateXray { it.copy(tcpHttpHeader = enabled) } }
+                )
+                if (options.tcpHttpHeader) {
+                    FormField(
+                        value = options.host,
+                        onValueChange = { value -> viewModel.updateXray { it.copy(host = value.trim()) } },
+                        label = stringResource(R.string.editor_ws_host),
+                        keyboardType = KeyboardType.Uri
+                    )
+                    FormField(
+                        value = options.path,
+                        onValueChange = { value -> viewModel.updateXray { it.copy(path = value.trim()) } },
+                        label = stringResource(R.string.editor_path),
+                        placeholder = "/",
+                        monospace = true
+                    )
+                }
+            }
+            XrayTransport.KCP -> InfoBanner(stringResource(R.string.editor_kcp_hint))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ConnectionMode.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(mode.label)
-                            Text(mode.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onModeSelected(mode)
-                    }
+    }
+
+    SectionCard(
+        title = stringResource(R.string.editor_section_security),
+        icon = Icons.Outlined.Lock,
+        accent = Success
+    ) {
+        val securities = if (trojan) listOf(XraySecurity.TLS, XraySecurity.REALITY) else XraySecurity.entries
+        SegmentedSelector(
+            options = securities,
+            selected = options.security,
+            label = { if (it == XraySecurity.NONE) noneLabel else it.label },
+            enabled = { it != XraySecurity.REALITY || options.transport.supportsReality },
+            onSelect = { security ->
+                viewModel.updateXray {
+                    it.copy(security = security, flow = if (security == XraySecurity.NONE) "" else it.flow)
+                }
+            }
+        )
+        if (!options.transport.supportsReality) {
+            Text(
+                stringResource(R.string.editor_reality_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+        }
+        if (options.security == XraySecurity.NONE) {
+            InfoBanner(
+                text = stringResource(
+                    if (options.protocol == XrayProtocol.VLESS) R.string.editor_vless_plain_warning
+                    else R.string.editor_vmess_plain_info
+                ),
+                tone = if (options.protocol == XrayProtocol.VLESS) BannerTone.ERROR else BannerTone.WARNING
+            )
+        } else {
+            FormField(
+                value = state.sni,
+                onValueChange = viewModel::onSniChange,
+                label = stringResource(R.string.editor_sni),
+                helper = stringResource(
+                    if (options.security == XraySecurity.REALITY) R.string.editor_sni_reality_hint
+                    else R.string.editor_sni_tls_hint
+                ),
+                keyboardType = KeyboardType.Uri
+            )
+            DropdownField(
+                label = stringResource(R.string.editor_fingerprint),
+                options = XrayChoices.fingerprints,
+                selected = options.fingerprint.ifBlank { XrayChoices.DEFAULT_FINGERPRINT },
+                display = { it },
+                helper = stringResource(R.string.editor_fingerprint_hint),
+                onSelect = { fp -> viewModel.updateXray { it.copy(fingerprint = fp) } }
+            )
+        }
+        if (options.security == XraySecurity.REALITY) {
+            FormField(
+                value = options.publicKey,
+                onValueChange = { value -> viewModel.updateXray { it.copy(publicKey = value.trim()) } },
+                label = stringResource(R.string.editor_reality_public_key),
+                monospace = true
+            )
+            FormField(
+                value = options.shortId,
+                onValueChange = { value -> viewModel.updateXray { it.copy(shortId = value.trim()) } },
+                label = stringResource(R.string.editor_reality_short_id),
+                helper = stringResource(R.string.editor_reality_short_id_hint),
+                monospace = true
+            )
+        }
+        if (options.security == XraySecurity.TLS) {
+            DropdownField(
+                label = stringResource(R.string.editor_alpn),
+                options = (XrayChoices.alpnPresets + options.alpn).distinct(),
+                selected = options.alpn,
+                display = { it.ifBlank { defaultLabel } },
+                onSelect = { alpn -> viewModel.updateXray { it.copy(alpn = alpn) } }
+            )
+        }
+        if (!trojan && options.protocol == XrayProtocol.VLESS) {
+            SwitchRow(
+                title = stringResource(R.string.editor_vision),
+                subtitle = stringResource(
+                    if (options.visionAvailable) R.string.editor_vision_hint else R.string.editor_vision_unavailable
+                ),
+                checked = options.usesVision,
+                enabled = options.visionAvailable,
+                onCheckedChange = { enabled ->
+                    viewModel.updateXray { it.copy(flow = if (enabled) XrayChoices.FLOW_VISION else "") }
+                }
+            )
+        }
+
+        ExpandableBlock(
+            title = stringResource(R.string.editor_advanced),
+            subtitle = stringResource(R.string.editor_advanced_hint),
+            expanded = advanced,
+            onToggle = { advanced = !advanced }
+        ) {
+            if (!trojan && options.protocol == XrayProtocol.VLESS) {
+                FormField(
+                    value = options.encryption,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(encryption = value.trim()) } },
+                    label = stringResource(R.string.editor_vless_encryption),
+                    helper = stringResource(R.string.editor_vless_encryption_hint),
+                    monospace = true
+                )
+            }
+            if (!trojan && options.protocol == XrayProtocol.VMESS) {
+                DropdownField(
+                    label = stringResource(R.string.editor_vmess_cipher),
+                    options = XrayChoices.vmessCiphers,
+                    selected = options.vmessCipher,
+                    display = { it },
+                    onSelect = { cipher -> viewModel.updateXray { it.copy(vmessCipher = cipher) } }
+                )
+            }
+            if (options.transport == XrayTransport.GRPC) {
+                FormField(
+                    value = options.authority,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(authority = value.trim()) } },
+                    label = stringResource(R.string.editor_grpc_authority)
+                )
+            }
+            if (options.security == XraySecurity.REALITY) {
+                FormField(
+                    value = options.spiderX,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(spiderX = value.trim()) } },
+                    label = stringResource(R.string.editor_reality_spider_x),
+                    placeholder = "/",
+                    monospace = true
+                )
+            }
+            if (options.security == XraySecurity.TLS) {
+                FormField(
+                    value = options.pinnedCertSha256,
+                    onValueChange = { value -> viewModel.updateXray { it.copy(pinnedCertSha256 = value.trim()) } },
+                    label = stringResource(R.string.editor_pinned_cert),
+                    helper = stringResource(R.string.editor_pinned_cert_hint),
+                    monospace = true
+                )
+            }
+            if (options.extras.isNotEmpty()) {
+                Text(
+                    stringResource(
+                        R.string.editor_preserved_options,
+                        options.extras.entries.joinToString(" · ") { "${it.key}=${it.value}" }
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
                 )
             }
         }
     }
 }
 
+// ── Hysteria2 ────────────────────────────────────────────────────────────
+
 @Composable
-private fun ModeInfoPanel(mode: ConnectionMode) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(NeonCyan.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
-            .padding(Dimens.SpaceMD),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)
+private fun HysteriaSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.hysteria
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val defaultLabel = stringResource(R.string.editor_default_value)
+    SectionCard(
+        title = stringResource(R.string.editor_section_security),
+        icon = Icons.Outlined.Lock,
+        accent = Success
     ) {
-        Text(mode.label, style = MaterialTheme.typography.titleSmall, color = NeonCyan)
-        Text(mode.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-        Text(
-            "Requiere: ${mode.requiredFields.joinToString(" · ")}",
-            style = MaterialTheme.typography.labelSmall,
-            color = TextSecondary
+        FormField(
+            value = state.sni,
+            onValueChange = viewModel::onSniChange,
+            label = stringResource(R.string.editor_sni),
+            helper = stringResource(R.string.editor_sni_tls_hint),
+            keyboardType = KeyboardType.Uri
         )
+        SwitchRow(
+            title = stringResource(R.string.editor_hy2_obfs),
+            subtitle = stringResource(R.string.editor_hy2_obfs_hint),
+            checked = options.obfsEnabled,
+            onCheckedChange = { enabled -> viewModel.updateHysteria { it.copy(obfsEnabled = enabled) } }
+        )
+        if (options.obfsEnabled) {
+            FormField(
+                value = options.obfsPassword,
+                onValueChange = { value -> viewModel.updateHysteria { it.copy(obfsPassword = value) } },
+                label = stringResource(R.string.editor_hy2_obfs_password),
+                keyboardType = KeyboardType.Password,
+                visualTransformation = PasswordVisualTransformation()
+            )
+        }
+    }
+    SectionCard(
+        title = stringResource(R.string.editor_section_performance),
+        icon = Icons.Outlined.Speed
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.upMbps,
+                onValueChange = { value -> viewModel.updateHysteria { it.copy(upMbps = value.trim()) } },
+                label = stringResource(R.string.editor_hy2_up),
+                keyboardType = KeyboardType.Decimal,
+                modifier = Modifier.weight(1f)
+            )
+            FormField(
+                value = options.downMbps,
+                onValueChange = { value -> viewModel.updateHysteria { it.copy(downMbps = value.trim()) } },
+                label = stringResource(R.string.editor_hy2_down),
+                keyboardType = KeyboardType.Decimal,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Text(stringResource(R.string.editor_hy2_bandwidth_hint), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        FormField(
+            value = options.hopPorts,
+            onValueChange = { value -> viewModel.updateHysteria { it.copy(hopPorts = value) } },
+            label = stringResource(R.string.editor_hy2_ports),
+            placeholder = "20000-30000",
+            monospace = true
+        )
+        if (options.hopPorts.isNotBlank()) {
+            FormField(
+                value = options.hopInterval,
+                onValueChange = { value -> viewModel.updateHysteria { it.copy(hopInterval = value.trim()) } },
+                label = stringResource(R.string.editor_hy2_interval),
+                placeholder = "30"
+            )
+        }
+        ExpandableBlock(
+            title = stringResource(R.string.editor_advanced),
+            expanded = advanced,
+            onToggle = { advanced = !advanced }
+        ) {
+            DropdownField(
+                label = stringResource(R.string.editor_fingerprint),
+                options = listOf("") + XrayChoices.fingerprints,
+                selected = options.fingerprint,
+                display = { it.ifBlank { defaultLabel } },
+                onSelect = { fp -> viewModel.updateHysteria { it.copy(fingerprint = fp) } }
+            )
+            FormField(
+                value = options.alpn,
+                onValueChange = { value -> viewModel.updateHysteria { it.copy(alpn = value.trim()) } },
+                label = stringResource(R.string.editor_alpn),
+                placeholder = "h3"
+            )
+            FormField(
+                value = options.pinnedCertSha256,
+                onValueChange = { value -> viewModel.updateHysteria { it.copy(pinnedCertSha256 = value.trim()) } },
+                label = stringResource(R.string.editor_pinned_cert),
+                helper = stringResource(R.string.editor_pinned_cert_hint),
+                monospace = true
+            )
+        }
     }
 }
 
+// ── SSH and TLS proxies ──────────────────────────────────────────────────
+
 @Composable
-private fun ProxyTypeSelector(
-    selected: String,
-    onSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(selected.ifBlank { "HTTP" }, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            listOf("http", "socks5").forEach { type ->
-                DropdownMenuItem(
-                    text = { Text(if (type == "http") "HTTP CONNECT" else "SOCKS5") },
-                    onClick = {
-                        expanded = false
-                        onSelected(type)
+private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val mode = state.selectedMode
+    val hasOptions = mode.usesTls || mode.requiresPayload || mode.requiresProxy || mode.isTlsProxy
+    if (hasOptions) SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        if (mode.isTlsProxy || mode.requiresSni) {
+            FormField(
+                value = state.sni,
+                onValueChange = viewModel::onSniChange,
+                label = stringResource(R.string.editor_sni),
+                helper = stringResource(
+                    if (mode.isSsh && state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI) {
+                        R.string.editor_sni_custom_hint
+                    } else {
+                        R.string.editor_sni_strict_hint
                     }
-                )
+                ),
+                keyboardType = KeyboardType.Uri
+            )
+        }
+        if (mode.isSsh && mode.usesTls) {
+            SwitchRow(
+                title = stringResource(R.string.editor_ssh_tls_compat),
+                subtitle = stringResource(
+                    if (state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI) {
+                        R.string.editor_ssh_tls_compat_on
+                    } else {
+                        R.string.editor_ssh_tls_compat_off
+                    }
+                ),
+                checked = state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI,
+                onCheckedChange = viewModel::onCustomSniCompatibilityChange
+            )
+            if (state.selectedTlsVerificationMode == TlsVerificationMode.CUSTOM_SNI) {
+                InfoBanner(stringResource(R.string.editor_ssh_tls_compat_warning), tone = BannerTone.WARNING)
             }
         }
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        if (mode.requiresProxy) {
+            FieldCaption(stringResource(R.string.editor_caption_proxy))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                FormField(
+                    value = state.proxyHost,
+                    onValueChange = viewModel::onProxyHostChange,
+                    label = stringResource(R.string.editor_proxy_host),
+                    keyboardType = KeyboardType.Uri,
+                    modifier = Modifier.weight(0.68f)
+                )
+                FormField(
+                    value = state.proxyPort,
+                    onValueChange = viewModel::onProxyPortChange,
+                    label = stringResource(R.string.editor_port),
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(0.32f)
+                )
+            }
+            SegmentedSelector(
+                options = listOf("http", "socks5"),
+                selected = state.proxyType.ifBlank { "http" },
+                label = { if (it == "http") "HTTP CONNECT" else "SOCKS5" },
+                onSelect = viewModel::onProxyTypeChange
+            )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        if (mode.requiresPayload) {
+            AdvancedPayloadEditor(
+                payload = state.payload,
+                host = state.host,
+                port = state.port.toIntOrNull() ?: 443,
+                sni = state.sni,
+                proxyHost = state.proxyHost,
+                proxyPort = state.proxyPort.toIntOrNull() ?: 0,
+                onPayloadChange = viewModel::onPayloadChange
+            )
+        }
     }
 }
 
 @Composable
-private fun PayloadPresetPanel(
-    host: String,
-    port: Int,
-    sni: String,
-    onUsePayload: (String) -> Unit
-) {
-    var preset by remember { mutableStateOf(PayloadUseCase.BROWSING) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(NeonCyan.copy(alpha = 0.04f), RoundedCornerShape(16.dp))
-            .padding(Dimens.SpaceMD),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+private fun DnsttSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        icon = Icons.Outlined.SettingsEthernet
     ) {
-        Text("Plantillas de payload", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-        Text(
-            "Generan una base editable; el servidor o proxy debe ser compatible con la estrategia de inyección elegida.",
-            color = TextSecondary,
-            style = MaterialTheme.typography.bodySmall
+        FormField(
+            value = state.payload,
+            onValueChange = viewModel::onPayloadChange,
+            label = stringResource(R.string.editor_dnstt_json),
+            helper = stringResource(R.string.editor_dnstt_json_hint),
+            singleLine = false,
+            minLines = 6,
+            monospace = true
         )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
-            TextButton(onClick = {
-                preset = PayloadUseCase.BROWSING
-                onUsePayload(PayloadGenerator.generate(PayloadUseCase.BROWSING, host, port, sni = sni))
-            }) { Text("Navegación") }
-            TextButton(onClick = {
-                preset = PayloadUseCase.STREAMING
-                onUsePayload(PayloadGenerator.generate(PayloadUseCase.STREAMING, host, port, sni = sni))
-            }) { Text("Streaming") }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
-            TextButton(onClick = {
-                preset = PayloadUseCase.GAMING
-                onUsePayload(PayloadGenerator.generate(PayloadUseCase.GAMING, host, port, sni = sni))
-            }) { Text("Gaming") }
-            TextButton(onClick = {
-                preset = PayloadUseCase.CUSTOM
-                onUsePayload(PayloadGenerator.generate(PayloadUseCase.CUSTOM, host, port, sni = sni))
-            }) { Text("Custom") }
-        }
-
-        Text("Preset actual: ${preset.label}", color = NeonAmber, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+// ── Metadata ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun MetadataSection(state: CreateEditUiState, viewModel: CreateEditViewModel, onPreview: () -> Unit) {
+    SectionCard(
+        title = stringResource(R.string.editor_section_metadata),
+        icon = Icons.Outlined.BookmarkBorder,
+        accent = Warning
+    ) {
+        FormField(
+            value = state.tags,
+            onValueChange = viewModel::onTagsChange,
+            label = stringResource(R.string.editor_tags),
+            helper = stringResource(R.string.editor_tags_hint)
+        )
+        FormField(
+            value = state.noteHtml,
+            onValueChange = viewModel::onNoteHtmlChange,
+            label = stringResource(R.string.editor_note),
+            helper = stringResource(R.string.editor_note_hint),
+            singleLine = false,
+            minLines = 4
+        )
+        TextButton(onClick = onPreview, enabled = state.noteHtml.isNotBlank()) {
+            Text(stringResource(R.string.editor_note_preview), color = BrandCyan)
+        }
+        SwitchRow(
+            title = stringResource(R.string.editor_enabled),
+            subtitle = stringResource(R.string.editor_enabled_hint),
+            checked = state.enabled,
+            onCheckedChange = viewModel::onEnabledChange
+        )
+    }
+}
+
+// ── Link import dialog ───────────────────────────────────────────────────
+
+@Composable
+private fun ImportLinkDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var text by rememberSaveable { mutableStateOf(clipboard.getText()?.text.orEmpty().trim().take(16 * 1024)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text(stringResource(R.string.editor_import_link), color = TextPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                Text(
+                    stringResource(R.string.editor_import_link_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                FormField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = stringResource(R.string.editor_import_link_field),
+                    singleLine = false,
+                    minLines = 4,
+                    monospace = true,
+                    modifier = Modifier.background(SurfaceDark)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(text) }, enabled = text.isNotBlank()) {
+                Text(stringResource(R.string.editor_import_link_apply), color = BrandCyan)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.btn_cancel_action)) }
+        },
+        modifier = Modifier.padding(vertical = Dimens.SpaceSM)
+    )
 }

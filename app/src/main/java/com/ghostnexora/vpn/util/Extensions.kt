@@ -64,7 +64,9 @@ fun String.isValidHost(): Boolean {
     if (isBlank()) return false
     val ipv4 = Regex("""^(\d{1,3}\.){3}\d{1,3}$""")
     val domain = Regex("""^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z]{2,})+$""")
-    return ipv4.matches(this) || domain.matches(this)
+    val ipv6 = Regex("""^\[?[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){2,7}]?$""")
+    val ipv4Valid = ipv4.matches(this) && split('.').all { (it.toIntOrNull() ?: 256) in 0..255 }
+    return ipv4Valid || domain.matches(this) || ipv6.matches(this)
 }
 
 /** Valida que el puerto está en rango válido (1–65535) */

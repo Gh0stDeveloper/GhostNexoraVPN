@@ -47,7 +47,14 @@ private val GhostDarkColorScheme = darkColorScheme(
     inverseOnSurface       = Md3InverseOnSurface,
     inversePrimary         = Md3InversePrimary,
     surfaceTint            = Md3SurfaceTint,
-    scrim                  = Md3Scrim
+    scrim                  = Md3Scrim,
+    surfaceDim             = BackgroundDark,
+    surfaceBright          = SurfaceElevated,
+    surfaceContainerLowest = BackgroundDark,
+    surfaceContainerLow    = SurfaceDark,
+    surfaceContainer       = SurfaceDark,
+    surfaceContainerHigh   = SurfaceVariant,
+    surfaceContainerHighest = SurfaceElevated
 )
 
 // ══════════════════════════════════════════════════════════════════════════

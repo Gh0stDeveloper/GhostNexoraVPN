@@ -23,6 +23,12 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.ghostnexora.vpn.BuildConfig
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.ui.screens.about.AboutScreen
 import com.ghostnexora.vpn.ui.screens.approuting.AppRoutingScreen
@@ -150,6 +156,53 @@ fun GhostNavHost(
 }
 
 @Composable
+fun GhostBottomBar(navController: NavHostController, currentRoute: String?) {
+    NavigationBar(
+        containerColor = SurfaceDark,
+        tonalElevation = 0.dp,
+        modifier = Modifier.drawBehind {
+            drawLine(BorderSubtle, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+        }
+    ) {
+        Screen.bottomItems.forEach { screen ->
+            val selected = currentRoute == screen.route
+            NavigationBarItem(
+                selected = selected,
+                onClick = { navController.navigateToTopLevel(screen, currentRoute) },
+                icon = {
+                    Icon(
+                        if (selected) screen.iconSelected else screen.icon,
+                        contentDescription = null
+                    )
+                },
+                label = {
+                    Text(
+                        stringResource(screen.title),
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = BrandCyan,
+                    selectedTextColor = BrandCyan,
+                    indicatorColor = BrandCyan.copy(alpha = 0.14f),
+                    unselectedIconColor = TextSecondary,
+                    unselectedTextColor = TextSecondary
+                )
+            )
+        }
+    }
+}
+
+private fun NavHostController.navigateToTopLevel(screen: Screen, currentRoute: String?) {
+    if (currentRoute == screen.route) return
+    navigate(screen.route) {
+        popUpTo(Screen.Dashboard.route) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
 fun GhostNavigationDrawer(
     navController: NavHostController,
     drawerState: DrawerState,
@@ -180,10 +233,16 @@ fun GhostNavigationDrawer(
                     )
                     groups.forEach { (label, screens) ->
                         Text(
-                            stringResource(label),
-                            modifier = Modifier.padding(horizontal = Dimens.SpaceXL, vertical = Dimens.SpaceSM),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary
+                            stringResource(label).uppercase(),
+                            modifier = Modifier.padding(
+                                start = Dimens.SpaceXL,
+                                end = Dimens.SpaceXL,
+                                top = Dimens.SpaceLG,
+                                bottom = Dimens.SpaceXS
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextTertiary
                         )
                         screens.forEach { screen ->
                             GhostDrawerItem(
@@ -191,13 +250,7 @@ fun GhostNavigationDrawer(
                                 isSelected = currentRoute == screen.route,
                                 onClick = {
                                     coroutineScope.launch { drawerState.close() }
-                                    if (currentRoute != screen.route) {
-                                        navController.navigate(screen.route) {
-                                            popUpTo(Screen.Dashboard.route) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
+                                    navController.navigateToTopLevel(screen, currentRoute)
                                 }
                             )
                         }
@@ -212,23 +265,35 @@ fun GhostNavigationDrawer(
 @Composable
 private fun DrawerHeader(onClose: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceMD),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(NeonGreen.copy(alpha = 0.12f)),
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(BrandCyan, BrandViolet))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Shield, null, tint = NeonGreen, modifier = Modifier.size(21.dp))
+            Icon(Icons.Filled.Shield, null, tint = TextOnAccent, modifier = Modifier.size(22.dp))
         }
-        Text(
-            stringResource(R.string.app_name),
-            modifier = Modifier.weight(1f).padding(start = Dimens.SpaceMD),
-            style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary
-        )
+        Column(Modifier.weight(1f).padding(start = Dimens.SpaceMD)) {
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextTertiary
+            )
+        }
         IconButton(onClick = onClose) {
-            Icon(Icons.Filled.Close, stringResource(R.string.drawer_close))
+            Icon(Icons.Filled.Close, stringResource(R.string.drawer_close), tint = TextSecondary)
         }
     }
     HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(horizontal = Dimens.SpaceMD))
@@ -240,39 +305,32 @@ private fun GhostDrawerItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val bgColor = if (isSelected) NeonGreen.copy(alpha = 0.12f) else TextPrimary.copy(alpha = 0f)
-    val contentColor = if (isSelected) NeonGreen else TextSecondary
-    val icon = if (isSelected) screen.iconSelected else screen.icon
-
     NavigationDrawerItem(
         icon = {
             Icon(
-                imageVector = icon,
+                imageVector = if (isSelected) screen.iconSelected else screen.icon,
                 contentDescription = null,
-                modifier = Modifier.size(Dimens.DrawerIconSize),
-                tint = contentColor
+                modifier = Modifier.size(Dimens.DrawerIconSize)
             )
         },
         label = {
             Text(
                 text = stringResource(screen.title),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = contentColor,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                )
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
             )
         },
         selected = isSelected,
         onClick = onClick,
-        modifier = Modifier
-            .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceXXS),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = 1.dp),
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = bgColor,
-            unselectedContainerColor = TextPrimary.copy(alpha = 0f),
-            selectedIconColor = NeonCyan,
+            selectedContainerColor = BrandCyan.copy(alpha = 0.12f),
+            unselectedContainerColor = Color.Transparent,
+            selectedIconColor = BrandCyan,
             unselectedIconColor = TextSecondary,
-            selectedTextColor = NeonCyan,
-            unselectedTextColor = TextSecondary
+            selectedTextColor = BrandCyan,
+            unselectedTextColor = TextPrimary
         )
     )
 }

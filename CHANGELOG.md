@@ -2,6 +2,38 @@
 
 All notable changes to Ghost Nexora VPN are documented here. The project follows semantic versioning for public releases, while draft PR builds may contain a newer internal `versionCode` before release.
 
+## Unreleased
+
+### Changed
+
+- New interface: coherent AMOLED palette with a cyan/violet brand accent,
+  shared form components, bottom navigation for Home, Profiles, Logs and
+  Settings, and a redesigned Dashboard with an animated connection control,
+  session timer, traffic chart and DNS switch.
+- Screens that have their own top bar no longer render a second global one.
+- Rebuilt the profile editor around protocol families with typed fields.
+  V2Ray now has explicit VLESS/VMess, transport, TLS/REALITY, uTLS
+  fingerprint, XTLS Vision, gRPC, XHTTP and advanced options instead of a free
+  text field, and the protocol no longer depends on tags. Trojan and
+  Hysteria2 gained their transport, obfuscation, bandwidth and port-hopping
+  fields. Share links can be pasted into the editor to fill it.
+- `gradle/libs.versions.toml` is the single source of plugin and library
+  versions.
+
+### Fixed
+
+- Switching an SSH payload profile to V2Ray no longer reuses the HTTP payload
+  as Xray options.
+- REALITY profiles without a fingerprint now default to `chrome`, REALITY on
+  unsupported transports and XTLS Vision outside raw TCP are rejected with a
+  clear message, and TCP HTTP obfuscation sends its Host header and path.
+- The server field accepts IPv6 addresses and rejects out-of-range IPv4 octets.
+
+### Removed
+
+- Tracked Gradle caches, build output and `local.properties`.
+- The unused legacy `XrayConfigFactory`.
+
 ## 1.0.53
 
 ### Fixed

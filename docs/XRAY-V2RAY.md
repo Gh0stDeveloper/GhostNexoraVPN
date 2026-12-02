@@ -131,3 +131,40 @@ supports GNX runtime checks. It does not implement the network protocols.
 
 Fast DNS and Slow DNS require an identified compatible server and wire
 protocol. System DNS and DoH in Xray do not implement those tunnel modes.
+
+## Xray option string
+
+V2Ray (VLESS/VMess), Trojan and Hysteria2 profiles store their transport and
+security options in `VpnProfile.payload`. `XrayOptionCodec` reads and writes
+this string for both the profile editor and `StableXrayConfigFactory`, so the
+editor output and the runtime configuration always agree.
+
+Format: `key=value | key=value`. When a value contains `|`, `;` or a line break,
+the codec writes a flat JSON object instead.
+
+| Key | Applies to | Values |
+|---|---|---|
+| `protocol` | V2Ray | `vless`, `vmess` (authoritative; the legacy `vmess` tag is only a fallback) |
+| `net` | V2Ray, Trojan | `tcp`, `ws`, `grpc`, `xhttp`, `httpupgrade`, `kcp` |
+| `security` | V2Ray, Trojan | `none`, `tls`, `reality` |
+| `host`, `path` | ws, xhttp, httpupgrade, tcp with `headerType=http` | HTTP Host header and request path |
+| `serviceName`, `authority`, `mode=multi` | grpc | gRPC service settings |
+| `mode` | xhttp | `packet-up`, `stream-up`, `stream-one` (omitted = auto) |
+| `flow` | VLESS over TCP with TLS/REALITY | `xtls-rprx-vision` |
+| `encryption` | VLESS | `none` or a server-provided VLESS encryption string |
+| `cipher` | VMess | `auto`, `aes-128-gcm`, `chacha20-poly1305`, `none`, `zero` |
+| `fp`, `alpn`, `pcs` | TLS | uTLS fingerprint, ALPN list, pinned certificate SHA-256 |
+| `pbk`, `sid`, `spx` | REALITY | public key, short ID, spiderX |
+| `obfs`, `obfs-password`, `upmbps`, `downmbps`, `ports`, `hopInterval` | Hysteria2 | Salamander obfuscation, Brutal bandwidth and UDP port hopping |
+
+The SNI is stored in `VpnProfile.sni`; it is not duplicated in the option
+string. Unknown keys from imported links are preserved when a profile is
+edited.
+
+Editor and generator rules:
+
+- REALITY requires the TCP, XHTTP or gRPC transport, a public key and an SNI.
+  The uTLS fingerprint defaults to `chrome` when none is set.
+- XTLS Vision is only emitted for VLESS over TCP with TLS or REALITY.
+- VLESS with `security=none` and `encryption=none` is rejected.
+- TCP `headerType=http` emits the request Host header and path.

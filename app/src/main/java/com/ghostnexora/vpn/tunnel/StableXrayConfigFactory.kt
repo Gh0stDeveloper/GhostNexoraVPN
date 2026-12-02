@@ -5,6 +5,8 @@ import com.ghostnexora.vpn.data.model.DnsMode
 import com.ghostnexora.vpn.data.model.NetworkPreferences
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.XrayChoices
+import com.ghostnexora.vpn.data.model.XrayOptionCodec
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -246,9 +248,13 @@ object StableXrayConfigFactory {
         require(profile.port in 1..65535) { "V2Ray port is invalid" }
         require(profile.username.isNotBlank()) { "V2Ray UUID/User ID is required" }
 
+        // The explicit protocol option written by the editor and importers is
+        // authoritative; tags are only a fallback for profiles created before
+        // the typed V2Ray editor existed.
         val protocol = when {
-            profile.tags.any { it.equals("vmess", true) } -> "vmess"
             options["protocol"].equals("vmess", true) -> "vmess"
+            options["protocol"].equals("vless", true) -> "vless"
+            profile.tags.any { it.equals("vmess", true) } -> "vmess"
             else -> "vless"
         }
         val security = options["cipher"].orEmpty().ifBlank { "auto" }
@@ -261,7 +267,11 @@ object StableXrayConfigFactory {
             user.put("security", security).put("alterId", options["aid"]?.toIntOrNull() ?: 0)
         } else {
             user.put("encryption", encryption)
-            options["flow"]?.takeIf(String::isNotBlank)?.let { user.put("flow", it) }
+            options["flow"]?.takeIf(String::isNotBlank)?.let { flow ->
+                val network = normalizeNetwork(options["net"] ?: options["type"] ?: options["network"] ?: "tcp")
+                require(network == "tcp") { "XTLS flow $flow requires the TCP (raw) transport" }
+                user.put("flow", flow)
+            }
             if (encryption.equals("none", true)) {
                 require(profile.sslEnabled || options["security"].equals("tls", true) || options["security"].equals("reality", true)) {
                     "VLESS encryption=none requires TLS or REALITY"
@@ -458,9 +468,14 @@ object StableXrayConfigFactory {
             )
             "kcp" -> stream.put("kcpSettings", JSONObject().put("mtu", preferences.validatedMtu))
             "tcp" -> if (options["headerType"].equals("http", true)) {
+                val request = JSONObject()
+                    .put("path", JSONArray().put(options["path"].orEmpty().ifBlank { "/" }))
+                splitHosts(options["host"]).takeIf { it.isNotEmpty() }?.let { hosts ->
+                    request.put("headers", JSONObject().put("Host", JSONArray(hosts)))
+                }
                 stream.put(
                     "tcpSettings",
-                    JSONObject().put("header", JSONObject().put("type", "http"))
+                    JSONObject().put("header", JSONObject().put("type", "http").put("request", request))
                 )
             }
         }
@@ -474,7 +489,11 @@ object StableXrayConfigFactory {
             val sni = profile.sni.ifBlank { options["sni"].orEmpty() }.ifBlank { profile.host }
             stream.put("security", security)
             if (security == "reality") {
+                require(network in setOf("tcp", "xhttp", "grpc")) {
+                    "REALITY requires the TCP, XHTTP or gRPC transport"
+                }
                 val reality = tlsSettings(sni, options)
+                if (!reality.has("fingerprint")) reality.put("fingerprint", XrayChoices.DEFAULT_FINGERPRINT)
                 val publicKey = options["pbk"] ?: options["publicKey"]
                 require(!publicKey.isNullOrBlank()) { "REALITY public key is required" }
                 reality.put("publicKey", publicKey)
@@ -568,24 +587,13 @@ object StableXrayConfigFactory {
         else -> "tcp"
     }
 
-    private fun parseOptions(raw: String): Map<String, String> {
-        if (raw.isBlank()) return emptyMap()
-        if (raw.trimStart().startsWith("{")) {
-            return runCatching {
-                val json = JSONObject(raw)
-                json.keys().asSequence().associateWith(json::optString)
-            }.getOrDefault(emptyMap())
-        }
-        return raw
-            .split('|', ';', '\n')
-            .mapNotNull { token ->
-                val parts = token.trim().split('=', limit = 2)
-                val key = parts.getOrNull(0)?.trim().orEmpty()
-                val value = parts.getOrNull(1)?.trim().orEmpty()
-                if (key.isBlank()) null else key to value
-            }
-            .toMap()
-    }
+    private fun parseOptions(raw: String): Map<String, String> = XrayOptionCodec.decode(raw)
+
+    private fun splitHosts(value: String?): List<String> = value
+        .orEmpty()
+        .split(',')
+        .map(String::trim)
+        .filter(String::isNotEmpty)
 
     private fun parseJsonObjectOrNull(value: String): JSONObject? = runCatching { JSONObject(value) }.getOrNull()
 }
