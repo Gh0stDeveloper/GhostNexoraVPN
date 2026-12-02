@@ -291,6 +291,12 @@ jobs:
           if tests < 6 or skipped or failures:
               raise SystemExit("OpenVPN interoperability test did not run completely")
           PY
+          if [ -f "$OVPN_INTEROP_DIR/clients/d-udp-tls-crypt-v2-cbc.gateway6" ]; then
+            grep -q "IPV6-ROUNDTRIP-OK" "$report" || { echo "IPv6 round trip missing"; exit 1; }
+            echo "OpenVPN interop: IPv6 round trip verified"
+          else
+            echo "OpenVPN interop: runner without IPv6, IPv6 round trip not tested"
+          fi
 
       - name: Generate dependency inventory
         shell: bash

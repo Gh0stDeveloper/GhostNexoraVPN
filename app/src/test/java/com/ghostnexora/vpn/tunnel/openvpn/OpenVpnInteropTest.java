@@ -127,6 +127,7 @@ public class OpenVpnInteropTest {
                 InetAddress local6 = InetAddress.getByName(reply.ipv6Address.split("/")[0]);
                 InetAddress target6 = InetAddress.getByName(gateway6);
                 assertTrue(name + ": no ICMPv6 reply", ping6(session, received, local6, target6, sequence++));
+                System.out.println(name + " IPV6-ROUNDTRIP-OK");
             }
             long until = System.currentTimeMillis() + stayConnectedMs;
             while (System.currentTimeMillis() < until) {
