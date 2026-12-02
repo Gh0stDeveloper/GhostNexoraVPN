@@ -48,8 +48,8 @@ class PhysicalNetworkSocketArchitectureTest {
         assertTrue(transportIndex < tlsIndex)
         assertTrue(createSocketSection.contains("targetHost,"))
         assertTrue(createSocketSection.contains("sniHost,"))
-        assertTrue(createSocketSection.contains("extremo TCP/SSH"))
-        assertTrue(createSocketSection.contains("SNI TLS"))
+        // The log line naming the TCP/SSH endpoint and the TLS SNI.
+        assertTrue(createSocketSection.contains("R.string.ssh_12, targetHost, targetPort, sniHost"))
     }
 
     @Test

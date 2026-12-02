@@ -1,5 +1,9 @@
 package com.ghostnexora.vpn.data.model
 
+import androidx.annotation.StringRes
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 /**
  * Política TLS aplicada únicamente a los transportes SSH encapsulados en TLS.
  *
@@ -14,25 +18,31 @@ package com.ghostnexora.vpn.data.model
  */
 enum class TlsVerificationMode(
     val id: String,
-    val label: String,
-    val description: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descriptionRes: Int,
     val verifiesHostname: Boolean,
     val verifiesCertificateChain: Boolean
 ) {
     STRICT(
         id = "strict",
-        label = "TLS estricto",
-        description = "Conecta al servidor SSH, envía el SNI configurado y exige que el certificado sea válido para ese SNI.",
+        labelRes = R.string.tls_mode_strict,
+        descriptionRes = R.string.tls_mode_strict_desc,
         verifiesHostname = true,
         verifiesCertificateChain = true
     ),
     CUSTOM_SNI(
         id = "custom_sni",
-        label = "Compatibilidad TLS para SSH",
-        description = "Conecta TCP al servidor SSH y usa el dominio configurado solo como SNI TLS, sin exigir una CA pública ni coincidencia SNI/SAN; TLS cifra el canal y SSH verifica la identidad final.",
+        labelRes = R.string.tls_mode_custom_sni,
+        descriptionRes = R.string.tls_mode_custom_sni_desc,
         verifiesHostname = false,
         verifiesCertificateChain = false
     );
+
+    /** Localized name. */
+    val label: String get() = AppText.get(labelRes)
+
+    /** Localized description. */
+    val description: String get() = AppText.get(descriptionRes)
 
     companion object {
         fun fromStored(value: String?): TlsVerificationMode = when (value?.trim()?.lowercase()) {

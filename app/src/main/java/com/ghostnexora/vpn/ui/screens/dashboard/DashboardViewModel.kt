@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.dashboard
 
+import com.ghostnexora.vpn.util.AppText
+
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.BroadcastReceiver
@@ -199,7 +201,7 @@ class DashboardViewModel @Inject constructor(
             updateState(VpnConnectionState.Connecting(profile.name))
             repository.log(
                 LogLevel.INFO,
-                "Solicitud de conexión enviada al motor VPN protegido",
+                AppText.get(R.string.log_connect_requested),
                 profile.id,
                 "VPN"
             )
@@ -215,7 +217,7 @@ class DashboardViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Throwable) {
                 val detail = error.message.orEmpty().replace('\n', ' ').take(180)
-                val message = "Android no pudo iniciar el servicio VPN" +
+                val message = AppText.get(R.string.err_vpn_service_start) +
                     detail.takeIf(String::isNotBlank)?.let { ": $it" }.orEmpty()
                 repository.log(LogLevel.ERROR, message, profile.id, "VPN")
                 _uiState.update {
@@ -335,7 +337,7 @@ class DashboardViewModel @Inject constructor(
         if (state is VpnConnectionState.Disconnected || state is VpnConnectionState.Disconnecting) {
             handleServiceState(VpnConnectionState.Disconnected)
         } else if (state !is VpnConnectionState.Error) {
-            val message = "El motor VPN se cerró inesperadamente. Vuelve a intentar. [VPN-ENGINE-EXIT]"
+            val message = AppText.get(R.string.err_engine_exit)
             val profile = _uiState.value.activeProfile
             val error = VpnConnectionState.Error(message, profile?.name.orEmpty())
             handleServiceState(error)
@@ -365,15 +367,15 @@ class DashboardViewModel @Inject constructor(
             }
             if (exit != null) {
                 val reason = when (exit.reason) {
-                    ApplicationExitInfo.REASON_CRASH_NATIVE -> "fallo nativo"
-                    ApplicationExitInfo.REASON_CRASH -> "excepción de la aplicación"
-                    ApplicationExitInfo.REASON_SIGNALED -> "terminación por señal"
-                    ApplicationExitInfo.REASON_ANR -> "el proceso no respondió (ANR)"
-                    ApplicationExitInfo.REASON_LOW_MEMORY -> "memoria insuficiente"
-                    ApplicationExitInfo.REASON_USER_REQUESTED -> "cierre solicitado"
-                    else -> "motivo del sistema ${exit.reason}"
+                    ApplicationExitInfo.REASON_CRASH_NATIVE -> AppText.get(R.string.exit_reason_native)
+                    ApplicationExitInfo.REASON_CRASH -> AppText.get(R.string.exit_reason_crash)
+                    ApplicationExitInfo.REASON_SIGNALED -> AppText.get(R.string.exit_reason_signal)
+                    ApplicationExitInfo.REASON_ANR -> AppText.get(R.string.exit_reason_anr)
+                    ApplicationExitInfo.REASON_LOW_MEMORY -> AppText.get(R.string.exit_reason_low_memory)
+                    ApplicationExitInfo.REASON_USER_REQUESTED -> AppText.get(R.string.exit_reason_user)
+                    else -> AppText.get(R.string.exit_reason_other, exit.reason)
                 }
-                return "Android: $reason · estado ${exit.status}"
+                return AppText.get(R.string.exit_reason_summary, reason, exit.status)
             }
             // ActivityManager can publish the exit record after Binder reports the death.
             if (attempt < 5) delay(400)

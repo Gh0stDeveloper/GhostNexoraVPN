@@ -37,9 +37,6 @@ import androidx.compose.ui.semantics.Role
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.ui.screens.about.AboutScreen
 import com.ghostnexora.vpn.ui.screens.approuting.AppRoutingScreen
-import com.ghostnexora.vpn.ui.screens.compatibility.CompatibilityScreen
-import com.ghostnexora.vpn.ui.screens.history.HistoryScreen
-import com.ghostnexora.vpn.ui.screens.documentation.DocumentationScreen
 import com.ghostnexora.vpn.ui.screens.dashboard.DashboardScreen
 import com.ghostnexora.vpn.ui.screens.importexport.ExportScreen
 import com.ghostnexora.vpn.ui.screens.importexport.ImportScreen
@@ -54,7 +51,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun GhostNavHost(
     navController: NavHostController,
-    onCheckUpdates: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenMenu: () -> Unit = {}
 ) {
@@ -122,20 +118,12 @@ fun GhostNavHost(
             AppRoutingScreen(onBack = { navController.popBackStack() })
         }
 
-        composable(Screen.Compatibility.route) {
-            CompatibilityScreen(onBack = { navController.popBackStack() })
-        }
-
         composable(Screen.Import.route) {
             ImportScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Screen.Export.route) {
             ExportScreen(onBack = { navController.popBackStack() })
-        }
-
-        composable(Screen.History.route) {
-            HistoryScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Screen.Logs.route) {
@@ -145,17 +133,12 @@ fun GhostNavHost(
         composable(Screen.Settings.route) {
             SettingsScreen(
                 onOpenMenu = onOpenMenu,
-                onOpenLanguage = { navController.navigate(Screen.Language.route) { launchSingleTop = true } },
-                onCheckUpdates = onCheckUpdates
+                onOpenLanguage = { navController.navigate(Screen.Language.route) { launchSingleTop = true } }
             )
         }
 
         composable(Screen.Language.route) {
             LanguageScreen(onBack = { navController.popBackStack() })
-        }
-
-        composable(Screen.Documentation.route) {
-            DocumentationScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Screen.About.route) {
@@ -253,38 +236,55 @@ fun GhostNavigationDrawer(
             ModalDrawerSheet(
                 modifier = Modifier.width(Dimens.DrawerWidth),
                 drawerContainerColor = SurfaceDark,
-                drawerContentColor = TextPrimary
+                drawerContentColor = TextPrimary,
+                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Dimens.SpaceMD)) {
+                val navigate: (Screen) -> Unit = { screen ->
+                    coroutineScope.launch { drawerState.close() }
+                    navController.navigateToTopLevel(screen, currentRoute)
+                }
+                Column(
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Dimens.SpaceMD)
+                        .padding(top = Dimens.SpaceMD, bottom = Dimens.SpaceXL),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+                ) {
                     DrawerHeader(onClose = { coroutineScope.launch { drawerState.close() } })
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                        DrawerQuickAction(Screen.CreateProfile, Modifier.weight(1f), onClick = navigate)
+                        DrawerQuickAction(Screen.Import, Modifier.weight(1f), onClick = navigate)
+                    }
                     val groups = listOf(
-                        R.string.drawer_connection to listOf(Screen.Dashboard, Screen.Profiles, Screen.CreateProfile, Screen.AppRouting),
+                        R.string.drawer_connection to listOf(Screen.Dashboard, Screen.Profiles, Screen.AppRouting),
                         R.string.drawer_files to listOf(Screen.Import, Screen.Export),
-                        R.string.drawer_activity to listOf(Screen.History, Screen.Logs),
-                        R.string.drawer_system to listOf(Screen.Settings, Screen.Compatibility, Screen.Documentation, Screen.About)
+                        R.string.drawer_system to listOf(Screen.Logs, Screen.Settings, Screen.About)
                     )
                     groups.forEach { (label, screens) ->
-                        Text(
-                            stringResource(label).uppercase(),
-                            modifier = Modifier.padding(
-                                start = Dimens.SpaceXL,
-                                end = Dimens.SpaceXL,
-                                top = Dimens.SpaceLG,
-                                bottom = Dimens.SpaceXS
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextTertiary
-                        )
-                        screens.forEach { screen ->
-                            GhostDrawerItem(
-                                screen = screen,
-                                isSelected = currentRoute == screen.route,
-                                onClick = {
-                                    coroutineScope.launch { drawerState.close() }
-                                    navController.navigateToTopLevel(screen, currentRoute)
-                                }
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)) {
+                            Text(
+                                stringResource(label).uppercase(),
+                                modifier = Modifier.padding(start = Dimens.SpaceSM, bottom = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextTertiary
                             )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(SurfaceDim)
+                                    .padding(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                screens.forEach { screen ->
+                                    GhostDrawerItem(
+                                        screen = screen,
+                                        isSelected = currentRoute == screen.route,
+                                        onClick = { navigate(screen) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -296,39 +296,70 @@ fun GhostNavigationDrawer(
 
 @Composable
 private fun DrawerHeader(onClose: () -> Unit) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceMD),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(listOf(PrimaryContainer, SecondaryContainer))
+            )
+            .padding(Dimens.SpaceLG)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(PrimaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.Shield, null, tint = OnPrimaryContainer, modifier = Modifier.size(22.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(OnPrimaryContainer.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Shield, null, tint = OnPrimaryContainer, modifier = Modifier.size(30.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = OnPrimaryContainer,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    stringResource(R.string.drawer_version, BuildConfig.VERSION_NAME),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(OnPrimaryContainer.copy(alpha = 0.14f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OnPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
-        Column(Modifier.weight(1f).padding(start = Dimens.SpaceMD)) {
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                "v${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextTertiary
-            )
-        }
-        IconButton(onClick = onClose) {
-            Icon(Icons.Filled.Close, stringResource(R.string.drawer_close), tint = TextSecondary)
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) {
+            Icon(Icons.Filled.Close, stringResource(R.string.drawer_close), tint = OnPrimaryContainer)
         }
     }
-    HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(horizontal = Dimens.SpaceMD))
+}
+
+/** Large tonal shortcut shown under the header. */
+@Composable
+private fun DrawerQuickAction(screen: Screen, modifier: Modifier, onClick: (Screen) -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(TertiaryContainer)
+            .clickable(role = Role.Button) { onClick(screen) }
+            .padding(Dimens.SpaceMD),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+    ) {
+        Icon(screen.iconSelected, contentDescription = null, tint = OnTertiaryContainer, modifier = Modifier.size(24.dp))
+        Text(
+            stringResource(screen.title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = OnTertiaryContainer,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
@@ -337,32 +368,44 @@ private fun GhostDrawerItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    NavigationDrawerItem(
-        icon = {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isSelected) PrimaryContainer else Color.Transparent)
+            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = Dimens.SpaceSM, vertical = Dimens.SpaceSM),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (isSelected) OnPrimaryContainer.copy(alpha = 0.14f) else SurfaceElevated),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 imageVector = if (isSelected) screen.iconSelected else screen.icon,
                 contentDescription = null,
+                tint = if (isSelected) OnPrimaryContainer else BrandCyan,
                 modifier = Modifier.size(Dimens.DrawerIconSize)
             )
-        },
-        label = {
-            Text(
-                text = stringResource(screen.title),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-            )
-        },
-        selected = isSelected,
-        onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
-        modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = 1.dp),
-        colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = PrimaryContainer,
-            unselectedContainerColor = Color.Transparent,
-            selectedIconColor = OnPrimaryContainer,
-            unselectedIconColor = TextSecondary,
-            selectedTextColor = OnPrimaryContainer,
-            unselectedTextColor = TextPrimary
+        }
+        Text(
+            text = stringResource(screen.title),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) OnPrimaryContainer else TextPrimary
         )
-    )
+        if (isSelected) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(OnPrimaryContainer)
+            )
+        }
+    }
 }

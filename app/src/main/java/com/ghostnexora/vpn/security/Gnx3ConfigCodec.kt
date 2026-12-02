@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -24,7 +27,7 @@ enum class Gnx3ProtectionMode(val id: Byte) {
     companion object {
         fun fromId(id: Byte): Gnx3ProtectionMode =
             entries.firstOrNull { it.id == id }
-                ?: throw Gnx3ConfigException("Modo de protección GNX3 no soportado")
+                ?: throw Gnx3ConfigException(AppText.get(R.string.sec_unsupported))
     }
 }
 
@@ -96,7 +99,7 @@ object Gnx3ConfigCodec {
         val plaintext = json.toByteArray(Charsets.UTF_8)
         if (plaintext.size > MAX_PLAINTEXT_BYTES) {
             NativeGuard.wipe(dataKey, plaintext)
-            throw Gnx3ConfigException("El contenido excede el límite GNX3")
+            throw Gnx3ConfigException(AppText.get(R.string.sec_too_large))
         }
         val compressed = gzip(plaintext)
         val derived = derive(key, salt)
@@ -163,7 +166,7 @@ object Gnx3ConfigCodec {
         val parsed = parse(container)
         if (parsed.info.protectionMode != key.mode) {
             throw Gnx3ConfigException(
-                "La protección indicada no corresponde al archivo GNX3"
+                AppText.get(R.string.sec_invalid_file)
             )
         }
 
@@ -177,7 +180,7 @@ object Gnx3ConfigCodec {
         try {
             val expectedMac = hmacSha256(macKey, parsed.authenticatedBody)
             if (!MessageDigest.isEqual(expectedMac, parsed.mac)) {
-                throw Gnx3ConfigException("Clave incorrecta o archivo GNX3 alterado")
+                throw Gnx3ConfigException(AppText.get(R.string.sec_wrong_password))
             }
             dataKey = aesGcmDecrypt(
                 key = wrappingKey,
@@ -185,7 +188,7 @@ object Gnx3ConfigCodec {
                 ciphertext = parsed.wrappedKey,
                 aad = aad("key", parsed.flags, parsed.info.protectionMode)
             )
-            require(dataKey.size == DATA_KEY_BYTES) { "Clave de datos GNX3 inválida" }
+            require(dataKey.size == DATA_KEY_BYTES) { AppText.get(R.string.sec_invalid_file) }
             compressed = aesGcmDecrypt(
                 key = dataKey,
                 nonce = parsed.dataNonce,
@@ -198,12 +201,12 @@ object Gnx3ConfigCodec {
                 info = parsed.info
             )
         } catch (error: AEADBadTagException) {
-            throw Gnx3ConfigException("Clave incorrecta o archivo GNX3 alterado", error)
+            throw Gnx3ConfigException(AppText.get(R.string.sec_wrong_password), error)
         } catch (error: Gnx3ConfigException) {
             throw error
         } catch (error: Throwable) {
             throw Gnx3ConfigException(
-                error.message ?: "No se pudo abrir la configuración GNX3",
+                error.message ?: AppText.get(R.string.sec_open_failed),
                 error
             )
         } finally {
@@ -232,11 +235,11 @@ object Gnx3ConfigCodec {
 
     fun decodeTextEnvelope(rawText: String): ByteArray {
         if (rawText.length > MAX_TEXT_ENVELOPE_CHARS) {
-            throw Gnx3ConfigException("Contenedor GNX3 en texto demasiado grande")
+            throw Gnx3ConfigException(AppText.get(R.string.sec_too_large))
         }
         val encoded = rawText.trim().removePrefix(TEXT_PREFIX)
         return runCatching { Base64.getUrlDecoder().decode(encoded) }
-            .getOrElse { throw Gnx3ConfigException("Contenedor GNX3 en texto inválido", it) }
+            .getOrElse { throw Gnx3ConfigException(AppText.get(R.string.sec_invalid_file), it) }
     }
 
     fun validatePassword(password: CharArray): Boolean = password.size >= 10
@@ -244,12 +247,12 @@ object Gnx3ConfigCodec {
     private fun parse(container: ByteArray): ParsedContainer {
         try {
             require(container.size in (HEADER_BYTES + MAC_BYTES + 1)..MAX_ENCRYPTED_BYTES) {
-                "Archivo GNX3 inválido o demasiado grande"
+                AppText.get(R.string.sec_invalid_file)
             }
             val buffer = ByteBuffer.wrap(container).order(ByteOrder.BIG_ENDIAN)
             val magic = ByteArray(MAGIC.size).also(buffer::get)
-            require(magic.contentEquals(MAGIC)) { "Formato GNX3 no reconocido" }
-            require(buffer.get() == VERSION) { "Versión GNX3 no soportada" }
+            require(magic.contentEquals(MAGIC)) { AppText.get(R.string.sec_invalid_file) }
+            require(buffer.get() == VERSION) { AppText.get(R.string.sec_unsupported) }
 
             val flags = buffer.get()
             require((flags.toInt() and FLAG_LOCKED.inv()) == 0) {
@@ -259,9 +262,9 @@ object Gnx3ConfigCodec {
             val iterations = buffer.int
             when (mode) {
                 Gnx3ProtectionMode.PASSWORD ->
-                    require(iterations in 100_000..2_000_000) { "Parámetros KDF GNX3 inválidos" }
+                    require(iterations in 100_000..2_000_000) { AppText.get(R.string.sec_invalid_file) }
                 Gnx3ProtectionMode.APP_MANAGED ->
-                    require(iterations == 0) { "Parámetros de protección GNX3 inválidos" }
+                    require(iterations == 0) { AppText.get(R.string.sec_invalid_file) }
             }
 
             val saltLength = buffer.get().toInt() and 0xff
@@ -269,18 +272,18 @@ object Gnx3ConfigCodec {
             val dataNonceLength = buffer.get().toInt() and 0xff
             val wrappedKeyLength = buffer.short.toInt() and 0xffff
             val ciphertextLength = buffer.int
-            require(saltLength in 16..64) { "Salt GNX3 inválido" }
+            require(saltLength in 16..64) { AppText.get(R.string.sec_invalid_file) }
             require(wrapNonceLength in 12..16 && dataNonceLength in 12..16) {
-                "Nonce GNX3 inválido"
+                AppText.get(R.string.sec_invalid_file)
             }
-            require(wrappedKeyLength in 32..128) { "Clave envuelta GNX3 inválida" }
+            require(wrappedKeyLength in 32..128) { AppText.get(R.string.sec_invalid_file) }
             require(ciphertextLength in 16..MAX_ENCRYPTED_BYTES) {
-                "Contenido GNX3 inválido"
+                AppText.get(R.string.sec_invalid_file)
             }
 
             val required = HEADER_BYTES + saltLength + wrapNonceLength +
                 dataNonceLength + wrappedKeyLength + ciphertextLength + MAC_BYTES
-            require(required == container.size) { "Longitud del contenedor GNX3 inválida" }
+            require(required == container.size) { AppText.get(R.string.sec_invalid_file) }
 
             val salt = ByteArray(saltLength).also(buffer::get)
             val wrapNonce = ByteArray(wrapNonceLength).also(buffer::get)
@@ -306,17 +309,17 @@ object Gnx3ConfigCodec {
         } catch (error: Gnx3ConfigException) {
             throw error
         } catch (error: Throwable) {
-            throw Gnx3ConfigException(error.message ?: "Contenedor GNX3 inválido", error)
+            throw Gnx3ConfigException(error.message ?: AppText.get(R.string.sec_invalid_file), error)
         }
     }
 
     private fun validateKey(key: Gnx3ProtectionKey) {
         when (key) {
             is Gnx3ProtectionKey.Password -> require(validatePassword(key.value)) {
-                "La contraseña GNX3 debe tener al menos 10 caracteres"
+                AppText.get(R.string.sec_password_short)
             }
             is Gnx3ProtectionKey.AppManaged -> require(key.value.size >= 32) {
-                "Material de protección administrada inválido"
+                AppText.get(R.string.sec_invalid_file)
             }
         }
     }
@@ -439,7 +442,7 @@ object Gnx3ConfigCodec {
                 total += read
                 if (total > maxBytes) {
                     throw Gnx3ConfigException(
-                        "La configuración GNX3 excede el límite permitido"
+                        AppText.get(R.string.sec_too_large)
                     )
                 }
                 output.write(buffer, 0, read)

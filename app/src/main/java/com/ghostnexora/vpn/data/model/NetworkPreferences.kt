@@ -1,10 +1,16 @@
 package com.ghostnexora.vpn.data.model
 
+import androidx.annotation.StringRes
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 /** IP behavior used by Android's TUN interface and Xray DNS resolution. */
-enum class IpMode(val id: String, val label: String) {
-    IPV4_ONLY("ipv4_only", "IPv4 only"),
-    IPV4_PREFERRED("ipv4_preferred", "IPv4 preferred"),
-    DUAL_STACK("dual_stack", "IPv4 + IPv6");
+enum class IpMode(val id: String, @StringRes val labelRes: Int) {
+    IPV4_ONLY("ipv4_only", R.string.ip_mode_ipv4_only),
+    IPV4_PREFERRED("ipv4_preferred", R.string.ip_mode_ipv4_preferred),
+    DUAL_STACK("dual_stack", R.string.ip_mode_dual_stack);
+
+    val label: String get() = AppText.get(labelRes)
 
     val capturesIpv6: Boolean get() = this != IPV4_ONLY
     val xrayQueryStrategy: String get() = if (this == DUAL_STACK) "UseIP" else "UseIPv4"
@@ -15,11 +21,13 @@ enum class IpMode(val id: String, val label: String) {
 }
 
 /** DNS presets. CUSTOM accepts literal IPv4/IPv6 resolver addresses. */
-enum class DnsMode(val id: String, val label: String) {
-    AUTOMATIC("automatic", "Automatic protected DNS"),
-    CLOUDFLARE("cloudflare", "Cloudflare"),
-    GOOGLE("google", "Google"),
-    CUSTOM("custom", "Custom DNS");
+enum class DnsMode(val id: String, @StringRes val labelRes: Int) {
+    AUTOMATIC("automatic", R.string.dns_mode_automatic),
+    CLOUDFLARE("cloudflare", R.string.dns_mode_cloudflare),
+    GOOGLE("google", R.string.dns_mode_google),
+    CUSTOM("custom", R.string.dns_mode_custom);
+
+    val label: String get() = AppText.get(labelRes)
 
     companion object {
         fun fromId(value: String?): DnsMode = entries.firstOrNull { it.id == value } ?: AUTOMATIC

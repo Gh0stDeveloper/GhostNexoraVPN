@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.util
 
+import com.ghostnexora.vpn.R
+
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.Random
@@ -31,12 +33,13 @@ data class PayloadValidation(
     val warnings: List<String> = emptyList()
 )
 
-enum class PayloadTemplate(val label: String, val description: String) {
-    CONNECT("CONNECT", "Abre un túnel HTTP CONNECT persistente"),
-    GET("GET", "Petición GET con conexión persistente"),
-    POST("POST", "Petición POST vacía con conexión persistente"),
-    HEAD("HEAD", "Petición HEAD ligera"),
-    WEBSOCKET("WebSocket", "Upgrade HTTP/1.1 a WebSocket")
+/** Base payloads; the labels are HTTP method names, not translated text. */
+enum class PayloadTemplate(val label: String) {
+    CONNECT("CONNECT"),
+    GET("GET"),
+    POST("POST"),
+    HEAD("HEAD"),
+    WEBSOCKET("WebSocket")
 }
 
 object PayloadEngine {
@@ -66,8 +69,8 @@ object PayloadEngine {
     fun validate(raw: String): PayloadValidation {
         val errors = mutableListOf<String>()
         val warnings = mutableListOf<String>()
-        if (raw.isBlank()) errors += "El payload está vacío"
-        if (raw.length > MAX_PAYLOAD_CHARS) errors += "El payload supera el límite de $MAX_PAYLOAD_CHARS caracteres"
+        if (raw.isBlank()) errors += AppText.get(R.string.payload_err_empty)
+        if (raw.length > MAX_PAYLOAD_CHARS) errors += AppText.get(R.string.payload_err_too_long, MAX_PAYLOAD_CHARS)
 
         var totalDelay = 0L
         var actionCount = 1
@@ -77,14 +80,14 @@ object PayloadEngine {
             if (value.startsWith("delay", ignoreCase = true)) {
                 val delay = delayRegex.find(value)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: -1L
                 when {
-                    delay < 0L -> errors += "Retardo inválido: ${match.value}"
-                    delay > MAX_DELAY_MS -> errors += "Cada retardo debe ser de $MAX_DELAY_MS ms o menos"
+                    delay < 0L -> errors += AppText.get(R.string.payload_err_delay, match.value)
+                    delay > MAX_DELAY_MS -> errors += AppText.get(R.string.payload_err_delay_max, MAX_DELAY_MS)
                     else -> totalDelay += delay
                 }
             }
         }
-        if (actionCount > MAX_ACTIONS) errors += "El payload contiene demasiados segmentos o retardos"
-        if (totalDelay > MAX_TOTAL_DELAY_MS) errors += "La suma de retardos supera $MAX_TOTAL_DELAY_MS ms"
+        if (actionCount > MAX_ACTIONS) errors += AppText.get(R.string.payload_err_segments)
+        if (totalDelay > MAX_TOTAL_DELAY_MS) errors += AppText.get(R.string.payload_err_total_delay, MAX_TOTAL_DELAY_MS)
 
         val unknown = tokenRegex.findAll(raw)
             .map { it.value.removePrefix("[").removeSuffix("]").trim() }
@@ -95,14 +98,14 @@ object PayloadEngine {
             .distinct()
             .toList()
         if (unknown.isNotEmpty()) {
-            errors += "Variables no reconocidas: ${unknown.joinToString()}"
+            errors += AppText.get(R.string.payload_err_unknown_tokens, unknown.joinToString())
         }
 
         if (!raw.contains("[crlf]", ignoreCase = true) && !raw.contains("\r\n")) {
-            warnings += "El payload no contiene CRLF explícito"
+            warnings += AppText.get(R.string.payload_warn_no_crlf)
         }
         if (raw.trimStart().startsWith("[split]", ignoreCase = true)) {
-            warnings += "El primer segmento está vacío"
+            warnings += AppText.get(R.string.payload_warn_empty_first)
         }
 
         return PayloadValidation(errors.isEmpty(), errors, warnings)
@@ -115,8 +118,8 @@ object PayloadEngine {
     ): PayloadPlan {
         val validation = validate(raw)
         require(validation.isValid) { validation.errors.joinToString(" · ") }
-        require(context.host.isNotBlank()) { "El host del payload es obligatorio" }
-        require(context.port in 1..65535) { "El puerto del payload es inválido" }
+        require(context.host.isNotBlank()) { AppText.get(R.string.payload_err_host) }
+        require(context.port in 1..65535) { AppText.get(R.string.payload_err_port) }
 
         val random = Random(deterministicSeed ?: SecureRandom().nextLong())
         val actions = mutableListOf<PayloadAction>()
@@ -132,11 +135,11 @@ object PayloadEngine {
         }
         addSend(actions, expand(raw.substring(cursor), context, random))
 
-        require(actions.size <= MAX_ACTIONS) { "El plan de payload excede el límite de acciones" }
+        require(actions.size <= MAX_ACTIONS) { AppText.get(R.string.payload_err_actions) }
         val totalDelay = actions.filterIsInstance<PayloadAction.Delay>().sumOf(PayloadAction.Delay::millis)
-        require(totalDelay <= MAX_TOTAL_DELAY_MS) { "La suma de retardos excede el límite permitido" }
+        require(totalDelay <= MAX_TOTAL_DELAY_MS) { AppText.get(R.string.payload_err_total_delay_plan) }
         val rendered = actions.filterIsInstance<PayloadAction.Send>().joinToString("") { it.text }
-        require(rendered.isNotBlank()) { "El payload renderizado está vacío" }
+        require(rendered.isNotBlank()) { AppText.get(R.string.payload_err_rendered_empty) }
 
         return PayloadPlan(
             actions = actions,

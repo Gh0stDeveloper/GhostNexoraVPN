@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.data.repository
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import com.ghostnexora.vpn.data.local.DataStoreManager
 import com.ghostnexora.vpn.data.local.LogDao
 import com.ghostnexora.vpn.data.local.ProfileDao
@@ -58,7 +61,7 @@ class ProfileRepository @Inject constructor(
 
     suspend fun saveProfile(profile: VpnProfile) {
         profileDao.insertProfile(protectForStorage(profile))
-        log(LogLevel.INFO, "Perfil guardado: ${profile.name}", profile.id, tag = "PROFILE")
+        log(LogLevel.INFO, AppText.get(R.string.log_profile_saved, profile.name), profile.id, tag = "PROFILE")
     }
 
     suspend fun saveProfiles(profiles: List<VpnProfile>) {
@@ -68,20 +71,20 @@ class ProfileRepository @Inject constructor(
 
     suspend fun updateProfile(profile: VpnProfile) {
         check(profileDao.getProfileById(profile.id)?.isLocked != true) {
-            "Las configuraciones bloqueadas no se pueden editar"
+            AppText.get(R.string.err_locked_not_editable)
         }
         profileDao.updateProfile(secretCipher.protect(profile))
-        log(LogLevel.INFO, "Perfil actualizado: ${profile.name}", profile.id, tag = "PROFILE")
+        log(LogLevel.INFO, AppText.get(R.string.log_profile_updated, profile.name), profile.id, tag = "PROFILE")
     }
 
     suspend fun deleteProfile(profile: VpnProfile) {
         profileDao.deleteProfileById(profile.id)
-        log(LogLevel.WARNING, "Perfil eliminado: ${profile.name}", tag = "PROFILE")
+        log(LogLevel.WARNING, AppText.get(R.string.log_profile_deleted, profile.name), tag = "PROFILE")
     }
 
     suspend fun deleteAllProfiles() {
         profileDao.deleteAllProfiles()
-        log(LogLevel.WARNING, "Todos los perfiles eliminados", tag = "PROFILE")
+        log(LogLevel.WARNING, AppText.get(R.string.log_profiles_deleted), tag = "PROFILE")
     }
 
     suspend fun setFavorite(id: String, isFavorite: Boolean) = profileDao.setFavorite(id, isFavorite)
@@ -178,7 +181,7 @@ class ProfileRepository @Inject constructor(
     private fun protectForStorage(profile: VpnProfile): VpnProfile =
         if (profile.isLocked) {
             require(lockedProfileVault.isSealed(profile)) {
-                "Un perfil bloqueado debe estar sellado antes de guardarse"
+                AppText.get(R.string.err_locked_must_be_sealed)
             }
             profile
         } else {

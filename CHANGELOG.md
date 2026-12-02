@@ -2,6 +2,16 @@
 
 All notable changes to Ghost Nexora VPN are documented here. The project follows semantic versioning for public releases, while draft PR builds may contain a newer internal `versionCode` before release.
 
+## 1.0.71
+
+### Changed
+
+- Exports are saved automatically to `Download/Nexora Tunnel` (the app's own
+  Documents folder on Android 8–9) with exactly the file name the user types;
+  an earlier export with the same name is replaced instead of renamed.
+- The export password is entered once and is visible while typing (with a
+  show/hide toggle); the confirmation field was removed.
+
 ## 1.0.70
 
 ### Fixed

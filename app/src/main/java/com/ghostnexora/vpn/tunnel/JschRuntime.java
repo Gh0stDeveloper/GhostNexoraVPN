@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import com.jcraft.jsch.AndroidRandomBridge;
 import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.Logger;
@@ -48,19 +51,19 @@ public final class JschRuntime {
             }
             Arrays.fill(probe, (byte) 0);
             if (!initialized) {
-                throw new IllegalStateException("Android SecureRandom provider did not initialize");
+                throw new IllegalStateException(AppText.get(R.string.jsch_03));
             }
 
             JSch.setConfig("random", AndroidSecureRandomProvider.class.getName());
             AndroidRandomBridge.install(provider);
             if (!AndroidRandomBridge.isInstalled()) {
-                throw new IllegalStateException("JSch random bridge did not install");
+                throw new IllegalStateException(AppText.get(R.string.jsch_04));
             }
         }
 
         verifyEssentialProviders();
         JSch.setLogger(new SanitizedJschLogger(callback));
-        callback.invoke("[SSH] JSch " + JSch.VERSION + " listo · algoritmos esenciales verificados");
+        callback.invoke("[SSH] " + AppText.get(R.string.jsch_05, JSch.VERSION));
     }
 
     public static String configuredRandomProvider() {
@@ -76,13 +79,13 @@ public final class JschRuntime {
         for (String algorithm : ESSENTIAL_PROVIDER_KEYS) {
             String className = JSch.getConfig(algorithm);
             if (className == null || className.trim().isEmpty()) {
-                throw new IllegalStateException("JSch no registró el algoritmo " + algorithm);
+                throw new IllegalStateException(AppText.get(R.string.jsch_06, algorithm));
             }
             try {
                 Class.forName(className, false, loader);
             } catch (Throwable error) {
                 throw new IllegalStateException(
-                        "Proveedor JSch ausente para " + algorithm + ": " + className,
+                        AppText.get(R.string.jsch_07, algorithm, className),
                         error
                 );
             }
@@ -120,7 +123,7 @@ public final class JschRuntime {
                 return;
             }
             if ("Connection established".equals(clean)) {
-                clean = "Transporte SSH abierto · pendiente de autenticar";
+                clean = AppText.get(R.string.jsch_connection_open);
             }
             if (clean.length() > 240) {
                 clean = clean.substring(0, 240);

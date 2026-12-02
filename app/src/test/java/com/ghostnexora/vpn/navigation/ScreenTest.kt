@@ -22,13 +22,10 @@ class ScreenTest {
                 "profiles",
                 "create_profile",
                 "app_routing",
-                "compatibility",
                 "import",
                 "export",
-                "history",
                 "logs",
                 "settings",
-                "documentation",
                 "about"
             ),
             firstRead.map(Screen::route)

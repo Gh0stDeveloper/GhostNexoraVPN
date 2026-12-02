@@ -1,5 +1,6 @@
 package com.ghostnexora.vpn.tunnel;
 
+import java.net.DatagramSocket;
 import java.net.Socket;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -17,7 +18,25 @@ public final class OutboundSocketProtection {
         boolean protect(Socket socket);
     }
 
+    @FunctionalInterface
+    public interface DatagramProtector {
+        boolean protect(DatagramSocket socket);
+    }
+
     private static final AtomicReference<Protector> PROTECTOR = new AtomicReference<>();
+    private static final AtomicReference<DatagramProtector> DATAGRAM_PROTECTOR = new AtomicReference<>();
+
+    public static void installDatagram(DatagramProtector protector) {
+        if (protector == null) {
+            throw new IllegalArgumentException("protector == null");
+        }
+        DATAGRAM_PROTECTOR.set(protector);
+    }
+
+    public static boolean protect(DatagramSocket socket) {
+        DatagramProtector protector = DATAGRAM_PROTECTOR.get();
+        return protector != null && socket != null && protector.protect(socket);
+    }
 
     private OutboundSocketProtection() {
     }
@@ -31,6 +50,7 @@ public final class OutboundSocketProtection {
 
     public static void clear() {
         PROTECTOR.set(null);
+        DATAGRAM_PROTECTOR.set(null);
     }
 
     public static boolean protect(Socket socket) {

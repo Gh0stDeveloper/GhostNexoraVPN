@@ -17,6 +17,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +39,10 @@ import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.util.PayloadContext
 import com.ghostnexora.vpn.util.PayloadEngine
 import com.ghostnexora.vpn.util.PayloadTemplate
+
+/** Variables of the payload syntax; they are protocol tokens, not translated text. */
+private const val PAYLOAD_TOKENS =
+    "[host] [port] [host_port] [sni] [proxy] [proxy_port] [crlf] [lf] [cr] [split] [delay=500] [rotate] [random]"
 
 @Composable
 fun AdvancedPayloadEditor(
@@ -73,6 +85,21 @@ fun AdvancedPayloadEditor(
             style = MaterialTheme.typography.bodySmall
         )
 
+        var showGenerator by rememberSaveable { mutableStateOf(false) }
+        Button(onClick = { showGenerator = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.AutoFixHigh, contentDescription = null)
+            Text(stringResource(R.string.payload_generator_open), modifier = Modifier.padding(start = Dimens.SpaceSM))
+        }
+        if (showGenerator) {
+            PayloadGeneratorSheet(
+                onDismiss = { showGenerator = false },
+                onApply = { generated ->
+                    onPayloadChange(generated)
+                    showGenerator = false
+                }
+            )
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -93,7 +120,7 @@ fun AdvancedPayloadEditor(
             minLines = 6,
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             supportingText = {
-                Text("[host] [port] [host_port] [sni] [proxy] [proxy_port] [crlf] [lf] [cr] [split] [delay=500] [rotate] [random]")
+                Text(PAYLOAD_TOKENS)
             }
         )
 

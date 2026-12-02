@@ -73,7 +73,6 @@ import com.ghostnexora.vpn.navigation.GhostBottomBar
 import com.ghostnexora.vpn.navigation.GhostNavHost
 import com.ghostnexora.vpn.navigation.GhostNavigationDrawer
 import com.ghostnexora.vpn.navigation.Screen
-import com.ghostnexora.vpn.ui.components.UpdateDialog
 import com.ghostnexora.vpn.ui.screens.settings.SettingsViewModel
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.GhostNexoraTheme
@@ -84,7 +83,6 @@ import com.ghostnexora.vpn.ui.theme.BrandViolet
 import com.ghostnexora.vpn.ui.theme.SurfaceDark
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
-import com.ghostnexora.vpn.update.UpdateViewModel
 import com.ghostnexora.vpn.util.PermissionHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -126,8 +124,6 @@ private fun GhostNexoraApp() {
 
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val settingsState by settingsViewModel.uiState.collectAsState()
-    val updateViewModel: UpdateViewModel = hiltViewModel()
-    val updateState by updateViewModel.uiState.collectAsState()
 
     val currentBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStack?.destination?.route
@@ -152,38 +148,15 @@ private fun GhostNexoraApp() {
         settingsViewModel = settingsViewModel
     )
 
-    LaunchedEffect(settingsState.initialized, settingsState.firstLaunch) {
-        if (settingsState.initialized && !settingsState.firstLaunch) {
-            updateViewModel.checkForUpdates(force = false)
-        }
-    }
-
-    LaunchedEffect(updateState.message, updateState.error) {
-        val text = updateState.error ?: updateState.message
-        if (!text.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(text)
-            updateViewModel.clearTransientMessage()
-        }
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 settingsViewModel.refreshPermissions()
-                updateViewModel.resumePendingInstall()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    if (updateState.available && !updateState.dismissed) {
-        UpdateDialog(
-            state = updateState,
-            onDismiss = updateViewModel::dismissUpdatePrompt,
-            onUpdateNow = updateViewModel::downloadAndInstall
-        )
     }
 
     Box(
@@ -213,7 +186,6 @@ private fun GhostNexoraApp() {
                 ) {
                     GhostNavHost(
                         navController = navController,
-                        onCheckUpdates = { updateViewModel.checkForUpdates(force = true) },
                         onOpenMenu = openMenu
                     )
                 }

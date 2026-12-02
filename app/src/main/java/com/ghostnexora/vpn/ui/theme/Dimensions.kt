@@ -44,7 +44,7 @@ object Dimens {
     val ProfileCardSpacing    = 8.dp
 
     // ── Navigation Drawer ─────────────────────────────────────────────────
-    val DrawerWidth           = 280.dp
+    val DrawerWidth           = 304.dp
     val DrawerItemHeight      = 52.dp
     val DrawerIconSize        = 22.dp
     val DrawerHeaderHeight    = 180.dp

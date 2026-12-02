@@ -48,12 +48,6 @@ sealed class Screen(
         iconSelected = Icons.Filled.Apps
     )
 
-    object Compatibility : Screen(
-        route = "compatibility",
-        title = R.string.nav_compatibility,
-        icon = Icons.AutoMirrored.Outlined.FactCheck,
-        iconSelected = Icons.AutoMirrored.Filled.FactCheck
-    )
 
     object Import : Screen(
         route = "import",
@@ -69,12 +63,6 @@ sealed class Screen(
         iconSelected = Icons.Filled.FileUpload
     )
 
-    object History : Screen(
-        route = "history",
-        title = R.string.nav_history,
-        icon = Icons.Outlined.History,
-        iconSelected = Icons.Filled.History
-    )
 
     object Logs : Screen(
         route = "logs",
@@ -90,12 +78,6 @@ sealed class Screen(
         iconSelected = Icons.Filled.Settings
     )
 
-    object Documentation : Screen(
-        route = "documentation",
-        title = R.string.nav_documentation,
-        icon = Icons.Outlined.Description,
-        iconSelected = Icons.Filled.Description
-    )
 
     object About : Screen(
         route = "about",
@@ -141,13 +123,10 @@ sealed class Screen(
                 Profiles,
                 CreateProfile,
                 AppRouting,
-                Compatibility,
                 Import,
                 Export,
-                History,
                 Logs,
                 Settings,
-                Documentation,
                 About
             )
     }

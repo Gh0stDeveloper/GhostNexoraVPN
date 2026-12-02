@@ -221,16 +221,22 @@ jobs:
           database = Path("app/src/main/java/com/ghostnexora/vpn/data/local/AppDatabase.kt").read_text()
           profile = Path("app/src/main/java/com/ghostnexora/vpn/data/model/VpnProfile.kt").read_text()
           required_database = (
-              "version = 4",
+              "version = 7",
               "Migration(2, 3)",
               "Migration(3, 4)",
+              "Migration(4, 5)",
+              "Migration(5, 6)",
+              "Migration(6, 7)",
               "ADD COLUMN tls_verification_mode TEXT NOT NULL DEFAULT 'strict'",
               "ADD COLUMN note_html TEXT NOT NULL DEFAULT ''",
               "ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0",
               "ADD COLUMN sealed_config TEXT NOT NULL DEFAULT ''",
               "ADD COLUMN locked_package_id TEXT NOT NULL DEFAULT ''",
               "ADD COLUMN protection_version INTEGER NOT NULL DEFAULT 0",
-              ".addMigrations(MIGRATION_2_3, MIGRATION_3_4)",
+              "ADD COLUMN udpgw TEXT NOT NULL DEFAULT ''",
+              "ADD COLUMN transport_payload TEXT NOT NULL DEFAULT ''",
+              "ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0",
+              ".addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)",
           )
           required_profile = (
               'name = "tls_verification_mode"',
@@ -240,6 +246,9 @@ jobs:
               'name = "sealed_config"',
               'name = "locked_package_id"',
               'name = "protection_version"',
+              'name = "udpgw"',
+              'name = "transport_payload"',
+              'name = "expires_at"',
           )
           missing = [
               token
@@ -252,14 +261,45 @@ jobs:
           ]
           if missing:
               raise SystemExit(f"Profile migration chain is incomplete: {missing}")
-          print("Profile migrations 2 -> 3 -> 4 verified")
+          print("Profile migrations 2 -> 7 verified")
           PY
+
+      - name: Start reference OpenVPN servers
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openvpn > /dev/null
+          openvpn --version | head -1
+          sudo scripts/openvpn-interop-server.sh "$RUNNER_TEMP/ovpn-interop"
+          sudo chmod -R a+rX "$RUNNER_TEMP/ovpn-interop/clients"
+          echo "OVPN_INTEROP_DIR=$RUNNER_TEMP/ovpn-interop" >> "$GITHUB_ENV"
 
       - name: Run unit tests
         shell: bash
         run: |
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace --warning-mode all 2>&1 | tee gradle-test.log
+
+      - name: Require the OpenVPN interoperability test to run
+        shell: bash
+        run: |
+          report=app/build/test-results/testDebugUnitTest/TEST-com.ghostnexora.vpn.tunnel.openvpn.OpenVpnInteropTest.xml
+          test -f "$report"
+          python3 - "$report" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          suite = ET.parse(sys.argv[1]).getroot()
+          tests, skipped = int(suite.get("tests")), int(suite.get("skipped", 0))
+          failures = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+          print(f"OpenVPN interop: {tests} tests, {skipped} skipped, {failures} failed")
+          if tests < 6 or skipped or failures:
+              raise SystemExit("OpenVPN interoperability test did not run completely")
+          PY
+          if [ -f "$OVPN_INTEROP_DIR/clients/d-udp-tls-crypt-v2-cbc.gateway6" ]; then
+            grep -q "IPV6-ROUNDTRIP-OK" "$report" || { echo "IPv6 round trip missing"; exit 1; }
+            echo "OpenVPN interop: IPv6 round trip verified"
+          else
+            echo "OpenVPN interop: runner without IPv6, IPv6 round trip not tested"
+          fi
 
       - name: Generate dependency inventory
         shell: bash

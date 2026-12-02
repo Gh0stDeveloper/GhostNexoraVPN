@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.security
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
@@ -41,7 +44,7 @@ class DeviceBoundConfigCodec @Inject constructor() {
     }
 
     fun decrypt(file: ByteArray): ByteArray {
-        require(matches(file) && file.size > PAYLOAD_OFFSET + TAG_BYTES) { "Invalid device backup" }
+        require(matches(file) && file.size > PAYLOAD_OFFSET + TAG_BYTES) { AppText.get(R.string.sec_invalid_file) }
         val header = file.copyOfRange(0, HEADER_BYTES)
         val wrap = Cipher.getInstance(TRANSFORMATION)
         wrap.init(Cipher.DECRYPT_MODE, hardwareKey(create = false), GCMParameterSpec(128, header, MAGIC.size, NONCE_BYTES))
@@ -64,7 +67,7 @@ class DeviceBoundConfigCodec @Inject constructor() {
             requireHardware(existing)
             return existing
         }
-        check(create) { "This backup requires the original Android installation" }
+        check(create) { AppText.get(R.string.sec_backup_installation) }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER)
         generator.init(
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -92,7 +95,7 @@ class DeviceBoundConfigCodec @Inject constructor() {
         } else {
             info.isInsideSecureHardware
         }
-        check(hardware) { "This device cannot create installation-bound backups" }
+        check(hardware) { AppText.get(R.string.sec_backup_unsupported) }
     }
 
     companion object {

@@ -23,13 +23,7 @@ public final class SshTunnelStrategy implements TunnelStrategy {
     @Override
     public boolean supports(ConnectionMode mode) {
         if (mode == null) return false;
-        return mode == ConnectionMode.SSH_DIRECT
-                || mode == ConnectionMode.SSL_SNI
-                || mode == ConnectionMode.SSH_PROXY
-                || mode == ConnectionMode.SSH_PAYLOAD
-                || mode == ConnectionMode.SSH_PAYLOAD_SSL
-                || mode == ConnectionMode.SSH_PAYLOAD_PROXY
-                || mode == ConnectionMode.SSH_PAYLOAD_PROXY_SSL;
+        return mode.isSsh() && mode != ConnectionMode.SSH_SLOWDNS;
     }
 
     @Override

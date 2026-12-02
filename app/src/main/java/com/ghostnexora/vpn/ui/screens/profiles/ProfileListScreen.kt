@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -184,9 +186,12 @@ fun ProfileListScreen(
             onUsePasswordChange = viewModel::setExportUsePassword,
             onPasswordChange = viewModel::setExportPassword,
             onPasswordConfirmationChange = viewModel::setExportPasswordConfirmation,
+            exportFolder = viewModel.exportLocation,
+            onFileNameChange = viewModel::setExportFileName,
             onLockDeviceChange = viewModel::setExportLockDevice,
             onDeviceIdChange = viewModel::setExportDeviceId,
             onUseThisDevice = viewModel::useThisDeviceForExport,
+            onExpiryChange = viewModel::setExportExpiry,
             onNoteChange = viewModel::setExportNoteHtml,
             onSave = { viewModel.exportIndividual(share = false) },
             onShare = { viewModel.exportIndividual(share = true) }
@@ -271,7 +276,7 @@ fun ProfileListScreen(
                 ChipSelector(
                     options = ProfileFilter.entries,
                     selected = filter,
-                    label = { filterLabels[it] ?: it.label },
+                    label = { filterLabels.getValue(it) },
                     onSelect = viewModel::setFilter
                 )
             }
@@ -424,6 +429,15 @@ private fun ProfileItem(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (profile.isLocked) ProfileBadge(stringResource(R.string.profiles_badge_locked), NeonAmber)
+            if (profile.expiresAt > 0) {
+                val expired = System.currentTimeMillis() >= profile.expiresAt
+                ProfileBadge(
+                    if (expired) stringResource(R.string.profiles_badge_expired)
+                    else stringResource(R.string.profiles_badge_expires,
+                        com.ghostnexora.vpn.ui.components.formatExpiry(profile.expiresAt)),
+                    if (expired) com.ghostnexora.vpn.ui.theme.Danger else NeonAmber
+                )
+            }
             ProfileBadge(summary.protocol, if (isActive) OnPrimaryContainer else OnSecondaryContainer)
             summary.transport.takeIf(String::isNotBlank)?.let { ProfileBadge(it, BrandViolet) }
             summary.security.takeIf(String::isNotBlank)?.let { ProfileBadge(it, NeonGreen) }
@@ -489,9 +503,12 @@ private fun IndividualExportDialog(
     onUsePasswordChange: (Boolean) -> Unit,
     onPasswordChange: (String) -> Unit,
     onPasswordConfirmationChange: (String) -> Unit,
+    exportFolder: String,
+    onFileNameChange: (String) -> Unit,
     onLockDeviceChange: (Boolean) -> Unit,
     onDeviceIdChange: (String) -> Unit,
     onUseThisDevice: () -> Unit,
+    onExpiryChange: (Long) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit
@@ -544,6 +561,14 @@ private fun IndividualExportDialog(
                     onClick = { onLockedChange(true) }
                 )
 
+                FormField(
+                    value = state.exportFileName,
+                    onValueChange = onFileNameChange,
+                    label = stringResource(R.string.export_file_name),
+                    helper = stringResource(R.string.export_file_name_hint, exportFolder),
+                    trailingIcon = { Text(".nxt", color = TextTertiary, modifier = Modifier.padding(end = 12.dp)) },
+                    enabled = !state.exportInProgress
+                )
                 Text(
                     stringResource(R.string.export_protection),
                     color = TextPrimary,
@@ -562,29 +587,28 @@ private fun IndividualExportDialog(
                     onCheckedChange = onUsePasswordChange
                 )
                 if (state.exportUsePassword) {
+                    var passwordVisible by remember { mutableStateOf(true) }
                     FormField(
                         value = state.exportPassword,
                         onValueChange = onPasswordChange,
                         label = stringResource(R.string.export_import_password),
                         helper = stringResource(R.string.export_password_hint),
                         keyboardType = KeyboardType.Password,
-                        visualTransformation = PasswordVisualTransformation(),
-                        enabled = !state.exportInProgress
-                    )
-                    FormField(
-                        value = state.exportPasswordConfirmation,
-                        onValueChange = onPasswordConfirmationChange,
-                        label = stringResource(R.string.export_password_confirm),
-                        error = if (
-                            state.exportPasswordConfirmation.isNotBlank() &&
-                            state.exportPassword != state.exportPasswordConfirmation
-                        ) {
-                            stringResource(R.string.export_password_mismatch)
+                        visualTransformation = if (passwordVisible) {
+                            androidx.compose.ui.text.input.VisualTransformation.None
                         } else {
-                            null
+                            PasswordVisualTransformation()
                         },
-                        keyboardType = KeyboardType.Password,
-                        visualTransformation = PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = stringResource(
+                                        if (passwordVisible) R.string.editor_hide_secret else R.string.editor_show_secret
+                                    )
+                                )
+                            }
+                        },
                         enabled = !state.exportInProgress
                     )
                 }
@@ -608,6 +632,11 @@ private fun IndividualExportDialog(
                         Text(stringResource(R.string.export_device_use_this), color = BrandCyan)
                     }
                 }
+                com.ghostnexora.vpn.ui.components.ExpirySelector(
+                    expiresAt = state.exportExpiresAt,
+                    onChange = onExpiryChange,
+                    enabled = !state.exportInProgress
+                )
 
                 OutlinedTextField(
                     value = state.exportNoteHtml,

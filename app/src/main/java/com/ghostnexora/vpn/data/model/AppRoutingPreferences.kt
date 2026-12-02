@@ -1,25 +1,35 @@
 package com.ghostnexora.vpn.data.model
 
+import androidx.annotation.StringRes
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 enum class AppRoutingMode(
     val id: String,
-    val label: String,
-    val description: String
+    @StringRes val labelRes: Int,
+    @StringRes val descriptionRes: Int
 ) {
     ALL(
         id = "all",
-        label = "Todas las aplicaciones",
-        description = "Todo el tráfico compatible usa la VPN. Ghost Nexora VPN se excluye para evitar bucles."
+        labelRes = R.string.routing_all,
+        descriptionRes = R.string.routing_all_desc
     ),
     ONLY_SELECTED(
         id = "only_selected",
-        label = "Solo seleccionadas",
-        description = "Únicamente las aplicaciones elegidas entran al túnel."
+        labelRes = R.string.routing_only_selected,
+        descriptionRes = R.string.routing_only_selected_desc
     ),
     EXCLUDE_SELECTED(
         id = "exclude_selected",
-        label = "Excluir seleccionadas",
-        description = "Todas las aplicaciones usan la VPN excepto las elegidas."
+        labelRes = R.string.routing_exclude_selected,
+        descriptionRes = R.string.routing_exclude_selected_desc
     );
+
+    /** Localized name. */
+    val label: String get() = AppText.get(labelRes)
+
+    /** Localized description. */
+    val description: String get() = AppText.get(descriptionRes)
 
     companion object {
         fun fromId(value: String?): AppRoutingMode = entries.firstOrNull { it.id == value } ?: ALL

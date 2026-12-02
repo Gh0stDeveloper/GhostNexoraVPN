@@ -219,17 +219,6 @@ private fun OverviewPage(
         SectionTitle(stringResource(R.string.dashboard_server))
         ActiveProfileCard(state.activeProfile, onProfiles)
         ConnectionFacts(state)
-        val note = state.activeProfile?.displayNoteHtml.orEmpty()
-        if (note.isNotBlank()) {
-            ProfileNoteContent(
-                note = note,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(SectionShape)
-                    .background(SurfaceVariant)
-                    .padding(Dimens.SpaceLG)
-            )
-        }
 
         Row(
             modifier = Modifier
@@ -268,6 +257,20 @@ private fun OverviewPage(
                 checked = network.vpnDnsEnabled,
                 onCheckedChange = onDnsChange,
                 modifier = Modifier.semantics { contentDescription = dnsLabel }
+            )
+        }
+
+        // The creator note goes last and takes only the height of its content.
+        val note = state.activeProfile?.displayNoteHtml.orEmpty()
+        if (note.isNotBlank()) {
+            ProfileNoteContent(
+                note = note,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SectionShape)
+                    .background(SurfaceVariant)
+                    .padding(Dimens.SpaceMD),
+                fitContent = true
             )
         }
     }

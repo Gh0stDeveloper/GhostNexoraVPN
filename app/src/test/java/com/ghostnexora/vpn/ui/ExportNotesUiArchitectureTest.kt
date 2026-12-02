@@ -56,7 +56,7 @@ class ExportNotesUiArchitectureTest {
     }
 
     @Test
-    fun dashboardCreatorNoteKeepsItsCompleteContentVerticallyScrollable() {
+    fun dashboardCreatorNoteGoesLastAndFitsItsContent() {
         val dashboard = sourceFile(
             "src/main/java/com/ghostnexora/vpn/ui/screens/dashboard/DashboardScreen.kt"
         )
@@ -66,18 +66,15 @@ class ExportNotesUiArchitectureTest {
 
         val overview = dashboard.substringAfter("private fun OverviewPage")
             .substringBefore("private fun ConnectionHero")
+        // The page scrolls; the creator note goes last and fits its content.
         assertTrue(overview.contains("verticalScroll(rememberScrollState())"))
-        assertTrue(overview.contains("ProfileNoteContent("))
-        assertTrue(noteView.contains("modifier.height(htmlViewportHeight)"))
-        assertTrue(noteView.contains("Text(safeNote, modifier = textModifier"))
+        assertTrue(overview.indexOf("ProfileNoteContent(") > overview.indexOf("SwitchRow("))
+        assertTrue(overview.contains("fitContent = true"))
         assertTrue(noteView.contains("HtmlNoteSanitizer.sanitize(note)"))
-        assertTrue(noteView.contains("ScrollableNoteWebView(context)"))
-        assertTrue(noteView.contains("rememberNestedScrollInteropConnection()"))
-        assertTrue(noteView.contains(".nestedScroll(nestedScrollInteropConnection)"))
-        assertTrue(noteView.contains("ViewCompat.setNestedScrollingEnabled(this, true)"))
-        assertTrue(noteView.contains("requestDisallowInterceptTouchEvent"))
-        assertTrue(noteView.contains("isScrollbarFadingEnabled = false"))
-        assertTrue(noteView.contains("overflow-y: auto"))
+        assertTrue(noteView.contains("contentHeight.dp"))
+        assertTrue(noteView.contains("overflow-y: hidden"))
+        // Dialog previews keep their own scroll.
+        assertTrue(noteView.contains("modifier.height(htmlViewportHeight)"))
     }
 
     @Test

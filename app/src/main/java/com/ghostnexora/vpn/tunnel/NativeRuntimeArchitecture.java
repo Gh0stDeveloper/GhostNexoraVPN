@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import com.ghostnexora.vpn.data.model.ConnectionMode;
 
 import java.util.ArrayList;
@@ -14,35 +17,47 @@ public final class NativeRuntimeArchitecture {
 
     public static NativeRuntimePlan plan(ConnectionMode mode) {
         if (mode == null) throw new IllegalArgumentException("mode == null");
+        if (mode == ConnectionMode.OPENVPN) {
+            return new NativeRuntimePlan("Android TUN · IPv4/IPv6 NAT", "Nexora OpenVPN client (Java)", null, true, true,
+                    AppText.get(R.string.rt_03));
+        }
+        if (mode == ConnectionMode.SSH_SLOWDNS) {
+            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH + SlowDNS", "DNSTT local → SSH → SOCKS5", true, true,
+                    AppText.get(R.string.rt_06));
+        }
+        if (mode == ConnectionMode.WIREGUARD) {
+            return new NativeRuntimePlan(XRAY_TUN, "Xray WireGuard", null, true, true,
+                    AppText.get(R.string.rt_08));
+        }
         if (mode.isSsh()) {
-            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH", "127.0.0.1 SOCKS5 → SSH direct-tcpip", true, false,
-                    "TCP por SSH; BadVPN UDP Gateway no está empaquetado");
+            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH", "127.0.0.1 SOCKS5 → SSH direct-tcpip", true, true,
+                    AppText.get(R.string.rt_11));
         }
         if (mode == ConnectionMode.DNSTT) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray + DNSTT", "TCP local", true, false,
-                    "DNS por UDP, DoT o DoH; backend TCP");
+                    AppText.get(R.string.rt_13));
         }
         if (mode == ConnectionMode.V2RAY) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray VLESS/VMess", null, true, true,
-                    "La compatibilidad exacta depende del transporte admitido por el core incluido");
+                    AppText.get(R.string.rt_15));
         }
         if (mode.isTlsProxy()) {
             return new NativeRuntimePlan(XRAY_TUN, mode.getLabel(), null, true, false,
-                    "TCP y DNS sobre el proxy TLS; UDP general bloqueado");
+                    AppText.get(R.string.rt_16));
         }
         if (mode == ConnectionMode.SHADOWSOCKS) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Shadowsocks", null, true, true,
-                    "Shadowsocks AEAD y AEAD-2022 sin plugins externos");
+                    AppText.get(R.string.rt_18));
         }
         if (mode == ConnectionMode.TROJAN) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Trojan/TLS", null, true, true,
-                    "TLS y credenciales se validan con la configuración del perfil");
+                    AppText.get(R.string.rt_20));
         }
         if (mode == ConnectionMode.UDP) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Hysteria2/QUIC", null, true, true,
-                    "Hysteria2 habilitado; Hysteria v1 y binario externo no están empaquetados");
+                    AppText.get(R.string.rt_22));
         }
-        throw new IllegalArgumentException("No existe un runtime nativo para " + mode.getLabel());
+        throw new IllegalArgumentException(AppText.get(R.string.rt_23, mode.getLabel()));
     }
 
     public static String statusLine(ConnectionMode mode) {

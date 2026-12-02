@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import com.ghostnexora.vpn.data.model.TlsVerificationMode;
 
 import java.net.Socket;
@@ -39,13 +42,13 @@ public final class TlsTransport {
             TlsVerificationMode verificationMode
     ) throws Exception {
         if (targetHost == null || targetHost.trim().isEmpty()) {
-            throw new IllegalArgumentException("El host TLS no puede estar vacío");
+            throw new IllegalArgumentException(AppText.get(R.string.tls_01));
         }
         if (targetPort < 1 || targetPort > 65_535) {
-            throw new IllegalArgumentException("El puerto TLS es inválido");
+            throw new IllegalArgumentException(AppText.get(R.string.tls_02));
         }
         if (sniHost == null || sniHost.trim().isEmpty()) {
-            throw new IllegalArgumentException("El SNI no puede estar vacío");
+            throw new IllegalArgumentException(AppText.get(R.string.tls_03));
         }
         if (connectedSocket == null) {
             throw new IllegalArgumentException("connectedSocket == null");
@@ -83,7 +86,7 @@ public final class TlsTransport {
             throw new IllegalArgumentException("current == null");
         }
         if (sniHost == null || sniHost.trim().isEmpty()) {
-            throw new IllegalArgumentException("El SNI no puede estar vacío");
+            throw new IllegalArgumentException(AppText.get(R.string.tls_03));
         }
         if (verificationMode == null) {
             throw new IllegalArgumentException("verificationMode == null");
@@ -95,7 +98,7 @@ public final class TlsTransport {
         try {
             current.setServerNames(Collections.singletonList(new SNIHostName(sniHost)));
         } catch (Throwable error) {
-            throw new IllegalArgumentException("SNI TLS inválido: " + sniHost, error);
+            throw new IllegalArgumentException(AppText.get(R.string.tls_05, sniHost), error);
         }
         return current;
     }
@@ -124,18 +127,18 @@ public final class TlsTransport {
         @Override
         public void checkClientTrusted(X509Certificate[] chain, String authType)
                 throws CertificateException {
-            throw new CertificateException("El transporte VPN no acepta certificados de cliente TLS");
+            throw new CertificateException(AppText.get(R.string.tls_06));
         }
 
         @Override
         public void checkServerTrusted(X509Certificate[] chain, String authType)
                 throws CertificateException {
             if (chain == null || chain.length == 0) {
-                throw new CertificateException("El servidor TLS no presentó certificados");
+                throw new CertificateException(AppText.get(R.string.tls_07));
             }
             X509Certificate leaf = chain[0];
             if (leaf == null) {
-                throw new CertificateException("La cadena TLS contiene un certificado vacío");
+                throw new CertificateException(AppText.get(R.string.tls_08));
             }
             leaf.checkValidity();
         }

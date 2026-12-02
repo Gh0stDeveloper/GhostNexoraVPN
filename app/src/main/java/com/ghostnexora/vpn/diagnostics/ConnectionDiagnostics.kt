@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.diagnostics
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -38,10 +41,10 @@ data class DiagnosticReport(
     val successful: Boolean get() = steps.none { it.status == DiagnosticStatus.FAILED }
 
     fun asText(): String = buildString {
-        appendLine("Nexora Tunnel VPN — Connection diagnostics")
-        appendLine("Profile: $profileName")
-        appendLine("Started: $startedAt")
-        appendLine("Finished: $finishedAt")
+        appendLine(AppText.get(R.string.diag_report_title))
+        appendLine(AppText.get(R.string.diag_report_profile, profileName))
+        appendLine(AppText.get(R.string.diag_report_started, startedAt))
+        appendLine(AppText.get(R.string.diag_report_finished, finishedAt))
         appendLine("Result: ${if (successful) "PASSED" else "FAILED"}")
         appendLine()
         steps.forEach { step ->
@@ -49,7 +52,7 @@ data class DiagnosticReport(
             step.latencyMs?.let { append(" · ${it} ms") }
             step.errorCode?.let { append(" · code=$it") }
             appendLine()
-            step.solution?.let { appendLine("  Solution: $it") }
+            step.solution?.let { appendLine(AppText.get(R.string.diag_report_solution, it)) }
         }
     }
 }
@@ -94,22 +97,22 @@ class ConnectionDiagnosticsEngine(
         val physical = runCatching { checkPhysicalNetwork() }
         if (physical.isFailure) {
             val failure = ConnectionErrorCatalog.classify(physical.exceptionOrNull()!!, profile)
-            record(failed("NETWORK", "Physical network", failure))
+            record(failed("NETWORK", AppText.get(R.string.diag_step_network), failure))
             return@withContext DiagnosticReport(profile.name, startedAt, System.currentTimeMillis(), steps)
         }
-        record(passed("NETWORK", "Physical network", physical.getOrThrow()))
+        record(passed("NETWORK", AppText.get(R.string.diag_step_network), physical.getOrThrow()))
 
         val dnsStart = System.nanoTime()
         val resolved = runCatching { InetAddress.getAllByName(profile.host).toList() }
         if (resolved.isFailure) {
             val failure = ConnectionErrorCatalog.classify(resolved.exceptionOrNull()!!, profile)
-            record(failed("DNS", "Server name resolution", failure))
+            record(failed("DNS", AppText.get(R.string.diag_step_dns), failure))
             return@withContext DiagnosticReport(profile.name, startedAt, System.currentTimeMillis(), steps)
         }
         record(
             passed(
                 "DNS",
-                "Server name resolution",
+                AppText.get(R.string.diag_step_dns),
                 resolved.getOrThrow().joinToString { it.hostAddress.orEmpty() },
                 elapsedMs(dnsStart)
             )
@@ -121,36 +124,36 @@ class ConnectionDiagnosticsEngine(
         val tcp = runCatching { Socket().use { it.connect(InetSocketAddress(tcpHost, tcpPort), 8_000) } }
         if (tcp.isFailure) {
             val failure = ConnectionErrorCatalog.classify(tcp.exceptionOrNull()!!, profile)
-            record(failed(if (profile.selectedMode.requiresProxy) "PROXY" else "TCP", "TCP reachability", failure))
+            record(failed(if (profile.selectedMode.requiresProxy) "PROXY" else "TCP", AppText.get(R.string.diag_step_tcp), failure))
             return@withContext DiagnosticReport(profile.name, startedAt, System.currentTimeMillis(), steps)
         }
-        record(passed("TCP", "TCP reachability", "$tcpHost:$tcpPort accepted a connection", elapsedMs(tcpStart)))
+        record(passed("TCP", AppText.get(R.string.diag_step_tcp), AppText.get(R.string.diag_tcp_ok, tcpHost, tcpPort), elapsedMs(tcpStart)))
 
         if (profile.selectedMode.usesTls && !profile.selectedMode.requiresProxy) {
             val tlsStart = System.nanoTime()
             val tls = runCatching { inspectTls(profile) }
             if (tls.isFailure) {
                 val failure = ConnectionErrorCatalog.classify(tls.exceptionOrNull()!!, profile)
-                record(failed("TLS", "TLS and SNI", failure))
+                record(failed("TLS", AppText.get(R.string.diag_step_tls), failure))
                 return@withContext DiagnosticReport(profile.name, startedAt, System.currentTimeMillis(), steps)
             }
-            record(passed("TLS", "TLS and SNI", tls.getOrThrow(), elapsedMs(tlsStart)))
+            record(passed("TLS", AppText.get(R.string.diag_step_tls), tls.getOrThrow(), elapsedMs(tlsStart)))
         } else {
             record(
                 DiagnosticStep(
                     "TLS",
-                    "TLS and SNI",
+                    AppText.get(R.string.diag_step_tls),
                     DiagnosticStatus.SKIPPED,
-                    if (profile.selectedMode.usesTls) "Validated by the configured proxy/transport chain" else "Not required by this profile"
+                    if (profile.selectedMode.usesTls) AppText.get(R.string.diag_tls_chain) else AppText.get(R.string.diag_tls_not_required)
                 )
             )
         }
 
-        val dnsLabel = if (preferences.vpnDnsEnabled) preferences.dnsMode.label else "System DNS"
+        val dnsLabel = if (preferences.vpnDnsEnabled) preferences.dnsMode.label else AppText.get(R.string.diag_system_dns)
         record(
             passed(
                 "SETTINGS",
-                "Routing configuration",
+                AppText.get(R.string.diag_step_routing),
                 "${preferences.ipMode.label} · MTU ${preferences.validatedMtu} · $dnsLabel"
             )
         )
@@ -160,13 +163,13 @@ class ConnectionDiagnosticsEngine(
         val outbound = runCatching { tunnelManager.verify(profile, preferences) }
         if (outbound.isFailure) {
             val failure = ConnectionErrorCatalog.classify(outbound.exceptionOrNull()!!, profile)
-            record(failed("OUTBOUND", "SSH/Xray outbound Internet", failure))
+            record(failed("OUTBOUND", AppText.get(R.string.diag_step_outbound), failure))
         } else {
             record(
                 passed(
                     "OUTBOUND",
-                    "SSH/Xray outbound Internet",
-                    "Remote tunnel delivered Internet",
+                    AppText.get(R.string.diag_step_outbound),
+                    AppText.get(R.string.diag_outbound_ok),
                     outbound.getOrThrow().latencyMs.takeIf { it > 0 } ?: elapsedMs(outboundStart)
                 )
             )
@@ -176,20 +179,20 @@ class ConnectionDiagnosticsEngine(
     }
 
     private fun checkPhysicalNetwork(): String {
-        val network = connectivityManager.activeNetwork ?: error("No hay una red física activa")
+        val network = connectivityManager.activeNetwork ?: error(AppText.get(R.string.diag_err_no_network))
         val capabilities = connectivityManager.getNetworkCapabilities(network)
-            ?: error("No hay capacidades de red disponibles")
+            ?: error(AppText.get(R.string.diag_err_no_capabilities))
         check(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-            "La red física no anuncia acceso a Internet"
+            AppText.get(R.string.diag_err_no_internet)
         }
         check(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
-            "La red activa ya es otra VPN; desconéctala para ejecutar el diagnóstico"
+            AppText.get(R.string.diag_err_other_vpn)
         }
         return when {
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data available"
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi available"
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet available"
-            else -> "Physical network available"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> AppText.get(R.string.diag_mobile)
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> AppText.get(R.string.diag_wifi)
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> AppText.get(R.string.diag_ethernet)
+            else -> AppText.get(R.string.diag_physical)
         }
     }
 

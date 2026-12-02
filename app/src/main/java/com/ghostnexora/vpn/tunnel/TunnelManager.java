@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import android.content.Context;
 
 import com.ghostnexora.vpn.data.model.ConnectionMode;
@@ -15,6 +18,8 @@ public final class TunnelManager {
     private final SshTunnelEngine sshEngine;
     private final XrayCoreEngine xrayEngine;
     private final Context appContext;
+    private final PhysicalNetworkSocketConnector openVpnConnector;
+    private volatile OpenVpnTunnel activeOpenVpn;
 
     public TunnelManager(Context context, Function1<? super String, Unit> onCoreStatus) {
         if (context == null) throw new IllegalArgumentException("context == null");
@@ -22,6 +27,7 @@ public final class TunnelManager {
         this.appContext = context.getApplicationContext();
         this.sshEngine = new SshTunnelEngine(appContext, this.onCoreStatus);
         this.xrayEngine = new XrayCoreEngine(appContext, this.onCoreStatus);
+        this.openVpnConnector = new PhysicalNetworkSocketConnector(appContext, this.onCoreStatus);
     }
 
     public TunnelManager(Context context) {
@@ -31,48 +37,76 @@ public final class TunnelManager {
     public synchronized OutboundCheck verify(VpnProfile profile, NetworkPreferences preferences) {
         requireSupported(profile);
         reportRuntimePlan(profile.getSelectedMode());
-        status("[NETWORK] Preflight iniciado · " + profile.getHost() + ":" + profile.getPort());
+        status("[NETWORK] " + AppText.get(R.string.tm_01, profile.getHost(), profile.getPort()));
         status("[SETTINGS] " + preferences.getIpMode().getLabel() + " · MTU " +
                 preferences.getValidatedMtu() + " · " + preferences.getDnsMode().getLabel());
         if (profile.getSelectedMode() == ConnectionMode.DNSTT) {
             DnsTunnelProfile dns = DnsTunnelProfile.Companion.parse(profile.getPayload());
             if ("udp".equals(dns.getTransport())) {
                 status(DnsTunnelProcess.probeUdp(appContext, dns)
-                        ? "[DNS] El resolver UDP devuelve respuestas DNS"
-                        : "[DNS] Sin respuesta al sondeo UDP; se probará el túnel");
+                        ? "[DNS] " + AppText.get(R.string.tm_02)
+                        : "[DNS] " + AppText.get(R.string.tm_03));
             }
             try (DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns)) {
                 String config = StableXrayConfigFactory.INSTANCE.buildDnstt(dns.getBackend(), transport.port, preferences);
                 return xrayEngine.verifyOutbound(config);
             }
         }
+        if (profile.getSelectedMode() == ConnectionMode.OPENVPN) {
+            try (OpenVpnTunnel tunnel = new OpenVpnTunnel(profile, preferences, openVpnConnector, onCoreStatus)) {
+                tunnel.start(-1);
+                OutboundCheck result = tunnel.verify();
+                status("[NETWORK] " + AppText.get(R.string.tm_04, result.getLatencyMs()));
+                return result;
+            }
+        }
+        if (profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS) {
+            DnsTunnelProfile dns = DnsTunnelProfile.forSlowDns(profile);
+            if ("udp".equals(dns.getTransport())) {
+                status(DnsTunnelProcess.probeUdp(appContext, dns)
+                        ? "[DNS] " + AppText.get(R.string.tm_02)
+                        : "[DNS] " + AppText.get(R.string.tm_03));
+            }
+            try (DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns)) {
+                status("[SLOWDNS] " + AppText.get(R.string.tm_07, dns.getTransport().toUpperCase(java.util.Locale.US), dns.getResolver()));
+                VpnProfile local = DnsTunnelProfile.localSshProfile(profile, transport.port);
+                prepareSshRuntime(local);
+                try (SshTunnelHandle sshHandle = sshEngine.connectWithSocks(local, dns.getDomain())) {
+                    status("[SSH] " + AppText.get(R.string.tm_08));
+                    String config = StableXrayConfigFactory.INSTANCE.build(local, sshHandle.getSocksPort(), preferences);
+                    OutboundCheck result = xrayEngine.verifyOutbound(config);
+                    status("[NETWORK] " + AppText.get(R.string.tm_04, result.getLatencyMs()));
+                    return result;
+                }
+            }
+        }
         if (profile.getSelectedMode().isSsh()) {
             prepareSshRuntime(profile);
             SshTunnelHandle sshHandle = sshEngine.connectWithSocks(profile);
             try {
-                status("[SSH] Autenticación completada");
-                status("[SOCKS] Bridge local listo · 127.0.0.1:" + sshHandle.getSocksPort());
+                status("[SSH] " + AppText.get(R.string.tm_10));
+                status("[SOCKS] " + AppText.get(R.string.tm_11, sshHandle.getSocksPort()));
                 String config = StableXrayConfigFactory.INSTANCE.build(profile, sshHandle.getSocksPort(), preferences);
-                status("[XRAY] Configuración preflight · " + StableXrayConfigFactory.INSTANCE.summary(profile, preferences));
+                status("[XRAY] " + AppText.get(R.string.tm_12, StableXrayConfigFactory.INSTANCE.summary(profile, preferences)));
                 OutboundCheck result = xrayEngine.verifyOutbound(config);
-                status("[NETWORK] Salida remota verificada · " + result.getLatencyMs() + " ms");
+                status("[NETWORK] " + AppText.get(R.string.tm_04, result.getLatencyMs()));
                 return result;
             } finally {
                 sshHandle.close();
-                status("[SSH] Sesión preflight cerrada");
+                status("[SSH] " + AppText.get(R.string.tm_14));
             }
         }
         String config = StableXrayConfigFactory.INSTANCE.build(profile, null, preferences);
-        status("[XRAY] Configuración preflight · " + StableXrayConfigFactory.INSTANCE.summary(profile, preferences));
+        status("[XRAY] " + AppText.get(R.string.tm_12, StableXrayConfigFactory.INSTANCE.summary(profile, preferences)));
         OutboundCheck result = xrayEngine.verifyOutbound(config);
-        status("[NETWORK] Salida remota verificada · " + result.getLatencyMs() + " ms");
+        status("[NETWORK] " + AppText.get(R.string.tm_04, result.getLatencyMs()));
         return result;
     }
 
     public synchronized TunnelRuntime start(VpnProfile profile, int tunFd, NetworkPreferences preferences) {
         requireSupported(profile);
         reportRuntimePlan(profile.getSelectedMode());
-        status("[TUN] Adjuntando descriptor Android al core");
+        status("[TUN] " + AppText.get(R.string.tm_17));
         if (profile.getSelectedMode() == ConnectionMode.DNSTT) {
             DnsTunnelProfile dns = DnsTunnelProfile.Companion.parse(profile.getPayload());
             DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns);
@@ -85,18 +119,52 @@ public final class TunnelManager {
                 throw rethrow(error);
             }
         }
+        if (profile.getSelectedMode() == ConnectionMode.OPENVPN) {
+            OpenVpnTunnel tunnel = new OpenVpnTunnel(profile, preferences, openVpnConnector, onCoreStatus);
+            try {
+                tunnel.start(tunFd);
+            } catch (Throwable error) {
+                tunnel.close();
+                status("[ERROR] " + AppText.get(R.string.tm_18, shortMessage(error, 180)));
+                throw rethrow(error);
+            }
+            activeOpenVpn = tunnel;
+            status("[NETWORK] " + AppText.get(R.string.tm_19));
+            return new TunnelRuntime(ConnectionMode.OPENVPN, null, null, tunnel);
+        }
+        if (profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS) {
+            DnsTunnelProfile dns = DnsTunnelProfile.forSlowDns(profile);
+            DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns);
+            SshTunnelHandle sshHandle = null;
+            try {
+                status("[SLOWDNS] " + AppText.get(R.string.tm_07, dns.getTransport().toUpperCase(java.util.Locale.US), dns.getResolver()));
+                VpnProfile local = DnsTunnelProfile.localSshProfile(profile, transport.port);
+                prepareSshRuntime(local);
+                sshHandle = sshEngine.connectWithSocks(local, dns.getDomain());
+                status("[SSH] " + AppText.get(R.string.tm_21));
+                status("[SOCKS] " + AppText.get(R.string.tm_22, sshHandle.getSocksPort()));
+                String config = StableXrayConfigFactory.INSTANCE.build(local, sshHandle.getSocksPort(), preferences);
+                return startCore(profile, config, tunFd, sshHandle, transport, preferences);
+            } catch (Throwable error) {
+                xrayEngine.stop();
+                if (sshHandle != null) sshHandle.close();
+                transport.close();
+                status("[ERROR] " + AppText.get(R.string.tm_23, shortMessage(error, 180)));
+                throw rethrow(error);
+            }
+        }
         if (profile.getSelectedMode().isSsh()) {
             prepareSshRuntime(profile);
             SshTunnelHandle sshHandle = sshEngine.connectWithSocks(profile);
             try {
-                status("[SSH] Sesión autenticada y cifrada");
-                status("[SOCKS] Bridge SSH activo · 127.0.0.1:" + sshHandle.getSocksPort());
+                status("[SSH] " + AppText.get(R.string.tm_24));
+                status("[SOCKS] " + AppText.get(R.string.tm_22, sshHandle.getSocksPort()));
                 String config = StableXrayConfigFactory.INSTANCE.build(profile, sshHandle.getSocksPort(), preferences);
                 return startCore(profile, config, tunFd, sshHandle, null, preferences);
             } catch (Throwable error) {
                 xrayEngine.stop();
                 sshHandle.close();
-                status("[ERROR] Cadena SSH/TUN detenida · " + shortMessage(error, 180));
+                status("[ERROR] " + AppText.get(R.string.tm_26, shortMessage(error, 180)));
                 throw rethrow(error);
             }
         }
@@ -105,7 +173,7 @@ public final class TunnelManager {
             return startCore(profile, config, tunFd, null, null, preferences);
         } catch (Throwable error) {
             xrayEngine.stop();
-            status("[ERROR] Xray/TUN detenido · " + shortMessage(error, 180));
+            status("[ERROR] " + AppText.get(R.string.tm_27, shortMessage(error, 180)));
             throw rethrow(error);
         }
     }
@@ -115,26 +183,33 @@ public final class TunnelManager {
         status("[XRAY] " + StableXrayConfigFactory.INSTANCE.summary(profile, preferences));
         status(preferences.getVpnDnsEnabled()
                 ? "[DNS] " + preferences.getDnsMode().getLabel() + " · " + String.join(", ", preferences.dnsServers())
-                : "[DNS] DNS del sistema · sin resolver configurado por la VPN");
-        status("[ROUTING] Regla explícita TUN → proxy · TCP/UDP según capacidad del runtime");
+                : "[DNS] " + AppText.get(R.string.tm_28));
+        status("[ROUTING] " + AppText.get(R.string.tm_29));
         xrayEngine.start(config, tunFd);
-        status("[TUN] Xray Core conectado a la interfaz Android");
-        status("[NETWORK] Core activo · pendiente de validar la ruta de datos");
+        status("[TUN] " + AppText.get(R.string.tm_30));
+        status("[NETWORK] " + AppText.get(R.string.tm_31));
         return new TunnelRuntime(profile.getSelectedMode(), sshHandle, dnsTransport);
     }
 
     private void prepareSshRuntime(VpnProfile profile) {
         JschRuntime.install(onCoreStatus);
-        status("[NETWORK] Transporte TCP · " + profile.getHost() + ":" + profile.getPort());
+        status(profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS
+                ? "[NETWORK] " + AppText.get(R.string.tm_32, profile.getPort())
+                : "[NETWORK] " + AppText.get(R.string.tm_33, profile.getHost(), profile.getPort()));
         if (profile.getSelectedMode().getRequiresProxy()) {
             status("[PROXY] " + profile.getProxy().getType().toUpperCase() + " · " + profile.getProxy().getHost() + ":" + profile.getProxy().getPort());
         }
         if (profile.getSelectedMode().getUsesTls()) {
             String sni = profile.getSni().trim().isEmpty() ? profile.getHost() : profile.getSni();
-            status("[TLS] Handshake SNI · " + sni + " · " + profile.getSelectedTlsVerificationMode().getLabel());
+            status("[TLS] " + AppText.get(R.string.tm_34, sni, profile.getSelectedTlsVerificationMode().getLabel()));
         }
-        if (profile.getSelectedMode().getRequiresPayload()) status("[PAYLOAD] Inyección HTTP preparada · contenido protegido");
-        status("[SSH] Iniciando intercambio de claves y autenticación");
+        if (profile.getSelectedMode().isWebSocket()) {
+            status("[WS] " + AppText.get(R.string.tm_35));
+        } else if (profile.getSelectedMode().getRequiresPayload()) {
+            status("[PAYLOAD] " + AppText.get(R.string.tm_36));
+        }
+        if (!profile.getUdpgw().trim().isEmpty()) status("[UDPGW] " + AppText.get(R.string.tm_37, profile.getUdpgw().trim()));
+        status("[SSH] " + AppText.get(R.string.tm_38));
     }
 
     private void reportRuntimePlan(ConnectionMode mode) {
@@ -143,35 +218,51 @@ public final class TunnelManager {
         status("[ROUTING] " + plan.getLimitations());
     }
 
-    public XrayTrafficDelta drainTraffic() { return xrayEngine.drainProxyTraffic(); }
+    public XrayTrafficDelta drainTraffic() {
+        OpenVpnTunnel tunnel = activeOpenVpn;
+        if (tunnel != null) return tunnel.drainTraffic();
+        return xrayEngine.drainProxyTraffic();
+    }
 
     public OutboundCheck verifyActiveDataPlane(TunnelRuntime runtime) {
+        OpenVpnTunnel tunnel = runtime.openVpn();
+        if (tunnel != null) {
+            status("[NETWORK] " + AppText.get(R.string.tm_39));
+            try {
+                return tunnel.verify();
+            } catch (RuntimeException error) {
+                throw new IllegalStateException(
+                        AppText.get(R.string.tm_40, shortMessage(error, 180)), error);
+            }
+        }
         SshTunnelHandle ssh = runtime.sshHandle();
         status(ssh == null
-                ? "[NETWORK] Validando salida desde el Xray activo → proxy del perfil"
-                : "[NETWORK] Verificando respuesta HTTPS por el bridge SSH autenticado");
+                ? "[NETWORK] " + AppText.get(R.string.tm_41)
+                : "[NETWORK] " + AppText.get(R.string.tm_42));
         try {
             OutboundCheck check = ssh == null
                     ? xrayEngine.verifyActiveOutbound()
                     : SshOutboundProbe.verify(ssh.getSocksPort());
-            status("[NETWORK] Salida del perfil verificada · " + check.getLatencyMs() + " ms");
+            status("[NETWORK] " + AppText.get(R.string.tm_43, check.getLatencyMs()));
             return check;
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "El transporte activo no entregó una respuesta válida: " + shortMessage(error, 180),
+                    AppText.get(R.string.tm_44, shortMessage(error, 180)),
                     error
             );
         }
     }
 
     public synchronized void stop(TunnelRuntime runtime) {
-        if (runtime == null && !xrayEngine.isRunning()) return;
-        status("[TUN] Deteniendo core y liberando transporte");
+        if (runtime == null && !xrayEngine.isRunning() && activeOpenVpn == null) return;
+        status("[TUN] " + AppText.get(R.string.tm_45));
         try { xrayEngine.stop(); } catch (Throwable ignored) { }
         try { if (runtime != null) runtime.closeTransport(); } catch (Throwable ignored) { }
+        activeOpenVpn = null;
     }
 
     public boolean isAlive(TunnelRuntime runtime) {
+        if (runtime != null && runtime.openVpn() != null) return runtime.openVpn().isAlive();
         return runtime != null && xrayEngine.isRunning() && runtime.hasConnectedSshSession() && runtime.hasLiveDnsTransport();
     }
 
@@ -184,7 +275,7 @@ public final class TunnelManager {
 
     private static void requireSupported(VpnProfile profile) {
         if (profile == null) throw new IllegalArgumentException("profile == null");
-        if (!profile.getSelectedMode().getSupported()) throw new IllegalArgumentException("Mode " + profile.getConnectionModeLabel() + " is not enabled");
+        if (!profile.getSelectedMode().getSupported()) throw new IllegalArgumentException(AppText.get(R.string.tm_46, profile.getConnectionModeLabel()));
     }
 
     private void status(String message) { onCoreStatus.invoke(message); }
@@ -203,6 +294,6 @@ public final class TunnelManager {
             }
             current = current.getCause();
         }
-        return error != null ? error.getClass().getSimpleName() : "sin detalle";
+        return error != null ? error.getClass().getSimpleName() : AppText.get(R.string.tm_no_detail);
     }
 }

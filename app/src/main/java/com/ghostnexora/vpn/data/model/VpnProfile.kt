@@ -51,6 +51,28 @@ data class VpnProfile(
     @ColumnInfo(name = "payload")
     val payload: String = "",
 
+    /**
+     * Dirección del BadVPN UDP Gateway (`host:puerto`) en el servidor SSH.
+     * Vacío desactiva el reenvío UDP por SSH.
+     */
+    @ColumnInfo(name = "udpgw", defaultValue = "''")
+    val udpgw: String = "",
+
+    /**
+     * Payload HTTP enviado antes del transporte en los modos que lo admiten
+     * fuera del campo payload (OpenVPN por TCP, cuyo payload es el perfil .ovpn).
+     */
+    @ColumnInfo(name = "transport_payload", defaultValue = "''")
+    val transportPayload: String = "",
+
+    /**
+     * Fecha de caducidad (epoch ms) heredada del archivo .nxt importado; 0 si
+     * no caduca. Se verifica con [com.ghostnexora.vpn.security.TrustedClock]
+     * antes de conectar.
+     */
+    @ColumnInfo(name = "expires_at", defaultValue = "0")
+    val expiresAt: Long = 0L,
+
     // Proxy embebido (proxy_host, proxy_port, proxy_type)
     @Embedded
     val proxy: ProxyConfig = ProxyConfig(),
@@ -102,7 +124,7 @@ data class VpnProfile(
 
     /** Representación legible del servidor */
     val serverAddress: String
-        get() = if (isLocked) "[OCULTO]" else "$host:$port"
+        get() = if (isLocked) com.ghostnexora.vpn.util.AppText.get(com.ghostnexora.vpn.R.string.profile_hidden) else "$host:$port"
 
     /** Indica si el perfil tiene credenciales configuradas */
     val hasCredentials: Boolean
@@ -118,7 +140,7 @@ data class VpnProfile(
 
     /** Etiqueta amigable para mostrar en UI */
     val connectionModeLabel: String
-        get() = if (isLocked) "Configuración protegida" else selectedMode.label
+        get() = if (isLocked) com.ghostnexora.vpn.util.AppText.get(com.ghostnexora.vpn.R.string.profile_protected_config) else selectedMode.label
 
     /** True si el perfil requiere un host SNI */
     val requiresSni: Boolean
@@ -135,7 +157,8 @@ data class VpnProfile(
     /** Nota enriquecida nueva, con compatibilidad para notas de texto antiguas. */
     val displayNoteHtml: String
         get() = noteHtml.ifBlank {
-            notes
+            // Older versions stored an automatic "imported from" text as the note.
+            notes.takeUnless { it.startsWith(LEGACY_IMPORT_NOTE) }.orEmpty()
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
@@ -146,6 +169,8 @@ data class VpnProfile(
         }
 
     companion object {
+        private const val LEGACY_IMPORT_NOTE = "Importado desde "
+
         /** Crea un perfil vacío listo para edición */
         fun empty() = VpnProfile(
             id = UUID.randomUUID().toString(),

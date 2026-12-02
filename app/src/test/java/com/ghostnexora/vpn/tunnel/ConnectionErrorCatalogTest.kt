@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel
 
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.VpnProfile
@@ -45,8 +48,8 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("VPN-LOOP-001", failure.code)
         assertEquals("NETWORK", failure.stage)
-        assertTrue(failure.title.contains("socket", ignoreCase = true))
-        assertTrue(failure.solution.contains("bucle", ignoreCase = true))
+        assertEquals(AppText.get(R.string.err_loop_title), failure.title)
+        assertEquals(AppText.get(R.string.err_loop_fix), failure.solution)
     }
 
     @Test
@@ -67,10 +70,7 @@ class ConnectionErrorCatalogTest {
         )
 
         assertEquals("TLS-004", failure.code)
-        assertTrue(failure.solution.contains("modo compatible", ignoreCase = true))
-        assertTrue(failure.solution.contains("SNI/SAN"))
-        assertTrue(failure.solution.contains("CA privada", ignoreCase = true))
-        assertTrue(failure.solution.contains("vigente", ignoreCase = true))
+        assertEquals(AppText.get(R.string.err_tls_fix_compat), failure.solution)
     }
 
     @Test
@@ -85,9 +85,8 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("TCP-002", failure.code)
         assertEquals("TCP", failure.stage)
-        assertTrue(failure.title.contains("rechazó", ignoreCase = true))
-        assertTrue(failure.solution.contains("host", ignoreCase = true))
-        assertTrue(failure.solution.contains("puerto", ignoreCase = true))
+        assertEquals(AppText.get(R.string.err_tcp002_title), failure.title)
+        assertEquals(AppText.get(R.string.err_tcp002_fix), failure.solution)
     }
 
     @Test
@@ -103,8 +102,7 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("TCP-003", failure.code)
         assertEquals("TCP", failure.stage)
-        assertTrue(failure.solution.contains("host SSH", ignoreCase = true))
-        assertTrue(failure.solution.contains("SNI TLS", ignoreCase = true))
+        assertEquals(AppText.get(R.string.err_tcp003_fix_compat), failure.solution)
     }
 
     @Test
@@ -116,8 +114,7 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("TCP-002", failure.code)
         assertEquals("TCP", failure.stage)
-        assertTrue(failure.solution.contains("host SSH", ignoreCase = true))
-        assertTrue(failure.solution.contains("no contra el SNI", ignoreCase = true))
+        assertEquals(AppText.get(R.string.err_tcp002_fix_compat), failure.solution)
     }
 
     @Test
@@ -129,10 +126,8 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-TLS-502", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.title.contains("TLS", ignoreCase = true))
-        assertTrue(failure.title.contains("SSH", ignoreCase = true))
-        assertTrue(failure.solution.contains("Host", ignoreCase = true))
-        assertTrue(failure.solution.contains("SNI", ignoreCase = true))
+        assertEquals(AppText.get(R.string.err_ssh_tls_title), failure.title)
+        assertEquals(AppText.get(R.string.err_ssh_tls_fix), failure.solution)
     }
 
     @Test
@@ -143,7 +138,7 @@ class ConnectionErrorCatalogTest {
         )
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.title.contains("SSH + SSL"))
+        assertTrue(SSH_ROUTE_TITLES.any { failure.title.startsWith("$it ") })
         assertTrue(!failure.solution.contains("V2Ray", ignoreCase = true))
         assertTrue(!failure.solution.contains("Trojan", ignoreCase = true))
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
@@ -163,7 +158,7 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.solution.contains("direct-tcpip", ignoreCase = true))
+        assertTrue(SSH_ROUTE_FIXES.any { failure.solution.startsWith("$it ") })
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
     }
 
@@ -194,8 +189,19 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.title.contains("SSH + SSL"))
+        assertTrue(SSH_ROUTE_TITLES.any { failure.title.startsWith("$it ") })
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
         assertTrue(!failure.solution.contains("path", ignoreCase = true))
+    }
+
+    private companion object {
+        val SSH_ROUTE_TITLES = setOf(
+            AppText.get(R.string.err_ssh_route_title),
+            AppText.get(R.string.err_ssh_no_internet_title)
+        )
+        val SSH_ROUTE_FIXES = setOf(
+            AppText.get(R.string.err_ssh_route_fix),
+            AppText.get(R.string.err_ssh_no_internet_fix)
+        )
     }
 }
