@@ -8,10 +8,10 @@ plugins {
 
 val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
 val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank()
+// GNX4 is only read for files created by earlier builds; new exports use the
+// Rust .nxt format. Private GNX4 shares are optional: without them the build
+// uses the development shares in src/main/cpp.
 val gnx4KeySourceDir = System.getenv("GNX4_KEY_SOURCE_DIR")
-check(!hasReleaseSigning || !gnx4KeySourceDir.isNullOrBlank()) {
-    "Signed builds require GNX4_KEY_SOURCE_DIR with the private GNX4 key shares."
-}
 
 android {
     namespace = "com.ghostnexora.vpn"
@@ -22,8 +22,8 @@ android {
         applicationId = "com.nexora.tunnel"
         minSdk = 26
         targetSdk = 35
-        versionCode = 69
-        versionName = "1.0.69"
+        versionCode = 70
+        versionName = "1.0.70"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

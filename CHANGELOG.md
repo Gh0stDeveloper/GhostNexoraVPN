@@ -2,6 +2,13 @@
 
 All notable changes to Ghost Nexora VPN are documented here. The project follows semantic versioning for public releases, while draft PR builds may contain a newer internal `versionCode` before release.
 
+## 1.0.70
+
+### Fixed
+
+- Signed builds no longer require the legacy `GNX4_EXPORT_KEY` secret. New
+  exports use `.nxt` and `NEXORA_EXPORT_KEY`; GNX4 is only read for older files.
+
 ## 1.0.69
 
 ### Package
