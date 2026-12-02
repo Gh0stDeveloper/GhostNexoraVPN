@@ -22,8 +22,8 @@ android {
         applicationId = "com.nexora.tunnel"
         minSdk = 26
         targetSdk = 35
-        versionCode = 70
-        versionName = "1.0.70"
+        versionCode = 71
+        versionName = "1.0.71"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
