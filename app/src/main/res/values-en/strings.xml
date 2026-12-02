@@ -1335,8 +1335,9 @@
     <string name="ovt_09">No answer through the OpenVPN tunnel</string>
     <string name="ovt_08">DNS answered through the OpenVPN tunnel · %1$s · %2$s ms</string>
     <string name="ovt_07">ERROR · reading the interface · %1$s</string>
-    <string name="ovt_06"> · IPv4 only</string>
-    <string name="ovt_05">Forwarding active · %1$s ⇄ %2$s%3$s</string>
+    <string name="ovt_06">IPv4 only</string>
+    <string name="ovt_ipv6_included">IPv6 included</string>
+    <string name="ovt_05">Forwarding active · %1$s ⇄ %2$s · %3$s</string>
     <string name="ovt_04">The TUN interface could not be used</string>
     <string name="ovt_03">OpenVPN server DNS · %1$s</string>
     <string name="ovt_02">Invalid address assigned by the server: %1$s</string>

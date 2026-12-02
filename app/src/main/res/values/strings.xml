@@ -1359,8 +1359,9 @@
     <string name="ovt_09">Sin respuesta por el túnel OpenVPN</string>
     <string name="ovt_08">DNS por el túnel OpenVPN respondió · %1$s · %2$s ms</string>
     <string name="ovt_07">ERROR · lectura de la interfaz · %1$s</string>
-    <string name="ovt_06"> · solo IPv4</string>
-    <string name="ovt_05">Reenvío activo · %1$s ⇄ %2$s%3$s</string>
+    <string name="ovt_06">solo IPv4</string>
+    <string name="ovt_ipv6_included">IPv6 incluido</string>
+    <string name="ovt_05">Reenvío activo · %1$s ⇄ %2$s · %3$s</string>
     <string name="ovt_04">No se pudo usar la interfaz TUN</string>
     <string name="ovt_03">DNS del servidor OpenVPN · %1$s</string>
     <string name="ovt_02">Dirección asignada por el servidor no válida: %1$s</string>

@@ -182,7 +182,8 @@ public final class OpenVpnTunnel implements Closeable {
         reader = new Thread(this::readLoop, "openvpn-tun");
         reader.setDaemon(true);
         reader.start();
-        status("[TUN] " + AppText.get(R.string.ovt_05, TUN_ADDRESS, tunnelAddress, (nat.routesIpv6() ? " · IPv6 incluido" : " · solo IPv4"))tring.ovt_06)));
+        status("[TUN] " + AppText.get(R.string.ovt_05, TUN_ADDRESS, tunnelAddress,
+                AppText.get(nat.routesIpv6() ? R.string.ovt_ipv6_included : R.string.ovt_06)));
     }
 
     private void readLoop() {
