@@ -73,9 +73,11 @@ class ProfileBundleExportTest {
 
             val single = manager.exportIndividualToCache(
                 profiles.first(),
-                IndividualExportOptions(locked = false, noteHtml = "")
+                IndividualExportOptions(locked = false, noteHtml = ""),
+                "Mi perfil"
             )
             try {
+                assertEquals("Mi perfil.nxt", single.name)
                 assertNxt(single.readBytes())
                 val imported = manager.importFromUri(Uri.fromFile(single)) as ImportResult.Success
                 assertEquals(profiles.first().host, imported.profiles.single().host)

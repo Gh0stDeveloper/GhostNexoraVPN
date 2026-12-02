@@ -149,6 +149,7 @@ class ProfileListViewModel @Inject constructor(
                 exportPasswordConfirmation = "",
                 exportLockDevice = false,
                 exportDeviceId = "",
+                exportFileName = profile.name.trim(),
                 exportNoteHtml = profile.displayNoteHtml,
                 exportError = null
             )
@@ -191,6 +192,13 @@ class ProfileListViewModel @Inject constructor(
         }
     }
 
+    /** Folder where automatic exports are saved, for display. */
+    val exportLocation: String get() = jsonManager.exportLocation()
+
+    fun setExportFileName(value: String) {
+        _uiState.update { it.copy(exportFileName = value.take(96), exportError = null) }
+    }
+
     fun setExportLockDevice(value: Boolean) {
         _uiState.update { it.copy(exportLockDevice = value, exportError = null) }
     }
@@ -210,19 +218,9 @@ class ProfileListViewModel @Inject constructor(
     fun exportIndividual(share: Boolean) {
         val state = _uiState.value
         val profile = state.exportProfile ?: return
-        if (state.exportUsePassword) {
-            when {
-                state.exportPassword.length < MIN_EXPORT_PASSWORD -> {
-                    _uiState.update {
-                        it.copy(exportError = context.getString(R.string.profiles_msg_password_short))
-                    }
-                    return
-                }
-                state.exportPassword != state.exportPasswordConfirmation -> {
-                    _uiState.update { it.copy(exportError = context.getString(R.string.export_password_mismatch)) }
-                    return
-                }
-            }
+        if (state.exportUsePassword && state.exportPassword.length < MIN_EXPORT_PASSWORD) {
+            _uiState.update { it.copy(exportError = context.getString(R.string.profiles_msg_password_short)) }
+            return
         }
 
         if (state.exportLockDevice && DeviceIdentity.normalize(state.exportDeviceId) == null) {
@@ -243,7 +241,7 @@ class ProfileListViewModel @Inject constructor(
                     deviceId = state.exportDeviceId.takeIf { state.exportLockDevice }
                 )
                 if (share) {
-                    val file = jsonManager.exportIndividualToCache(profile, options)
+                    val file = jsonManager.exportIndividualToCache(profile, options, state.exportFileName)
                     _uiState.update {
                         it.copy(
                             exportInProgress = false,
@@ -254,7 +252,7 @@ class ProfileListViewModel @Inject constructor(
                         )
                     }
                 } else {
-                    val uri = jsonManager.exportIndividualToDownloads(profile, options)
+                    val uri = jsonManager.exportIndividualToDownloads(profile, options, state.exportFileName)
                     check(uri != null) { context.getString(R.string.profiles_msg_save_failed) }
                     _uiState.update {
                         it.copy(
@@ -262,7 +260,10 @@ class ProfileListViewModel @Inject constructor(
                             exportProfile = null,
                             exportPassword = "",
                             exportPasswordConfirmation = "",
-                            snackbarMessage = context.getString(R.string.profiles_msg_saved)
+                            snackbarMessage = context.getString(
+                                R.string.profiles_msg_saved_at,
+                                "${jsonManager.exportLocation()}/${jsonManager.exportFileName(state.exportFileName, profile.name)}"
+                            )
                         )
                     }
                 }
@@ -300,6 +301,7 @@ data class ProfileListUiState(
     val exportPasswordConfirmation: String = "",
     val exportLockDevice: Boolean = false,
     val exportDeviceId: String = "",
+    val exportFileName: String = "",
     val exportNoteHtml: String = "",
     val exportInProgress: Boolean = false,
     val exportError: String? = null,
@@ -308,8 +310,7 @@ data class ProfileListUiState(
     val exportPasswordValid: Boolean
         get() = !exportUsePassword ||
             (
-                exportPassword.length >= MIN_EXPORT_PASSWORD &&
-                    exportPassword == exportPasswordConfirmation
+                exportPassword.length >= MIN_EXPORT_PASSWORD
                 )
 }
 

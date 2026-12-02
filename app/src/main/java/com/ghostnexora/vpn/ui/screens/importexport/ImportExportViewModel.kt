@@ -259,6 +259,15 @@ class ImportExportViewModel @Inject constructor(
         _exportState.update { it.copy(usePassword = enabled, password = "", passwordConfirmation = "", error = null) }
     }
 
+    fun setExportFileName(value: String) {
+        _exportState.update { it.copy(fileName = value.take(96), error = null) }
+    }
+
+    /** Folder where automatic exports are saved, for display. */
+    val exportLocation: String get() = jsonManager.exportLocation()
+
+    fun exportFileName(): String = jsonManager.exportFileName(_exportState.value.fileName)
+
     fun setExportLockDevice(enabled: Boolean) {
         _exportState.update { it.copy(lockDevice = enabled, error = null) }
     }
@@ -271,16 +280,20 @@ class ImportExportViewModel @Inject constructor(
         _exportState.update { it.copy(deviceId = DeviceIdentity.id(context), error = null) }
     }
 
-    fun exportSelected(allProfiles: List<VpnProfile>) = export(allProfiles) { selection, options ->
-        jsonManager.exportToDownloads(selection, options) != null
+    fun exportSelected(allProfiles: List<VpnProfile>) = export(
+        allProfiles,
+        savedPath = "$exportLocation/${exportFileName()}"
+    ) { selection, options ->
+        jsonManager.exportToDownloads(selection, options, _exportState.value.fileName) != null
     }
 
-    fun exportToUri(uri: Uri, allProfiles: List<VpnProfile>) = export(allProfiles) { selection, options ->
+    fun exportToUri(uri: Uri, allProfiles: List<VpnProfile>) = export(allProfiles, savedPath = null) { selection, options ->
         jsonManager.exportToUri(uri, selection, options)
     }
 
     private fun export(
         allProfiles: List<VpnProfile>,
+        savedPath: String?,
         write: (List<VpnProfile>, BundleExportOptions) -> Boolean
     ) {
         val state = _exportState.value
@@ -299,7 +312,7 @@ class ImportExportViewModel @Inject constructor(
             password = password,
             deviceId = state.deviceId.takeIf { state.lockDevice }
         )
-        _exportState.update { it.copy(isLoading = true, error = null) }
+        _exportState.update { it.copy(isLoading = true, error = null, savedPath = savedPath) }
         viewModelScope.launch {
             try {
                 if (withContext(Dispatchers.IO) { write(selection, options) }) {
@@ -380,14 +393,16 @@ data class ExportUiState(
     val usePassword: Boolean = false,
     val lockDevice: Boolean = false,
     val deviceId: String = "",
+    val fileName: String = JsonManager.DEFAULT_FILE_NAME,
     val password: String = "",
     val passwordConfirmation: String = "",
     val exportSuccess: Boolean = false,
     val exportedCount: Int = 0,
+    val savedPath: String? = null,
     val error: String? = null
 ) {
     val hasSelection: Boolean get() = selectedIds.isNotEmpty()
     val passwordValid: Boolean
         get() = !usePassword ||
-            (password.length >= com.ghostnexora.vpn.ui.screens.profiles.MIN_EXPORT_PASSWORD && password == passwordConfirmation)
+            password.length >= com.ghostnexora.vpn.ui.screens.profiles.MIN_EXPORT_PASSWORD
 }

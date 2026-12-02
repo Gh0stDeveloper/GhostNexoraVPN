@@ -40,6 +40,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +88,8 @@ fun ExportScreen(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri -> uri?.let { viewModel.exportToUri(it, profiles) } }
 
-    val exportMessage = stringResource(R.string.export_count, state.exportedCount)
+    val exportMessage = state.savedPath?.let { stringResource(R.string.profiles_msg_saved_at, it) }
+        ?: stringResource(R.string.export_count, state.exportedCount)
     LaunchedEffect(state.exportSuccess) {
         if (state.exportSuccess) {
             snackbar.showSnackbar(exportMessage)
@@ -218,6 +223,13 @@ fun ExportScreen(
                         icon = Icons.Outlined.Shield,
                         accent = Success
                     ) {
+                        FormField(
+                            value = state.fileName,
+                            onValueChange = viewModel::setExportFileName,
+                            label = stringResource(R.string.export_file_name),
+                            helper = stringResource(R.string.export_file_name_hint, viewModel.exportLocation),
+                            trailingIcon = { Text(".nxt", color = TextTertiary, modifier = Modifier.padding(end = 12.dp)) }
+                        )
                         Text(
                             stringResource(R.string.export_footer),
                             color = TextSecondary,
@@ -231,28 +243,28 @@ fun ExportScreen(
                             onCheckedChange = viewModel::setExportUsePassword
                         )
                         if (state.usePassword) {
+                            var passwordVisible by remember { mutableStateOf(true) }
                             FormField(
                                 value = state.password,
                                 onValueChange = viewModel::setExportPassword,
                                 label = stringResource(R.string.export_password_label),
                                 helper = stringResource(R.string.export_password_rules),
                                 keyboardType = KeyboardType.Password,
-                                visualTransformation = PasswordVisualTransformation()
-                            )
-                            FormField(
-                                value = state.passwordConfirmation,
-                                onValueChange = viewModel::setExportPasswordConfirmation,
-                                label = stringResource(R.string.export_repeat),
-                                error = if (
-                                    state.passwordConfirmation.isNotEmpty() &&
-                                    state.password != state.passwordConfirmation
-                                ) {
-                                    stringResource(R.string.export_password_mismatch)
+                                visualTransformation = if (passwordVisible) {
+                                    androidx.compose.ui.text.input.VisualTransformation.None
                                 } else {
-                                    null
+                                    PasswordVisualTransformation()
                                 },
-                                keyboardType = KeyboardType.Password,
-                                visualTransformation = PasswordVisualTransformation()
+                                trailingIcon = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = stringResource(
+                                                if (passwordVisible) R.string.editor_hide_secret else R.string.editor_show_secret
+                                            )
+                                        )
+                                    }
+                                }
                             )
                         }
                         SwitchRow(
@@ -302,7 +314,7 @@ fun ExportScreen(
                         )
                         GhostOutlineButton(
                             text = stringResource(R.string.export_location),
-                            onClick = { manualSave.launch("nexora_tunnel_${System.currentTimeMillis()}.nxt") },
+                            onClick = { manualSave.launch(viewModel.exportFileName()) },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = canExport
                         )

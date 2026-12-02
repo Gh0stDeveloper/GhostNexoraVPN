@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -184,6 +186,8 @@ fun ProfileListScreen(
             onUsePasswordChange = viewModel::setExportUsePassword,
             onPasswordChange = viewModel::setExportPassword,
             onPasswordConfirmationChange = viewModel::setExportPasswordConfirmation,
+            exportFolder = viewModel.exportLocation,
+            onFileNameChange = viewModel::setExportFileName,
             onLockDeviceChange = viewModel::setExportLockDevice,
             onDeviceIdChange = viewModel::setExportDeviceId,
             onUseThisDevice = viewModel::useThisDeviceForExport,
@@ -489,6 +493,8 @@ private fun IndividualExportDialog(
     onUsePasswordChange: (Boolean) -> Unit,
     onPasswordChange: (String) -> Unit,
     onPasswordConfirmationChange: (String) -> Unit,
+    exportFolder: String,
+    onFileNameChange: (String) -> Unit,
     onLockDeviceChange: (Boolean) -> Unit,
     onDeviceIdChange: (String) -> Unit,
     onUseThisDevice: () -> Unit,
@@ -544,6 +550,14 @@ private fun IndividualExportDialog(
                     onClick = { onLockedChange(true) }
                 )
 
+                FormField(
+                    value = state.exportFileName,
+                    onValueChange = onFileNameChange,
+                    label = stringResource(R.string.export_file_name),
+                    helper = stringResource(R.string.export_file_name_hint, exportFolder),
+                    trailingIcon = { Text(".nxt", color = TextTertiary, modifier = Modifier.padding(end = 12.dp)) },
+                    enabled = !state.exportInProgress
+                )
                 Text(
                     stringResource(R.string.export_protection),
                     color = TextPrimary,
@@ -562,29 +576,28 @@ private fun IndividualExportDialog(
                     onCheckedChange = onUsePasswordChange
                 )
                 if (state.exportUsePassword) {
+                    var passwordVisible by remember { mutableStateOf(true) }
                     FormField(
                         value = state.exportPassword,
                         onValueChange = onPasswordChange,
                         label = stringResource(R.string.export_import_password),
                         helper = stringResource(R.string.export_password_hint),
                         keyboardType = KeyboardType.Password,
-                        visualTransformation = PasswordVisualTransformation(),
-                        enabled = !state.exportInProgress
-                    )
-                    FormField(
-                        value = state.exportPasswordConfirmation,
-                        onValueChange = onPasswordConfirmationChange,
-                        label = stringResource(R.string.export_password_confirm),
-                        error = if (
-                            state.exportPasswordConfirmation.isNotBlank() &&
-                            state.exportPassword != state.exportPasswordConfirmation
-                        ) {
-                            stringResource(R.string.export_password_mismatch)
+                        visualTransformation = if (passwordVisible) {
+                            androidx.compose.ui.text.input.VisualTransformation.None
                         } else {
-                            null
+                            PasswordVisualTransformation()
                         },
-                        keyboardType = KeyboardType.Password,
-                        visualTransformation = PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = stringResource(
+                                        if (passwordVisible) R.string.editor_hide_secret else R.string.editor_show_secret
+                                    )
+                                )
+                            }
+                        },
                         enabled = !state.exportInProgress
                     )
                 }

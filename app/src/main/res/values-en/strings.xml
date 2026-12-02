@@ -760,4 +760,9 @@
     <!-- SSH method picker -->
     <string name="editor_ssh_variant_choose">Choose method</string>
     <string name="editor_ssh_variant_hint">Each method shows the components the connection uses.</string>
+
+    <!-- Export file name -->
+    <string name="export_file_name">File name</string>
+    <string name="export_file_name_hint">Saved to %1$s with this name</string>
+    <string name="profiles_msg_saved_at">Saved to %1$s</string>
 </resources>

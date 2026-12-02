@@ -86,10 +86,15 @@ class JsonManager @Inject constructor(
         }
     }
 
+    /**
+     * Saves the bundle as `Download/Nexora Tunnel/<fileName>.nxt`, keeping
+     * exactly the name chosen by the user. An earlier export with the same
+     * name is replaced.
+     */
     fun exportToDownloads(
         profiles: List<VpnProfile>,
         options: BundleExportOptions,
-        fileName: String = defaultExportFileName()
+        fileName: String
     ): Uri? = writeToDownloads(encodeBundle(profiles, options), fileName)
 
     fun exportToUri(uri: Uri, profiles: List<VpnProfile>, options: BundleExportOptions): Boolean {
@@ -102,37 +107,41 @@ class JsonManager @Inject constructor(
 
     fun exportIndividualToCache(
         profile: VpnProfile,
-        options: IndividualExportOptions
+        options: IndividualExportOptions,
+        fileName: String
     ): File {
         require(!profile.isLocked) {
             "Una configuración bloqueada no se puede reexportar"
         }
         val encrypted = encryptIndividual(profile, options)
-        val directory = File(context.cacheDir, "shared_configs").apply { mkdirs() }
-        directory.listFiles()
+        val root = File(context.cacheDir, "shared_configs").apply { mkdirs() }
+        root.listFiles()
             ?.filter { System.currentTimeMillis() - it.lastModified() > SHARED_FILE_MAX_AGE_MS }
-            ?.forEach(File::delete)
-        val safeName = profile.name
-            .trim()
-            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-            .trim('_')
-            .take(48)
-            .ifBlank { "nexora_profile" }
-        return File(directory, "${safeName}_${System.currentTimeMillis()}.$FILE_EXTENSION").apply {
+            ?.forEach { it.deleteRecursively() }
+        // A private subfolder per share keeps the exact user file name.
+        val directory = File(root, UUID.randomUUID().toString()).apply { mkdirs() }
+        return File(directory, exportFileName(fileName, profile.name)).apply {
             writeBytes(encrypted)
         }
     }
 
     fun exportIndividualToDownloads(
         profile: VpnProfile,
-        options: IndividualExportOptions
-    ): Uri? = runCatching {
-        val encrypted = encryptIndividual(profile, options)
-        writeToDownloads(
-            encrypted,
-            "${profile.name.ifBlank { "nexora_profile" }}_${System.currentTimeMillis()}.$FILE_EXTENSION"
-        )
-    }.getOrNull()
+        options: IndividualExportOptions,
+        fileName: String
+    ): Uri? = writeToDownloads(encryptIndividual(profile, options), fileName.ifBlank { profile.name })
+
+    /** Final file name: the user's name without forbidden characters, plus `.nxt`. */
+    fun exportFileName(requested: String, fallback: String = DEFAULT_FILE_NAME): String {
+        val base = requested.trim()
+            .removeSuffix(".$FILE_EXTENSION")
+            .replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_")
+            .trim()
+            .take(96)
+            .ifBlank { fallback.trim().replace(Regex("""[\\/:*?"<>|]"""), "_").take(96) }
+            .ifBlank { DEFAULT_FILE_NAME }
+        return "$base.$FILE_EXTENSION"
+    }
 
     fun validatePassphrase(passphrase: CharArray): ValidationResult =
         if (SecureConfigCodec.validatePassphrase(passphrase)) {
@@ -484,27 +493,47 @@ class JsonManager @Inject constructor(
         }.format(Date())
 
     private fun writeToDownloads(bytes: ByteArray, fileName: String): Uri? {
-        val safeFileName = ensureGnxExtension(
-            fileName
-                .replace(Regex("""[\\/:*?"<>|]"""), "_")
-                .take(96)
-        )
+        val safeFileName = exportFileName(fileName)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relativePath = Environment.DIRECTORY_DOWNLOADS + File.separator + EXPORT_FOLDER + File.separator
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val resolver = context.contentResolver
+            // Reuse an earlier export with the same name so Android does not
+            // rename the new file to "name (1).nxt".
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                arrayOf(safeFileName, relativePath),
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    android.content.ContentUris.withAppendedId(collection, cursor.getLong(0))
+                } else {
+                    null
+                }
+            }
+            if (existing != null) {
+                val replaced = runCatching {
+                    resolver.openOutputStream(existing, "wt")?.use { output ->
+                        output.write(bytes)
+                        output.flush()
+                        true
+                    } ?: false
+                }.getOrDefault(false)
+                if (replaced) return existing
+            }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, safeFileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, MIME_GNX)
-                put(
-                    MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + File.separator + "NexoraTunnel"
-                )
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val uri = context.contentResolver.insert(collection, values) ?: return null
+            val uri = resolver.insert(collection, values) ?: return null
             return try {
-                val stream = context.contentResolver.openOutputStream(uri)
+                val stream = resolver.openOutputStream(uri)
                 if (stream == null) {
-                    context.contentResolver.delete(uri, null, null)
+                    resolver.delete(uri, null, null)
                     return null
                 }
                 stream.use { output ->
@@ -513,27 +542,31 @@ class JsonManager @Inject constructor(
                 }
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                context.contentResolver.update(uri, values, null, null)
+                resolver.update(uri, values, null, null)
                 uri
             } catch (error: Throwable) {
-                context.contentResolver.delete(uri, null, null)
+                resolver.delete(uri, null, null)
                 throw error
             }
         }
-        @Suppress("DEPRECATION")
+        // Android 8–9: the public Downloads folder needs a storage permission
+        // the app does not request, so use the app's own Documents folder.
         val directory = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "NexoraTunnel"
+            context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir,
+            EXPORT_FOLDER
         ).apply { mkdirs() }
         val output = File(directory, safeFileName)
         output.writeBytes(bytes)
         return Uri.fromFile(output)
     }
 
-    private fun defaultExportFileName(): String = "nexora_tunnel_${System.currentTimeMillis()}.$FILE_EXTENSION"
-
-    private fun ensureGnxExtension(name: String): String =
-        if (name.endsWith(".$FILE_EXTENSION", ignoreCase = true)) name else "$name.$FILE_EXTENSION"
+    /** Human-readable location of automatic exports. */
+    fun exportLocation(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "${Environment.DIRECTORY_DOWNLOADS}/$EXPORT_FOLDER"
+        } else {
+            "Android/data/${context.packageName}/files/${Environment.DIRECTORY_DOCUMENTS}/$EXPORT_FOLDER"
+        }
 
     private fun java.io.InputStream.readBytesLimited(maxBytes: Int): ByteArray {
         val output = java.io.ByteArrayOutputStream()
@@ -559,6 +592,8 @@ class JsonManager @Inject constructor(
         const val MAX_IMPORT_TEXT_CHARS = 44 * 1024 * 1024
         const val MIME_GNX = "application/vnd.ghostnexora.gnx"
         const val FILE_EXTENSION = "nxt"
+        const val EXPORT_FOLDER = "Nexora Tunnel"
+        const val DEFAULT_FILE_NAME = "nexora_configuraciones"
         private const val SHARED_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000L
     }
 }

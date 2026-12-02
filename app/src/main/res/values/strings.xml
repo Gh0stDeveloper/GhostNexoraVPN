@@ -783,4 +783,9 @@
     <!-- SSH method picker -->
     <string name="editor_ssh_variant_choose">Seleccionar método</string>
     <string name="editor_ssh_variant_hint">Cada método muestra los componentes que usa la conexión.</string>
+
+    <!-- Export file name -->
+    <string name="export_file_name">Nombre del archivo</string>
+    <string name="export_file_name_hint">Se guarda en %1$s con este nombre</string>
+    <string name="profiles_msg_saved_at">Guardado en %1$s</string>
 </resources>
