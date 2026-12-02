@@ -1226,7 +1226,7 @@ public final class GhostVpnService extends VpnService {
                 Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.SDK_INT + " · " + abi,
                 profile.getId(), "SYSTEM");
         log(LogLevel.INFO,
-                "Ghost Nexora VPN " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")",
+                "Nexora Tunnel VPN " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")",
                 profile.getId(), "SYSTEM");
         log(LogLevel.INFO, "Red de salida: " + physicalNetworkType, profile.getId(), "NETWORK");
         if (profile.isLocked()) {

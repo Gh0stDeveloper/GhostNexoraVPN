@@ -97,7 +97,7 @@ class LogsViewModel @Inject constructor(
     fun exportLogsAsText(logs: List<LogEntry>): String {
         val generatedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())
         return buildString {
-            appendLine("Ghost Nexora VPN — Diagnostic report")
+            appendLine("Nexora Tunnel VPN — Diagnostic report")
             appendLine("Generated: $generatedAt")
             appendLine("Application: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")

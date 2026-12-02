@@ -91,6 +91,10 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.ghostnexora.vpn.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -142,8 +146,6 @@ private fun GhostNexoraApp() {
             navController.navigate(Screen.Import.route) { launchSingleTop = true }
         }
     }
-
-    SensitiveWindowProtection(currentRoute)
 
     NativePermissionBootstrap(
         enabled = settingsState.initialized && settingsState.firstLaunch,
@@ -217,27 +219,19 @@ private fun GhostNexoraApp() {
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SensitiveWindowProtection(route: String?) {
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-    val sensitive = route == Screen.Profiles.route ||
-        route == Screen.CreateProfile.route ||
-        route?.startsWith("edit_profile") == true ||
-        route == Screen.Import.route ||
-        route == Screen.Export.route
-
-    DisposableEffect(activity, sensitive) {
-        if (sensitive) {
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Branded splash, shown once per launch (not after rotation).
+        var showSplash by rememberSaveable { mutableStateOf(true) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(1_100)
+            showSplash = false
         }
-        onDispose {
-            if (sensitive) activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showSplash,
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(280))
+        ) {
+            com.ghostnexora.vpn.ui.components.SplashOverlay()
         }
     }
 }

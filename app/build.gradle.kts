@@ -106,6 +106,7 @@ android {
 
     sourceSets.getByName("main") {
         jniLibs.srcDir(layout.buildDirectory.dir("generated/dnstt/jniLibs"))
+        jniLibs.srcDir(layout.buildDirectory.dir("generated/nexora/jniLibs"))
         assets.srcDir(layout.buildDirectory.dir("generated/dnstt/licenses"))
     }
 

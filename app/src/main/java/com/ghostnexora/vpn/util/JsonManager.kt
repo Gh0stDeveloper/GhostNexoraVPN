@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.ghostnexora.vpn.BuildConfig
+import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
@@ -21,6 +22,8 @@ import com.ghostnexora.vpn.security.Gnx3ProtectionMode
 import com.ghostnexora.vpn.security.HtmlNoteSanitizer
 import com.ghostnexora.vpn.security.LockedProfileVault
 import com.ghostnexora.vpn.security.NativeGuard
+import com.ghostnexora.vpn.security.NexoraGuard
+import com.ghostnexora.vpn.security.NexoraGuardException
 import com.ghostnexora.vpn.security.SecureConfigCodec
 import com.ghostnexora.vpn.security.SecureConfigException
 import com.google.gson.Gson
@@ -114,8 +117,8 @@ class JsonManager @Inject constructor(
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")
             .trim('_')
             .take(48)
-            .ifBlank { "ghost_nexora_profile" }
-        return File(directory, "${safeName}_${System.currentTimeMillis()}.gnx").apply {
+            .ifBlank { "nexora_profile" }
+        return File(directory, "${safeName}_${System.currentTimeMillis()}.$FILE_EXTENSION").apply {
             writeBytes(encrypted)
         }
     }
@@ -127,7 +130,7 @@ class JsonManager @Inject constructor(
         val encrypted = encryptIndividual(profile, options)
         writeToDownloads(
             encrypted,
-            "${profile.name.ifBlank { "ghost_nexora_profile" }}_${System.currentTimeMillis()}.gnx"
+            "${profile.name.ifBlank { "nexora_profile" }}_${System.currentTimeMillis()}.$FILE_EXTENSION"
         )
     }.getOrNull()
 
@@ -140,6 +143,7 @@ class JsonManager @Inject constructor(
 
     private fun parseImportBytes(bytes: ByteArray, passphrase: CharArray?): ImportResult {
         if (bytes.isEmpty()) return ImportResult.Error("El archivo está vacío")
+        if (NexoraGuard.isNxt(bytes)) return parseNxt(bytes, passphrase)
         if (bytes.size >= GNX4_MAGIC.size && GNX4_MAGIC.indices.all { bytes[it] == GNX4_MAGIC[it] }) {
             val inner = NativeGuard.openGnx4(bytes)
             try {
@@ -151,6 +155,71 @@ class JsonManager @Inject constructor(
         }
         return parseBinaryEnvelope(bytes, passphrase)
             ?: importFromString(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"), passphrase)
+    }
+
+    /** Opens a `.nxt` file sealed by the Rust protection module. */
+    private fun parseNxt(bytes: ByteArray, passphrase: CharArray?): ImportResult {
+        val flags = NexoraGuard.flags(bytes)
+        if (flags >= 0 && flags and NexoraGuard.FLAG_PASSWORD != 0 && (passphrase == null || passphrase.isEmpty())) {
+            return ImportResult.PasswordRequired(context.getString(R.string.nxt_password_required))
+        }
+        val plaintext = try {
+            NexoraGuard.open(bytes, passphrase, DeviceIdentity.id(context))
+        } catch (error: NexoraGuardException) {
+            return when (error.code) {
+                NexoraGuardException.PASSWORD_REQUIRED ->
+                    ImportResult.PasswordRequired(context.getString(R.string.nxt_password_required))
+                NexoraGuardException.WRONG_PASSWORD ->
+                    ImportResult.PasswordRequired(context.getString(R.string.nxt_wrong_password))
+                NexoraGuardException.DEVICE_MISMATCH ->
+                    ImportResult.Error(context.getString(R.string.nxt_device_mismatch))
+                NexoraGuardException.UNAVAILABLE ->
+                    ImportResult.Error(context.getString(R.string.nxt_unavailable))
+                else -> ImportResult.Error(context.getString(R.string.nxt_corrupted))
+            }
+        }
+        return try {
+            importDocument(plaintext.toString(Charsets.UTF_8), sourceName = context.getString(R.string.nxt_source))
+        } catch (error: Throwable) {
+            ImportResult.Error(safeError(error))
+        } finally {
+            NativeGuard.wipe(plaintext)
+        }
+    }
+
+    /**
+     * Imports a decoded document: a bundle (`profiles`) or one profile
+     * document with its creator lock policy.
+     */
+    private fun importDocument(json: String, sourceName: String): ImportResult {
+        if (com.google.gson.JsonParser.parseString(json).asJsonObject.has("profiles")) {
+            return parseGnx3Bundle(json, sourceName)
+        }
+        val document = gson.fromJson(json, Gnx3ProfileDocument::class.java)
+            ?: return ImportResult.Error("El paquete está vacío")
+        require(document.packageId.isNotBlank()) { "Paquete sin identidad" }
+        if (document.locked) NativeGuard.requireProtectedRuntime()
+        val mapped = document.profile?.toVpnProfile()
+            ?: return ImportResult.Error("El paquete no contiene un perfil válido")
+        val sanitizedNote = HtmlNoteSanitizer.sanitize(document.noteHtml.orEmpty())
+        val imported = mapped.copy(
+            id = UUID.randomUUID().toString(),
+            noteHtml = sanitizedNote,
+            notes = "",
+            isLocked = document.locked,
+            sealedConfig = "",
+            lockedPackageId = document.packageId,
+            protectionVersion = 3,
+            createdAt = System.currentTimeMillis(),
+            lastUsed = "",
+            isFavorite = false
+        )
+        val ready = if (document.locked) lockedProfileVault.seal(imported, document.packageId) else imported
+        return ImportResult.Success(
+            profiles = listOf(lockedProfileVault.visible(ready)),
+            sourceName = sourceName,
+            storageProfiles = listOf(ready)
+        )
     }
 
     private fun parseBinaryEnvelope(bytes: ByteArray, passphrase: CharArray?): ImportResult? =
@@ -175,7 +244,7 @@ class JsonManager @Inject constructor(
             val json = SecureConfigCodec.decrypt(bytes, passphrase)
             parseJson(json)?.let { result ->
                 when (result) {
-                    is ImportResult.Success -> result.copy(sourceName = "Ghost Nexora cifrado GNX2")
+                    is ImportResult.Success -> result.copy(sourceName = "GNX2")
                     else -> result
                 }
             } ?: ImportResult.Error("El contenido descifrado no contiene perfiles válidos")
@@ -341,29 +410,12 @@ class JsonManager @Inject constructor(
 
     private fun encodeBundle(profiles: List<VpnProfile>, options: BundleExportOptions): ByteArray {
         require(profiles.isNotEmpty() && profiles.none(VpnProfile::isLocked))
-        val json = exportPlainJson(profiles)
-        val encoded = when (options.mode) {
-            BundleProtection.PASSWORD -> Gnx3ConfigCodec.encrypt(
-                json, Gnx3ProtectionKey.Password(requireNotNull(options.password)), locked = false
-            )
-            BundleProtection.APP_MANAGED -> {
-                val key = appManagedKeyProvider.obtain()
-                try {
-                    Gnx3ConfigCodec.encrypt(json, Gnx3ProtectionKey.AppManaged(key), locked = false)
-                } finally {
-                    NativeGuard.wipe(key)
-                }
-            }
-            BundleProtection.DEVICE_BOUND -> {
-                val bytes = json.toByteArray(Charsets.UTF_8)
-                try {
-                    deviceBoundCodec.encrypt(bytes)
-                } finally {
-                    NativeGuard.wipe(bytes)
-                }
-            }
+        val json = exportPlainJson(profiles).toByteArray(Charsets.UTF_8)
+        return try {
+            sealNxt(json, options.password, options.deviceId)
+        } finally {
+            NativeGuard.wipe(json)
         }
-        return sealExport(encoded)
     }
 
     private fun encryptIndividual(
@@ -372,13 +424,6 @@ class JsonManager @Inject constructor(
     ): ByteArray {
         require(!profile.isLocked) {
             "Una configuración bloqueada no se puede reexportar"
-        }
-        if (options.protectionMode == Gnx3ProtectionMode.PASSWORD) {
-            val password = options.password
-                ?: throw IllegalArgumentException("Falta la contraseña GNX3")
-            require(Gnx3ConfigCodec.validatePassword(password)) {
-                "La contraseña GNX3 debe tener al menos 10 caracteres"
-            }
         }
         val packageId = UUID.randomUUID().toString()
         val sanitizedNote = HtmlNoteSanitizer.sanitize(options.noteHtml)
@@ -401,42 +446,31 @@ class JsonManager @Inject constructor(
             profile = exportedProfile.toJson()
         )
         val jsonBytes = gson.toJson(document).toByteArray(Charsets.UTF_8)
-        val encoded = try {
-            when (options.protectionMode) {
-                Gnx3ProtectionMode.PASSWORD -> Gnx3ConfigCodec.encrypt(
-                    jsonBytes.toString(Charsets.UTF_8),
-                    Gnx3ProtectionKey.Password(requireNotNull(options.password)),
-                    options.locked
-                )
-                Gnx3ProtectionMode.APP_MANAGED -> {
-                    val appKey = appManagedKeyProvider.obtain()
-                    try {
-                        Gnx3ConfigCodec.encrypt(
-                            jsonBytes.toString(Charsets.UTF_8),
-                            Gnx3ProtectionKey.AppManaged(appKey),
-                            options.locked
-                        )
-                    } finally {
-                        NativeGuard.wipe(appKey)
-                    }
-                }
-            }
+        return try {
+            sealNxt(jsonBytes, options.password, options.deviceId)
         } finally {
             NativeGuard.wipe(jsonBytes)
         }
-        return sealExport(encoded)
     }
 
-    private fun sealExport(inner: ByteArray): ByteArray = try {
-        require(inner.size <= MAX_IMPORT_BYTES - GNX4_OVERHEAD) { "El paquete GNX excede el límite de tamaño" }
-        NativeGuard.sealGnx4(inner)
-    } finally {
-        NativeGuard.wipe(inner)
+    private fun sealNxt(plaintext: ByteArray, password: CharArray?, deviceId: String?): ByteArray {
+        val device = deviceId?.takeIf(String::isNotBlank)?.let {
+            requireNotNull(DeviceIdentity.normalize(it)) { context.getString(R.string.nxt_invalid_device) }
+        }
+        return try {
+            NexoraGuard.seal(plaintext, password, device)
+        } catch (error: NexoraGuardException) {
+            throw IllegalStateException(
+                context.getString(
+                    if (error.code == NexoraGuardException.UNAVAILABLE) R.string.nxt_unavailable else R.string.nxt_seal_failed
+                )
+            )
+        }
     }
 
     private fun exportPlainJson(profiles: List<VpnProfile>): String {
         val document = VpnProfileDocument(
-            appName = "Ghost Nexora VPN",
+            appName = "Nexora Tunnel VPN",
             version = BuildConfig.VERSION_NAME,
             exportedAt = utcNow(),
             profiles = profiles.map(VpnProfile::toJson)
@@ -461,7 +495,7 @@ class JsonManager @Inject constructor(
                 put(MediaStore.MediaColumns.MIME_TYPE, MIME_GNX)
                 put(
                     MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + File.separator + "GhostNexoraVPN"
+                    Environment.DIRECTORY_DOWNLOADS + File.separator + "NexoraTunnel"
                 )
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
@@ -489,17 +523,17 @@ class JsonManager @Inject constructor(
         @Suppress("DEPRECATION")
         val directory = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "GhostNexoraVPN"
+            "NexoraTunnel"
         ).apply { mkdirs() }
         val output = File(directory, safeFileName)
         output.writeBytes(bytes)
         return Uri.fromFile(output)
     }
 
-    private fun defaultExportFileName(): String = "ghost_nexora_${System.currentTimeMillis()}.gnx"
+    private fun defaultExportFileName(): String = "nexora_tunnel_${System.currentTimeMillis()}.$FILE_EXTENSION"
 
     private fun ensureGnxExtension(name: String): String =
-        if (name.endsWith(".gnx", ignoreCase = true)) name else "$name.gnx"
+        if (name.endsWith(".$FILE_EXTENSION", ignoreCase = true)) name else "$name.$FILE_EXTENSION"
 
     private fun java.io.InputStream.readBytesLimited(maxBytes: Int): ByteArray {
         val output = java.io.ByteArrayOutputStream()
@@ -524,22 +558,25 @@ class JsonManager @Inject constructor(
         const val MAX_IMPORT_BYTES = 32 * 1024 * 1024
         const val MAX_IMPORT_TEXT_CHARS = 44 * 1024 * 1024
         const val MIME_GNX = "application/vnd.ghostnexora.gnx"
+        const val FILE_EXTENSION = "nxt"
         private const val SHARED_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000L
     }
 }
 
-enum class BundleProtection { APP_MANAGED, PASSWORD, DEVICE_BOUND }
-
+/**
+ * Export options. Every file is protected with the application key; a
+ * password and a recipient device ID are optional extra factors.
+ */
 data class BundleExportOptions(
-    val mode: BundleProtection,
-    val password: CharArray? = null
+    val password: CharArray? = null,
+    val deviceId: String? = null
 )
 
 data class IndividualExportOptions(
     val locked: Boolean,
     val noteHtml: String,
-    val protectionMode: Gnx3ProtectionMode,
-    val password: CharArray? = null
+    val password: CharArray? = null,
+    val deviceId: String? = null
 )
 
 data class Gnx3ProfileDocument(
@@ -552,7 +589,7 @@ data class Gnx3ProfileDocument(
 )
 
 data class VpnProfileDocument(
-    val appName: String? = "Ghost Nexora VPN",
+    val appName: String? = "Nexora Tunnel VPN",
     val version: String? = BuildConfig.VERSION_NAME,
     val exportedAt: String? = null,
     val profiles: List<VpnProfileJson>? = null

@@ -38,7 +38,7 @@ data class DiagnosticReport(
     val successful: Boolean get() = steps.none { it.status == DiagnosticStatus.FAILED }
 
     fun asText(): String = buildString {
-        appendLine("Ghost Nexora VPN — Connection diagnostics")
+        appendLine("Nexora Tunnel VPN — Connection diagnostics")
         appendLine("Profile: $profileName")
         appendLine("Started: $startedAt")
         appendLine("Finished: $finishedAt")

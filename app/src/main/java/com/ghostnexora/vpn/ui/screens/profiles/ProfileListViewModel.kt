@@ -9,6 +9,7 @@ import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.repository.ProfileRepository
 import com.ghostnexora.vpn.security.Gnx3ProtectionMode
 import com.ghostnexora.vpn.util.IndividualExportOptions
+import com.ghostnexora.vpn.util.DeviceIdentity
 import com.ghostnexora.vpn.util.JsonManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -146,6 +147,8 @@ class ProfileListViewModel @Inject constructor(
                 exportUsePassword = false,
                 exportPassword = "",
                 exportPasswordConfirmation = "",
+                exportLockDevice = false,
+                exportDeviceId = "",
                 exportNoteHtml = profile.displayNoteHtml,
                 exportError = null
             )
@@ -188,6 +191,18 @@ class ProfileListViewModel @Inject constructor(
         }
     }
 
+    fun setExportLockDevice(value: Boolean) {
+        _uiState.update { it.copy(exportLockDevice = value, exportError = null) }
+    }
+
+    fun setExportDeviceId(value: String) {
+        _uiState.update { it.copy(exportDeviceId = value.trim().take(80), exportError = null) }
+    }
+
+    fun useThisDeviceForExport() {
+        _uiState.update { it.copy(exportDeviceId = DeviceIdentity.id(context), exportError = null) }
+    }
+
     fun setExportNoteHtml(value: String) {
         _uiState.update { it.copy(exportNoteHtml = value.take(64 * 1024), exportError = null) }
     }
@@ -197,7 +212,7 @@ class ProfileListViewModel @Inject constructor(
         val profile = state.exportProfile ?: return
         if (state.exportUsePassword) {
             when {
-                state.exportPassword.length < 10 -> {
+                state.exportPassword.length < MIN_EXPORT_PASSWORD -> {
                     _uiState.update {
                         it.copy(exportError = context.getString(R.string.profiles_msg_password_short))
                     }
@@ -210,6 +225,11 @@ class ProfileListViewModel @Inject constructor(
             }
         }
 
+        if (state.exportLockDevice && DeviceIdentity.normalize(state.exportDeviceId) == null) {
+            _uiState.update { it.copy(exportError = context.getString(R.string.nxt_invalid_device)) }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(exportInProgress = true, exportError = null) }
             val password = state.exportPassword
@@ -219,12 +239,8 @@ class ProfileListViewModel @Inject constructor(
                 val options = IndividualExportOptions(
                     locked = state.exportLocked,
                     noteHtml = state.exportNoteHtml,
-                    protectionMode = if (state.exportUsePassword) {
-                        Gnx3ProtectionMode.PASSWORD
-                    } else {
-                        Gnx3ProtectionMode.APP_MANAGED
-                    },
-                    password = password
+                    password = password,
+                    deviceId = state.exportDeviceId.takeIf { state.exportLockDevice }
                 )
                 if (share) {
                     val file = jsonManager.exportIndividualToCache(profile, options)
@@ -282,6 +298,8 @@ data class ProfileListUiState(
     val exportUsePassword: Boolean = false,
     val exportPassword: String = "",
     val exportPasswordConfirmation: String = "",
+    val exportLockDevice: Boolean = false,
+    val exportDeviceId: String = "",
     val exportNoteHtml: String = "",
     val exportInProgress: Boolean = false,
     val exportError: String? = null,
@@ -290,10 +308,13 @@ data class ProfileListUiState(
     val exportPasswordValid: Boolean
         get() = !exportUsePassword ||
             (
-                exportPassword.length >= 10 &&
+                exportPassword.length >= MIN_EXPORT_PASSWORD &&
                     exportPassword == exportPasswordConfirmation
                 )
 }
+
+/** Minimum password length accepted by the file protection module. */
+const val MIN_EXPORT_PASSWORD = 6
 
 enum class ProfileFilter(val label: String) {
     ALL("Todos"),

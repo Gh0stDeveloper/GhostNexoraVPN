@@ -23,7 +23,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,36 +162,52 @@ fun HeaderAction(
 }
 
 /**
- * Static decorative shapes behind the content. They are drawn once with low
- * contrast and never animate, so they add depth without distracting.
+ * Decorative shapes behind the content. They drift slowly (a full cycle takes
+ * about half a minute) and only the draw phase is invalidated, so the screen
+ * content is not recomposed. With animations disabled they stay still.
  */
 @Composable
 fun DecorativeBackground(modifier: Modifier = Modifier) {
     val shape = if (UiPreferences.amoled) Color(0xFF0D0E11) else Color(0xFF1C1F25)
     val outline = if (UiPreferences.amoled) Color(0xFF15171B) else Color(0xFF22262D)
+    val phase: State<Float> = if (UiPreferences.animations) {
+        rememberInfiniteTransition(label = "background").animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(32_000, easing = LinearEasing), RepeatMode.Restart),
+            label = "background-phase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
     Canvas(modifier.fillMaxSize()) {
+        val t = phase.value
         val w = size.width
         val h = size.height
-        drawCircle(shape, radius = w * 0.2f, center = Offset(w * 0.52f, h * 0.06f))
-        drawCircle(shape, radius = w * 0.26f, center = Offset(w * 1.02f, h * 0.2f))
-        rotate(degrees = 18f, pivot = Offset(w * 0.12f, h * 0.72f)) {
+        fun drift(seed: Float, amplitude: Float) = Offset(
+            sin(t + seed) * w * amplitude,
+            cos(t * 0.8f + seed) * w * amplitude
+        )
+        drawCircle(shape, radius = w * 0.2f, center = Offset(w * 0.52f, h * 0.06f) + drift(0f, 0.05f))
+        drawCircle(shape, radius = w * 0.26f, center = Offset(w * 1.02f, h * 0.2f) + drift(1.7f, 0.04f))
+        rotate(degrees = 18f + sin(t) * 10f, pivot = Offset(w * 0.12f, h * 0.72f)) {
             drawRoundRect(
                 outline,
-                topLeft = Offset(w * 0.04f, h * 0.66f),
+                topLeft = Offset(w * 0.04f, h * 0.66f) + drift(3.1f, 0.03f),
                 size = Size(w * 0.2f, w * 0.2f),
                 cornerRadius = CornerRadius(w * 0.05f),
                 style = Stroke(width = 3.dp.toPx())
             )
         }
-        rotate(degrees = -12f, pivot = Offset(w * 0.8f, h * 0.8f)) {
+        rotate(degrees = -12f + cos(t) * 8f, pivot = Offset(w * 0.8f, h * 0.8f)) {
             drawRoundRect(
                 shape,
-                topLeft = Offset(w * 0.66f, h * 0.74f),
+                topLeft = Offset(w * 0.66f, h * 0.74f) + drift(4.4f, 0.03f),
                 size = Size(w * 0.3f, w * 0.26f),
                 cornerRadius = CornerRadius(w * 0.09f)
             )
         }
-        drawCircle(shape, radius = w * 0.1f, center = Offset(w * 0.5f, h * 0.5f))
+        drawCircle(shape, radius = w * 0.1f, center = Offset(w * 0.5f, h * 0.5f) + drift(5.2f, 0.06f))
     }
 }
 

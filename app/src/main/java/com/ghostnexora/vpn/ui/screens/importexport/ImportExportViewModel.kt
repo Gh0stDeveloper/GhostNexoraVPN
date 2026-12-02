@@ -8,8 +8,8 @@ import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.repository.ProfileRepository
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.util.BundleExportOptions
-import com.ghostnexora.vpn.util.BundleProtection
 import com.ghostnexora.vpn.util.ImportResult
+import com.ghostnexora.vpn.util.DeviceIdentity
 import com.ghostnexora.vpn.util.JsonManager
 import com.ghostnexora.vpn.util.ProfileFingerprint
 import com.ghostnexora.vpn.util.ProfileTechnicalSummaries
@@ -255,8 +255,20 @@ class ImportExportViewModel @Inject constructor(
         }
     }
 
-    fun setExportProtection(mode: BundleProtection) {
-        _exportState.update { it.copy(protection = mode, password = "", passwordConfirmation = "", error = null) }
+    fun setExportUsePassword(enabled: Boolean) {
+        _exportState.update { it.copy(usePassword = enabled, password = "", passwordConfirmation = "", error = null) }
+    }
+
+    fun setExportLockDevice(enabled: Boolean) {
+        _exportState.update { it.copy(lockDevice = enabled, error = null) }
+    }
+
+    fun setExportDeviceId(value: String) {
+        _exportState.update { it.copy(deviceId = value.trim().take(80), error = null) }
+    }
+
+    fun useThisDeviceForExport() {
+        _exportState.update { it.copy(deviceId = DeviceIdentity.id(context), error = null) }
     }
 
     fun exportSelected(allProfiles: List<VpnProfile>) = export(allProfiles) { selection, options ->
@@ -278,8 +290,15 @@ class ImportExportViewModel @Inject constructor(
             _exportState.update { it.copy(error = context.getString(R.string.export_invalid_selection)) }
             return
         }
-        val password = state.password.takeIf { state.protection == BundleProtection.PASSWORD }?.toCharArray()
-        val options = BundleExportOptions(state.protection, password)
+        if (state.lockDevice && DeviceIdentity.normalize(state.deviceId) == null) {
+            _exportState.update { it.copy(error = context.getString(R.string.nxt_invalid_device)) }
+            return
+        }
+        val password = state.password.takeIf { state.usePassword }?.toCharArray()
+        val options = BundleExportOptions(
+            password = password,
+            deviceId = state.deviceId.takeIf { state.lockDevice }
+        )
         _exportState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
@@ -358,7 +377,9 @@ data class ImportUiState(
 data class ExportUiState(
     val isLoading: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
-    val protection: BundleProtection = BundleProtection.APP_MANAGED,
+    val usePassword: Boolean = false,
+    val lockDevice: Boolean = false,
+    val deviceId: String = "",
     val password: String = "",
     val passwordConfirmation: String = "",
     val exportSuccess: Boolean = false,
@@ -367,6 +388,6 @@ data class ExportUiState(
 ) {
     val hasSelection: Boolean get() = selectedIds.isNotEmpty()
     val passwordValid: Boolean
-        get() = protection != BundleProtection.PASSWORD ||
-            (password.length >= 10 && password == passwordConfirmation)
+        get() = !usePassword ||
+            (password.length >= com.ghostnexora.vpn.ui.screens.profiles.MIN_EXPORT_PASSWORD && password == passwordConfirmation)
 }

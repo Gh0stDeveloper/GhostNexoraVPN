@@ -15,6 +15,10 @@ import javax.inject.Inject
 
 @HiltAndroidApp
 class GhostNexoraApp : Application() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.ghostnexora.vpn.util.AppLanguage.wrap(base))
+    }
+
     @Inject
     lateinit var repository: ProfileRepository
 

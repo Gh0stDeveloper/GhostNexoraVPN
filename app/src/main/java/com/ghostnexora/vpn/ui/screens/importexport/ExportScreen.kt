@@ -59,6 +59,7 @@ import com.ghostnexora.vpn.ui.theme.FormField
 import com.ghostnexora.vpn.ui.theme.GhostButton
 import com.ghostnexora.vpn.ui.theme.GhostOutlineButton
 import com.ghostnexora.vpn.ui.theme.OptionCard
+import com.ghostnexora.vpn.ui.theme.SwitchRow
 import com.ghostnexora.vpn.ui.theme.SectionCard
 import com.ghostnexora.vpn.ui.theme.SelectionMark
 import com.ghostnexora.vpn.ui.theme.SurfaceElevated
@@ -69,7 +70,6 @@ import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.ui.theme.TextTertiary
 import com.ghostnexora.vpn.ui.theme.Warning
-import com.ghostnexora.vpn.util.BundleProtection
 
 @Composable
 fun ExportScreen(
@@ -218,28 +218,19 @@ fun ExportScreen(
                         icon = Icons.Outlined.Shield,
                         accent = Success
                     ) {
-                        BundleProtection.entries.forEach { mode ->
-                            OptionCard(
-                                title = stringResource(
-                                    when (mode) {
-                                        BundleProtection.APP_MANAGED -> R.string.export_portable
-                                        BundleProtection.PASSWORD -> R.string.export_password
-                                        BundleProtection.DEVICE_BOUND -> R.string.export_device
-                                    }
-                                ),
-                                description = stringResource(
-                                    when (mode) {
-                                        BundleProtection.APP_MANAGED -> R.string.export_portable_detail
-                                        BundleProtection.PASSWORD -> R.string.export_password_detail
-                                        BundleProtection.DEVICE_BOUND -> R.string.export_device_detail
-                                    }
-                                ),
-                                selected = state.protection == mode,
-                                enabled = !state.isLoading,
-                                onClick = { viewModel.setExportProtection(mode) }
-                            )
-                        }
-                        if (state.protection == BundleProtection.PASSWORD) {
+                        Text(
+                            stringResource(R.string.export_footer),
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        SwitchRow(
+                            title = stringResource(R.string.export_custom_password),
+                            subtitle = stringResource(R.string.export_custom_password_desc),
+                            checked = state.usePassword,
+                            enabled = !state.isLoading,
+                            onCheckedChange = viewModel::setExportUsePassword
+                        )
+                        if (state.usePassword) {
                             FormField(
                                 value = state.password,
                                 onValueChange = viewModel::setExportPassword,
@@ -263,6 +254,25 @@ fun ExportScreen(
                                 keyboardType = KeyboardType.Password,
                                 visualTransformation = PasswordVisualTransformation()
                             )
+                        }
+                        SwitchRow(
+                            title = stringResource(R.string.export_device_lock),
+                            subtitle = stringResource(R.string.export_device_lock_desc),
+                            checked = state.lockDevice,
+                            enabled = !state.isLoading,
+                            onCheckedChange = viewModel::setExportLockDevice
+                        )
+                        if (state.lockDevice) {
+                            FormField(
+                                value = state.deviceId,
+                                onValueChange = viewModel::setExportDeviceId,
+                                label = stringResource(R.string.export_device_id),
+                                helper = stringResource(R.string.export_device_id_hint),
+                                monospace = true
+                            )
+                            TextButton(onClick = viewModel::useThisDeviceForExport) {
+                                Text(stringResource(R.string.export_device_use_this), color = BrandCyan)
+                            }
                         }
                     }
                 }
@@ -292,7 +302,7 @@ fun ExportScreen(
                         )
                         GhostOutlineButton(
                             text = stringResource(R.string.export_location),
-                            onClick = { manualSave.launch("ghost_nexora_${System.currentTimeMillis()}.gnx") },
+                            onClick = { manualSave.launch("nexora_tunnel_${System.currentTimeMillis()}.nxt") },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = canExport
                         )

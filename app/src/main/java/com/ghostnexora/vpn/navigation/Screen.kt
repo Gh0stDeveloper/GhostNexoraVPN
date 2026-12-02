@@ -104,6 +104,14 @@ sealed class Screen(
         iconSelected = Icons.Filled.Info
     )
 
+    object Language : Screen(
+        route = "language",
+        title = R.string.settings_language,
+        icon = Icons.Outlined.Translate,
+        iconSelected = Icons.Filled.Translate,
+        showInDrawer = false
+    )
+
     object EditProfile : Screen(
         route = "edit_profile/{profileId}",
         title = R.string.edit_profile_title,

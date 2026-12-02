@@ -79,6 +79,11 @@ jobs:
       - name: Build DNSTT engine for Android ABIs
         run: bash scripts/build-dnstt-android.sh
 
+      - name: Build Nexora file protection library (Rust)
+        env:
+          NEXORA_EXPORT_KEY: ${{ secrets.NEXORA_EXPORT_KEY }}
+        run: bash scripts/build-nexora-guard.sh
+
       - name: Verify native dependencies
         run: |
           printf '%s  %s\n' "$XRAY_LIB_SHA256" app/libs/libv2ray.aar | sha256sum -c -
@@ -284,6 +289,10 @@ jobs:
           unzip -l "$APK" > debug-apk-contents.txt
           for abi in arm64-v8a armeabi-v7a x86_64; do
             grep -Fq "lib/$abi/libgnxdnstt.so" debug-apk-contents.txt
+            grep -Fq "lib/$abi/libnexoraguard.so" debug-apk-contents.txt || {
+              echo "Missing libnexoraguard.so for $abi"
+              exit 1
+            }
             grep -Fq "lib/$abi/libghostguard.so" debug-apk-contents.txt || {
               echo "Missing libghostguard.so for $abi"
               exit 1

@@ -15,9 +15,9 @@ class ExportNotesUiArchitectureTest {
         listOf(
             "export_editable" to "Configuración editable",
             "export_choice_locked" to "Configuración bloqueada",
-            "export_app_encryption" to "Cifrado automático por la aplicación",
             "export_custom_password" to "Contraseña personalizada",
-            "export_footer" to "Todos los archivos GNX4 se cifran con la clave de la aplicación"
+            "export_device_lock" to "Bloquear a un dispositivo (HWID)",
+            "export_footer" to "Todos los archivos .nxt van protegidos con la clave interna de la aplicación"
         ).forEach { (key, text) ->
             assertTrue(source.contains("R.string.$key"))
             assertTrue(strings.contains("<string name=\"$key\">$text"))

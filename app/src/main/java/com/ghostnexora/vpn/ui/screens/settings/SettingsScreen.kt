@@ -7,6 +7,13 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import com.ghostnexora.vpn.util.AppLanguage
+import com.ghostnexora.vpn.util.DeviceIdentity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -121,12 +128,15 @@ import com.ghostnexora.vpn.util.PermissionHelper
 @Composable
 fun SettingsScreen(
     onOpenMenu: () -> Unit = {},
+    onOpenLanguage: () -> Unit = {},
     onCheckUpdates: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     var showClearLogs by remember { mutableStateOf(false) }
     var showLogsLimit by remember { mutableStateOf(false) }
     var showClearHosts by remember { mutableStateOf(false) }
@@ -187,20 +197,12 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
         ) {
             SettingsSection(stringResource(R.string.settings_section_personalization), Icons.Outlined.Palette) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    NavRow(
-                        title = stringResource(R.string.settings_language),
-                        subtitle = stringResource(R.string.settings_language_device),
-                        icon = Icons.Outlined.Translate,
-                        onClick = {
-                            val intent = android.content.Intent(
-                                android.provider.Settings.ACTION_APP_LOCALE_SETTINGS,
-                                android.net.Uri.fromParts("package", context.packageName, null)
-                            )
-                            runCatching { context.startActivity(intent) }
-                        }
-                    )
-                }
+                NavRow(
+                    title = stringResource(R.string.settings_language),
+                    subtitle = stringResource(AppLanguage.current(context).labelRes),
+                    icon = Icons.Outlined.Translate,
+                    onClick = onOpenLanguage
+                )
                 SwitchSetting(
                     stringResource(R.string.settings_amoled),
                     stringResource(R.string.settings_amoled_desc),
@@ -212,6 +214,49 @@ fun SettingsScreen(
                     stringResource(R.string.settings_animations_desc),
                     UiPreferences.animations
                 ) { UiPreferences.updateAnimations(it) }
+            }
+
+            SettingsSection(stringResource(R.string.settings_device_id), Icons.Outlined.Fingerprint) {
+                val deviceId = remember { DeviceIdentity.id(context) }
+                val copiedMessage = stringResource(R.string.settings_device_id_copied)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ControlShape)
+                        .background(SurfaceDim)
+                        .padding(start = Dimens.SpaceLG, end = Dimens.SpaceSM, top = Dimens.SpaceMD, bottom = Dimens.SpaceMD),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_device_id),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            deviceId,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                            color = TextSecondary
+                        )
+                    }
+                    HeaderAction(
+                        icon = Icons.Outlined.ContentCopy,
+                        contentDescription = stringResource(R.string.settings_device_id_copy),
+                        onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(deviceId))
+                            scope.launch { snackbar.showSnackbar(copiedMessage) }
+                        },
+                        container = PrimaryContainer,
+                        tint = OnPrimaryContainer
+                    )
+                }
+                Text(
+                    stringResource(R.string.settings_device_id_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
+                )
             }
 
             SettingsSection(stringResource(R.string.settings_section_protection), Icons.Outlined.Shield) {

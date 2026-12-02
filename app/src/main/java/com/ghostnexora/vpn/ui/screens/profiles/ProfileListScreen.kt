@@ -28,6 +28,9 @@ import com.ghostnexora.vpn.ui.theme.ScreenHeader
 import com.ghostnexora.vpn.ui.theme.TertiaryContainer
 import com.ghostnexora.vpn.ui.theme.BrandViolet
 import com.ghostnexora.vpn.ui.theme.ChipSelector
+import com.ghostnexora.vpn.ui.theme.FormField
+import com.ghostnexora.vpn.ui.theme.SwitchRow
+import androidx.compose.ui.text.input.KeyboardType
 import com.ghostnexora.vpn.ui.theme.ControlShape
 import com.ghostnexora.vpn.ui.theme.NeonGreen
 import com.ghostnexora.vpn.ui.theme.SurfaceElevated
@@ -181,6 +184,9 @@ fun ProfileListScreen(
             onUsePasswordChange = viewModel::setExportUsePassword,
             onPasswordChange = viewModel::setExportPassword,
             onPasswordConfirmationChange = viewModel::setExportPasswordConfirmation,
+            onLockDeviceChange = viewModel::setExportLockDevice,
+            onDeviceIdChange = viewModel::setExportDeviceId,
+            onUseThisDevice = viewModel::useThisDeviceForExport,
             onNoteChange = viewModel::setExportNoteHtml,
             onSave = { viewModel.exportIndividual(share = false) },
             onShare = { viewModel.exportIndividual(share = true) }
@@ -483,6 +489,9 @@ private fun IndividualExportDialog(
     onUsePasswordChange: (Boolean) -> Unit,
     onPasswordChange: (String) -> Unit,
     onPasswordConfirmationChange: (String) -> Unit,
+    onLockDeviceChange: (Boolean) -> Unit,
+    onDeviceIdChange: (String) -> Unit,
+    onUseThisDevice: () -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit
@@ -540,43 +549,64 @@ private fun IndividualExportDialog(
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleSmall
                 )
-                ExportChoiceRow(
-                    selected = !state.exportUsePassword,
-                    title = stringResource(R.string.export_app_encryption),
-                    description = stringResource(R.string.export_app_encryption_desc),
-                    enabled = !state.exportInProgress,
-                    onClick = { onUsePasswordChange(false) }
+                Text(
+                    stringResource(R.string.export_footer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextTertiary
                 )
-                ExportChoiceRow(
-                    selected = state.exportUsePassword,
+                SwitchRow(
                     title = stringResource(R.string.export_custom_password),
-                    description = stringResource(R.string.export_custom_password_desc),
+                    subtitle = stringResource(R.string.export_custom_password_desc),
+                    checked = state.exportUsePassword,
                     enabled = !state.exportInProgress,
-                    onClick = { onUsePasswordChange(true) }
+                    onCheckedChange = onUsePasswordChange
                 )
-
                 if (state.exportUsePassword) {
-                    OutlinedTextField(
+                    FormField(
                         value = state.exportPassword,
                         onValueChange = onPasswordChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.export_import_password)) },
-                        supportingText = { Text(stringResource(R.string.export_password_hint)) },
+                        label = stringResource(R.string.export_import_password),
+                        helper = stringResource(R.string.export_password_hint),
+                        keyboardType = KeyboardType.Password,
                         visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
                         enabled = !state.exportInProgress
                     )
-                    OutlinedTextField(
+                    FormField(
                         value = state.exportPasswordConfirmation,
                         onValueChange = onPasswordConfirmationChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.export_password_confirm)) },
+                        label = stringResource(R.string.export_password_confirm),
+                        error = if (
+                            state.exportPasswordConfirmation.isNotBlank() &&
+                            state.exportPassword != state.exportPasswordConfirmation
+                        ) {
+                            stringResource(R.string.export_password_mismatch)
+                        } else {
+                            null
+                        },
+                        keyboardType = KeyboardType.Password,
                         visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        isError = state.exportPasswordConfirmation.isNotBlank() &&
-                            state.exportPassword != state.exportPasswordConfirmation,
                         enabled = !state.exportInProgress
                     )
+                }
+                SwitchRow(
+                    title = stringResource(R.string.export_device_lock),
+                    subtitle = stringResource(R.string.export_device_lock_desc),
+                    checked = state.exportLockDevice,
+                    enabled = !state.exportInProgress,
+                    onCheckedChange = onLockDeviceChange
+                )
+                if (state.exportLockDevice) {
+                    FormField(
+                        value = state.exportDeviceId,
+                        onValueChange = onDeviceIdChange,
+                        label = stringResource(R.string.export_device_id),
+                        helper = stringResource(R.string.export_device_id_hint),
+                        monospace = true,
+                        enabled = !state.exportInProgress
+                    )
+                    TextButton(onClick = onUseThisDevice, enabled = !state.exportInProgress) {
+                        Text(stringResource(R.string.export_device_use_this), color = BrandCyan)
+                    }
                 }
 
                 OutlinedTextField(
@@ -603,14 +633,9 @@ private fun IndividualExportDialog(
                         R.string.export_result,
                         stringResource(if (state.exportLocked) R.string.export_result_locked else R.string.export_result_editable),
                         stringResource(if (state.exportUsePassword) R.string.export_result_app_password else R.string.export_result_app)
-                    ),
+                    ) + if (state.exportLockDevice) " · " + stringResource(R.string.export_result_device) else "",
                     color = NeonAmber,
                     style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    stringResource(R.string.export_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextTertiary
                 )
                 state.exportError?.let {
                     Text(it, color = NeonRed, style = MaterialTheme.typography.bodySmall)

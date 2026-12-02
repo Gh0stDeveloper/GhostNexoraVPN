@@ -24,16 +24,16 @@
     <string name="btn_cancel_action">Cancel</string>
     <string name="btn_retry">Retry</string>
     <string name="export_encrypted">Encrypted export</string>
-    <string name="export_portable">No password · shareable</string>
-    <string name="export_portable_detail">Works on installations that use the same Ghost Nexora VPN signing identity.</string>
+    <string name="export_portable">Standard</string>
+    <string name="export_portable_detail">Protected with the app\'s built-in key. Imports without a password.</string>
     <string name="export_password">With password</string>
-    <string name="export_password_detail">The password will be required to open the file.</string>
-    <string name="export_device">This installation only · hardware</string>
-    <string name="export_device_detail">The file can only be opened on this installation of the app.</string>
+    <string name="export_password_detail">On top of the built-in key, requires a password on import.</string>
+    <string name="export_device">Device lock (HWID)</string>
+    <string name="export_device_detail">Can only be imported on the phone with the given ID.</string>
     <string name="export_password_label">Protection password</string>
-    <string name="export_password_rules">At least 10 characters.</string>
+    <string name="export_password_rules">At least 6 characters.</string>
     <string name="export_repeat">Confirm password</string>
-    <string name="export_save">Save encrypted .gnx file</string>
+    <string name="export_save">Save .nxt file</string>
     <string name="export_location">Choose location</string>
     <string name="export_invalid_selection">Select editable profiles and confirm the password if enabled.</string>
     <string name="export_count">Profiles exported: %1$d</string>
@@ -43,7 +43,7 @@
     <string name="export_deselect">Clear selection</string>
     <string name="export_select">Select editable profiles</string>
     <string name="export_locked">Locked · cannot be re-exported</string>
-    <string name="import_summary">Open a .gnx file, Xray JSON, or a list of links. Review the preview before saving.</string>
+    <string name="import_summary">Open a .nxt or .gnx file, an Xray JSON or a list of links. Review the preview before saving.</string>
     <string name="import_processing">Processing…</string>
     <string name="import_open">Select file</string>
     <string name="import_qr">Scan QR code</string>
@@ -67,7 +67,7 @@
     <string name="status_error_short">Error</string>
     <string name="status_closing">Closing…</string>
     <string name="settings_language_device">App language</string>
-    <string name="app_name">Ghost Nexora VPN</string>
+    <string name="app_name">Nexora Tunnel VPN</string>
     <string name="app_version">Version 1.0.0</string>
     <string name="status_connected">Connected</string>
     <string name="status_error">Connection error</string>
@@ -390,7 +390,7 @@
     <string name="profiles_view_note">View creator note</string>
     <string name="profiles_badge_active">ACTIVE</string>
     <string name="profiles_badge_locked">LOCKED</string>
-    <string name="export_dialog_title">Export GNX4 file</string>
+    <string name="export_dialog_title">Export .nxt file</string>
     <string name="export_permissions">Permissions after import</string>
     <string name="export_editable">Editable configuration</string>
     <string name="export_editable_desc">The user can view and change host, SSH, SNI, proxy and payload.</string>
@@ -399,12 +399,12 @@
     <string name="export_app_encryption">Automatic app encryption</string>
     <string name="export_app_encryption_desc">Imports without a password in official APKs signed by the developer.</string>
     <string name="export_custom_password">Custom password</string>
-    <string name="export_custom_password_desc">The recipient must enter exactly this password to import.</string>
-    <string name="export_password_hint">At least 10 characters</string>
+    <string name="export_custom_password_desc">Required on import. The password is not stored in the file.</string>
+    <string name="export_password_hint">At least 6 characters</string>
     <string name="export_password_confirm">Confirm password</string>
     <string name="export_note">Creator note · text or HTML/CSS</string>
     <string name="export_note_hint">Shown in full on the Home screen of the imported profile.</string>
-    <string name="export_footer">All GNX4 files are encrypted with the application key. You can add a password to also protect their import.</string>
+    <string name="export_footer">Every .nxt file is protected with the app\'s built-in key. Password and device lock are optional extra protections.</string>
     <string name="profiles_empty_title">You have no profiles yet</string>
     <string name="profiles_empty_message">Create a profile or import a link to start using the VPN.</string>
     <string name="profiles_empty_action">Create first profile</string>
@@ -438,12 +438,12 @@
     <string name="import_row_security">Security</string>
     <string name="import_preview_more">Showing 12 of %1$d profiles. All of them are validated on import.</string>
     <string name="import_replace_hint">Replace deletes the current profiles before saving the imported ones.</string>
-    <string name="import_footer">GNX4 supports single profiles and backups. GNX3 and GNX2 can still be imported. No client-side protection fully prevents extraction by someone who controls the device.</string>
+    <string name="import_footer">The .nxt files support single profiles and bundles. Older .gnx formats can still be imported. No client-side protection fully prevents extraction by someone who controls the device.</string>
     <string name="import_locked_profile">The creator locked viewing, editing, duplicating and re-exporting the parameters.</string>
 
     <!-- Export screen -->
     <string name="export_profiles_section">Profiles to export</string>
-    <string name="export_protection_hint">Choose how the .gnx file is protected.</string>
+    <string name="export_protection_hint">Choose how the .nxt file is protected.</string>
     <string name="export_password_mismatch">Passwords do not match</string>
 
     <!-- History screen -->
@@ -465,7 +465,7 @@
     <string name="routing_mode_all">All</string>
     <string name="routing_mode_only">Include</string>
     <string name="routing_mode_exclude">Exclude</string>
-    <string name="routing_mode_all_desc">All compatible traffic uses the VPN. Ghost Nexora VPN excludes itself to avoid loops.</string>
+    <string name="routing_mode_all_desc">All compatible traffic uses the VPN. Nexora Tunnel VPN excludes itself to avoid loops.</string>
     <string name="routing_mode_only_desc">Only the selected apps enter the tunnel.</string>
     <string name="routing_mode_exclude_desc">All apps use the VPN except the selected ones.</string>
     <string name="routing_selected_count">Selected apps: %1$d</string>
@@ -477,9 +477,9 @@
     <string name="routing_reload">Reload</string>
 
     <!-- About screen -->
-    <string name="about_email_subject">Ghost Nexora VPN — Contact</string>
+    <string name="about_email_subject">Nexora Tunnel VPN — Contact</string>
     <string name="about_project_title">About the project</string>
-    <string name="about_project_body">Ghost Nexora VPN is a native Android VPN client built around verified routing, encrypted profile storage, secure diagnostics and modern SSH/Xray transports.</string>
+    <string name="about_project_body">Nexora Tunnel VPN is a native Android VPN client built around verified routing, encrypted profile storage, secure diagnostics and modern SSH/Xray transports.</string>
     <string name="about_capabilities_title">Core capabilities</string>
     <string name="about_feature_routing">Verified VPN routing</string>
     <string name="about_feature_routing_desc">Outbound access is checked before reporting connected</string>
@@ -520,7 +520,7 @@
     <string name="compat_status_missing">Not implemented</string>
 
     <!-- Documentation screen -->
-    <string name="docs_title">Ghost Nexora VPN manual</string>
+    <string name="docs_title">Nexora Tunnel VPN manual</string>
     <string name="docs_methods">Available methods</string>
     <string name="docs_methods_hint">See Compatibility for the transports of each method.</string>
     <string name="docs_fields">Fields: %1$s</string>
@@ -529,7 +529,7 @@
     <string name="docs_diagnostics_title">Diagnostics</string>
     <string name="docs_diagnostics_body">Settings &gt; Connection engine runs independent tests without changing the phone\'s normal routes. Every failure includes a code and a fix. Export the report from Logs.</string>
     <string name="docs_import_title">Import</string>
-    <string name="docs_import_body">Supports GNX4, GNX3, GNX2, legacy JSON, Xray JSON, vmess://, vless://, trojan://, hysteria2://, hy2://, ss:// and ssh:// profiles. Locked profiles show the creator HTML note but keep every parameter hidden.</string>
+    <string name="docs_import_body">Supports .nxt files, older .gnx formats, legacy JSON, Xray JSON, vmess://, vless://, trojan://, hysteria2://, hy2://, ss:// and ssh://. They can also be opened from WhatsApp, Telegram or a file manager. Locked profiles show the creator note but keep every parameter hidden.</string>
     <string name="docs_v2ray_title">V2Ray / Xray editor</string>
     <string name="docs_v2ray_body">Choose VLESS or VMess, the transport and the security (TLS or REALITY). Visible fields depend on the combination and the editor rejects those Xray does not accept. You can paste a link to fill in the form.</string>
     <string name="docs_payload_title">Advanced payload</string>
@@ -537,7 +537,7 @@
     <string name="docs_routing_title">Apps through VPN</string>
     <string name="docs_routing_body">You can route all apps, only a selection or exclude a selection. Include mode fails safely if the list is empty or the apps were uninstalled.</string>
     <string name="docs_privacy_title">Privacy and security</string>
-    <string name="docs_privacy_body">Profiles protected on the device, .gnx files verified on import, sanitized HTML/CSS notes, hidden locked parameters, strict TLS or SNI compatibility per profile, SSH fingerprints and sanitized logs. No client APK is invulnerable on a device controlled by someone else.</string>
+    <string name="docs_privacy_body">Profiles protected on the device, .nxt files verified on import, sanitized HTML/CSS notes, hidden locked parameters, strict TLS or SNI compatibility per profile, SSH fingerprints and sanitized logs. No client APK is invulnerable on a device controlled by someone else.</string>
     <string name="docs_test_title">Recommended test</string>
     <string name="docs_test_body">1. Select a profile. 2. Run diagnostics. 3. Review the error code. 4. Connect. 5. Check upload and download. 6. Export the logs if it fails. Start with IPv4, MTU 1400 and automatic DNS.</string>
     <string name="docs_repo_title">Full documentation</string>
@@ -628,10 +628,10 @@
     <string name="profiles_msg_locked_duplicate">A locked configuration cannot be duplicated</string>
     <string name="profiles_msg_duplicated">Profile duplicated as «%1$s»</string>
     <string name="profiles_msg_locked_export">The creator locked editing and re-exporting</string>
-    <string name="profiles_msg_password_short">The password must have at least 10 characters</string>
-    <string name="profiles_msg_save_failed">Could not save the GNX4 file</string>
-    <string name="profiles_msg_saved">Single GNX4 configuration saved</string>
-    <string name="profiles_msg_create_failed">Could not create the GNX4 configuration</string>
+    <string name="profiles_msg_password_short">The password must have at least 6 characters</string>
+    <string name="profiles_msg_save_failed">Could not save the .nxt file</string>
+    <string name="profiles_msg_saved">The .nxt file was saved to Downloads/NexoraTunnel</string>
+    <string name="profiles_msg_create_failed">Could not create the .nxt file</string>
 
     <!-- History messages -->
     <string name="history_all_profiles">All profiles</string>
@@ -679,10 +679,10 @@
 
     <!-- Floating control -->
     <string name="floating_notification_title">Floating control active</string>
-    <string name="floating_notification_text">Tap to open Ghost Nexora VPN</string>
+    <string name="floating_notification_text">Tap to open Nexora Tunnel VPN</string>
 
     <!-- Design v2 -->
-    <string name="import_intent_label">Import into Ghost Nexora</string>
+    <string name="import_intent_label">Import into Nexora Tunnel</string>
     <string name="import_source_shared">Shared from another app</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_violet">Violet</string>
@@ -711,4 +711,35 @@
 
     <!-- Logs v2 -->
     <string name="logs_count">%1$d events</string>
+
+    <!-- NXT file protection -->
+    <string name="export_device_lock">Lock to one device (HWID)</string>
+    <string name="export_device_lock_desc">Only the phone with this ID can import it. Ask the recipient for their ID in Settings.</string>
+    <string name="export_device_id">Recipient device ID</string>
+    <string name="export_device_id_hint">32 hexadecimal characters</string>
+    <string name="export_device_use_this">Use this phone\'s ID</string>
+    <string name="export_result_device">device locked</string>
+    <string name="nxt_password_required">This file requires the creator password</string>
+    <string name="nxt_wrong_password">Wrong password</string>
+    <string name="nxt_device_mismatch">This file is locked to another device</string>
+    <string name="nxt_corrupted">The file is damaged, was modified or was created by another app build</string>
+    <string name="nxt_unavailable">The file protection module is not available in this build</string>
+    <string name="nxt_source">Nexora file (.nxt)</string>
+    <string name="nxt_invalid_device">The device ID is not valid</string>
+    <string name="nxt_seal_failed">Could not protect the file</string>
+    <string name="settings_device_id">Device ID</string>
+    <string name="settings_device_id_desc">Share it with whoever sends you a file locked to your phone.</string>
+    <string name="settings_device_id_copied">ID copied</string>
+    <string name="settings_device_id_copy">Copy ID</string>
+
+    <!-- Language and splash -->
+    <string name="language_title">App language</string>
+    <string name="language_hint">The change applies instantly, without leaving the app.</string>
+    <string name="language_system">System language</string>
+    <string name="language_system_desc">Uses the language set on the phone</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_spanish_desc">Spanish</string>
+    <string name="language_english">English</string>
+    <string name="language_english_desc">English</string>
+    <string name="splash_tagline">Secure, verified tunnels</string>
 </resources>

@@ -54,7 +54,7 @@ public final class VpnNotificationHelper {
             String message = ((VpnConnectionState.Error) state).getMessage();
             body = message == null || message.isEmpty() ? "Error de conexión" : message;
         } else {
-            title = "Ghost Nexora VPN";
+            title = "Nexora Tunnel VPN";
             body = "Sin conexión activa";
         }
 

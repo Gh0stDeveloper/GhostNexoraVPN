@@ -44,6 +44,7 @@ import com.ghostnexora.vpn.ui.screens.dashboard.DashboardScreen
 import com.ghostnexora.vpn.ui.screens.importexport.ExportScreen
 import com.ghostnexora.vpn.ui.screens.importexport.ImportScreen
 import com.ghostnexora.vpn.ui.screens.logs.LogsScreen
+import com.ghostnexora.vpn.ui.screens.language.LanguageScreen
 import com.ghostnexora.vpn.ui.screens.profiles.CreateEditProfileScreen
 import com.ghostnexora.vpn.ui.screens.profiles.ProfileListScreen
 import com.ghostnexora.vpn.ui.screens.settings.SettingsScreen
@@ -144,8 +145,13 @@ fun GhostNavHost(
         composable(Screen.Settings.route) {
             SettingsScreen(
                 onOpenMenu = onOpenMenu,
+                onOpenLanguage = { navController.navigate(Screen.Language.route) { launchSingleTop = true } },
                 onCheckUpdates = onCheckUpdates
             )
+        }
+
+        composable(Screen.Language.route) {
+            LanguageScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Screen.Documentation.route) {
