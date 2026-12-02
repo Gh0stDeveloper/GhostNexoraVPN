@@ -2,7 +2,14 @@
 
 All notable changes to Ghost Nexora VPN are documented here. The project follows semantic versioning for public releases, while draft PR builds may contain a newer internal `versionCode` before release.
 
-## Unreleased
+## 1.0.69
+
+### Package
+
+- The application ID is now `com.nexora.tunnel`. Android treats it as a new
+  app: installations of `com.ghostnexora.vpn` do not update in place. Export
+  profiles from the old app, install the new one and import them. GNX3 files
+  protected by the old app key still import.
 
 ### Added
 

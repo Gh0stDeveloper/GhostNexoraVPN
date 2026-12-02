@@ -115,7 +115,7 @@ class VpnLaunchTest {
         uiAutomation.rootInActiveWindow?.packageName?.toString()
 
     private fun assertNoVpnService() {
-        val services = shell("dumpsys activity services com.ghostnexora.vpn")
+        val services = shell("dumpsys activity services ${instrumentation.targetContext.packageName}")
         assertFalse(services, services.contains(".service.GhostVpnService"))
     }
 

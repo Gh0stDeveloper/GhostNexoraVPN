@@ -485,7 +485,7 @@ jobs:
           test -n "$VERSION_NAME"
           test -n "$VERSION_CODE"
           mkdir -p app/build/publish
-          PUBLISH_APK="app/build/publish/GhostNexoraVPN-${VERSION_NAME}.apk"
+          PUBLISH_APK="app/build/publish/NexoraTunnelVPN-${VERSION_NAME}.apk"
           cp "$APK_PATH" "$PUBLISH_APK"
           SHA256="$(sha256sum "$PUBLISH_APK" | awk '{print $1}')"
           APKSIGNER_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$PUBLISH_APK" 2>&1)" || {
@@ -523,7 +523,7 @@ jobs:
         if: env.PERSISTENT_SIGNING == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: GhostNexoraVPN-signed-release-${{ github.run_number }}
+          name: NexoraTunnelVPN-signed-release-${{ github.run_number }}
           path: |
             ${{ steps.release_meta.outputs.apk_path }}
             ${{ steps.release_meta.outputs.sha256_path }}
@@ -546,7 +546,7 @@ jobs:
         shell: bash
         run: |
           TAG="v${{ steps.release_meta.outputs.version_name }}-build${{ github.run_number }}"
-          NOTES="Ghost Nexora VPN production build"$'\n\n'\
+          NOTES="Nexora Tunnel VPN production build"$'\n\n'\
           "versionName: ${{ steps.release_meta.outputs.version_name }}"$'\n'\
           "versionCode: ${{ steps.release_meta.outputs.version_code }}"$'\n'\
           "Xray Core: ${{ env.XRAY_LIB_TAG }}"$'\n'\

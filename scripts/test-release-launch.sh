@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-package=com.ghostnexora.vpn
+package=com.nexora.tunnel
 apk="$(find app/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
 test -s "$apk"
 
@@ -15,7 +15,7 @@ trap 'adb logcat -b crash -d > emulator-release-logcat.log || true' EXIT
 
 for launch in 1 2; do
     adb shell am force-stop "$package"
-    adb shell am start -W -n "$package/.ui.MainActivity"
+    adb shell am start -W -n "$package/com.ghostnexora.vpn.ui.MainActivity"
     dashboard_ready=false
     for attempt in {1..10}; do
         adb shell rm -f /sdcard/ghost-release-window.xml
