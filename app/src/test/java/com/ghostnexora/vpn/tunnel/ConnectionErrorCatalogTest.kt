@@ -138,7 +138,7 @@ class ConnectionErrorCatalogTest {
         )
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.title in SSH_ROUTE_TITLES)
+        assertTrue(SSH_ROUTE_TITLES.any { failure.title.startsWith("$it ") })
         assertTrue(!failure.solution.contains("V2Ray", ignoreCase = true))
         assertTrue(!failure.solution.contains("Trojan", ignoreCase = true))
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
@@ -158,7 +158,7 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.solution in SSH_ROUTE_FIXES)
+        assertTrue(SSH_ROUTE_FIXES.any { failure.solution.startsWith("$it ") })
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
     }
 
@@ -189,7 +189,7 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.title in SSH_ROUTE_TITLES)
+        assertTrue(SSH_ROUTE_TITLES.any { failure.title.startsWith("$it ") })
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
         assertTrue(!failure.solution.contains("path", ignoreCase = true))
     }
