@@ -57,10 +57,10 @@ public final class OvpnProxy {
                 sendPayload(socket, payload.render(remote.host, remote.port), status);
             } else if (proxy != null && proxy.http) {
                 httpConnect(socket, remote, proxy);
-                status.report("[PROXY] Túnel HTTP CONNECT aceptado");
+                status.report("[PROXY] " + OvpnText.get("ov_proxy_01"));
             } else if (proxy != null) {
                 socks5(socket, remote, proxy);
-                status.report("[PROXY] Túnel SOCKS5 aceptado");
+                status.report("[PROXY] " + OvpnText.get("ov_proxy_02"));
             }
             return socket;
         } catch (IOException | RuntimeException error) {
@@ -88,22 +88,22 @@ public final class OvpnProxy {
                     Thread.sleep(step.delayMs);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    throw new IOException("Payload interrumpido", interrupted);
+                    throw new IOException(OvpnText.get("ov_proxy_03"), interrupted);
                 }
             }
         }
-        status.report("[PAYLOAD] " + segments + " segmento(s) enviado(s) · contenido protegido");
+        status.report("[PAYLOAD] " + OvpnText.get("ov_proxy_04", segments));
         if (!looksLikeHttp(rendered.toString())) return;
         String response = readHeader(socket, 10_000);
         if (response == null) {
-            status.report("[PAYLOAD] Sin respuesta HTTP inmediata · se continúa con OpenVPN");
+            status.report("[PAYLOAD] " + OvpnText.get("ov_proxy_05"));
             return;
         }
         int code = statusCode(response);
         if ((code < 200 || code > 299) && code != 101) {
-            throw new IOException("El servidor rechazó el payload: " + firstLine(response));
+            throw new IOException(OvpnText.get("ov_proxy_06", firstLine(response)));
         }
-        status.report("[PAYLOAD] Respuesta aceptada · HTTP " + code);
+        status.report("[PAYLOAD] " + OvpnText.get("ov_proxy_07", code));
     }
 
     private static void httpConnect(Socket socket, OvpnConfig.Remote remote, OvpnConfig.Proxy proxy) throws IOException {
@@ -124,10 +124,10 @@ public final class OvpnProxy {
         output.write(request.toString().getBytes(StandardCharsets.ISO_8859_1));
         output.flush();
         String response = readHeader(socket, 15_000);
-        if (response == null) throw new IOException("El proxy no respondió a CONNECT");
+        if (response == null) throw new IOException(OvpnText.get("ov_proxy_09"));
         int code = statusCode(response);
-        if (code == 407) throw new IOException("El proxy requiere autenticación (407)");
-        if (code < 200 || code > 299) throw new IOException("El proxy rechazó CONNECT: " + firstLine(response));
+        if (code == 407) throw new IOException(OvpnText.get("ov_proxy_10"));
+        if (code < 200 || code > 299) throw new IOException(OvpnText.get("ov_proxy_11", firstLine(response)));
     }
 
     private static void socks5(Socket socket, OvpnConfig.Remote remote, OvpnConfig.Proxy proxy) throws IOException {
@@ -137,7 +137,7 @@ public final class OvpnProxy {
         output.write(credentials ? new byte[]{5, 2, 0, 2} : new byte[]{5, 1, 0});
         output.flush();
         byte[] choice = readExactly(input, 2);
-        if (choice[0] != 5) throw new IOException("Respuesta SOCKS5 inválida");
+        if (choice[0] != 5) throw new IOException(OvpnText.get("ov_proxy_12"));
         if ((choice[1] & 0xFF) == 2 && credentials) {
             byte[] user = proxy.username.getBytes(StandardCharsets.UTF_8);
             byte[] pass = (proxy.password != null ? proxy.password : "").getBytes(StandardCharsets.UTF_8);
@@ -150,9 +150,9 @@ public final class OvpnProxy {
             output.write(auth.toByteArray());
             output.flush();
             byte[] result = readExactly(input, 2);
-            if (result[1] != 0) throw new IOException("El proxy SOCKS5 rechazó las credenciales");
+            if (result[1] != 0) throw new IOException(OvpnText.get("ov_proxy_13"));
         } else if ((choice[1] & 0xFF) != 0) {
-            throw new IOException("El proxy SOCKS5 no acepta el método de autenticación");
+            throw new IOException(OvpnText.get("ov_proxy_14"));
         }
         byte[] host = remote.host.getBytes(StandardCharsets.US_ASCII);
         ByteArrayOutputStream request = new ByteArrayOutputStream();
@@ -164,15 +164,15 @@ public final class OvpnProxy {
         output.write(request.toByteArray());
         output.flush();
         byte[] reply = readExactly(input, 4);
-        if (reply[1] != 0) throw new IOException("El proxy SOCKS5 rechazó la conexión (código " + (reply[1] & 0xFF) + ")");
+        if (reply[1] != 0) throw new IOException(OvpnText.get("ov_proxy_15", (reply[1] & 0xFF)));
         int addressLength;
         switch (reply[3] & 0xFF) {
             case 1: addressLength = 4; break;
             case 4: addressLength = 16; break;
             case 3: addressLength = input.read(); break;
-            default: throw new IOException("Respuesta SOCKS5 inválida");
+            default: throw new IOException(OvpnText.get("ov_proxy_12"));
         }
-        if (addressLength < 0) throw new IOException("Respuesta SOCKS5 incompleta");
+        if (addressLength < 0) throw new IOException(OvpnText.get("ov_proxy_17"));
         readExactly(input, addressLength + 2);
     }
 
@@ -188,7 +188,7 @@ public final class OvpnProxy {
             int c = -1;
             while (header.size() < MAX_HEADER) {
                 int value = input.read();
-                if (value < 0) throw new IOException("El servidor cerró la conexión durante el payload");
+                if (value < 0) throw new IOException(OvpnText.get("ov_proxy_18"));
                 header.write(value);
                 if ((c == '\r' && b == '\n' && a == '\r' && value == '\n') || (a == '\n' && value == '\n')) break;
                 c = b;
@@ -197,7 +197,7 @@ public final class OvpnProxy {
             }
         } catch (SocketTimeoutException timeout) {
             if (header.size() == 0) return null;
-            throw new IOException("Respuesta HTTP incompleta");
+            throw new IOException(OvpnText.get("ov_proxy_19"));
         } finally {
             socket.setSoTimeout(previousTimeout);
         }
@@ -209,7 +209,7 @@ public final class OvpnProxy {
         int offset = 0;
         while (offset < length) {
             int count = input.read(data, offset, length - offset);
-            if (count < 0) throw new IOException("El proxy cerró la conexión");
+            if (count < 0) throw new IOException(OvpnText.get("ov_proxy_20"));
             offset += count;
         }
         return data;

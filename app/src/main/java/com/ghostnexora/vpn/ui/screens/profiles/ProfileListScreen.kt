@@ -276,7 +276,7 @@ fun ProfileListScreen(
                 ChipSelector(
                     options = ProfileFilter.entries,
                     selected = filter,
-                    label = { filterLabels[it] ?: it.label },
+                    label = { filterLabels.getValue(it) },
                     onSelect = viewModel::setFilter
                 )
             }

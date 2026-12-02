@@ -142,11 +142,11 @@ public final class OvpnSession implements Closeable {
     /** Connects to the first reachable remote and waits for the pushed configuration. */
     public OvpnPushReply connect(long timeoutMs) throws OvpnException {
         if (config.authUserPass && (username == null || username.isEmpty())) {
-            throw new OvpnException("Este perfil OpenVPN requiere usuario y contraseña");
+            throw new OvpnException(OvpnText.get("ov_session_01"));
         }
         sslContext = OvpnCredentials.context(config);
         if (config.offeredCiphers().isEmpty()) {
-            throw new OvpnException("El perfil no ofrece ningún cifrado de datos compatible (AES-GCM o ChaCha20-Poly1305)");
+            throw new OvpnException(OvpnText.get("ov_session_02"));
         }
         List<OvpnConfig.Remote> remotes = new ArrayList<>(config.remotes);
         if (config.remoteRandom) Collections.shuffle(remotes, random);
@@ -163,7 +163,7 @@ public final class OvpnSession implements Closeable {
                 stopLoop();
             }
         }
-        throw last != null ? last : new OvpnException("No se pudo conectar con ningún servidor OpenVPN");
+        throw last != null ? last : new OvpnException(OvpnText.get("ov_session_03"));
     }
 
     public boolean isAlive() {
@@ -228,11 +228,10 @@ public final class OvpnSession implements Closeable {
 
     private OvpnPushReply connectTo(OvpnConfig.Remote remote, long timeoutMs) throws OvpnException {
         resetState();
-        status("[OPENVPN] Conectando a " + remote.host + ":" + remote.port + " · " + (remote.tcp ? "TCP" : "UDP")
-                + " · " + config.transportSummary().split(" · ")[1]);
+        status("[OPENVPN] " + OvpnText.get("ovpn_connecting", remote.host + ":" + remote.port, remote.tcp ? "TCP" : "UDP", config.transportSummary().split(" · ")[1]));
         OvpnConfig.Proxy proxy = proxyOverride != null ? proxyOverride : config.proxy;
         if ((proxy != null || payloadSource != null) && !remote.tcp) {
-            throw new OvpnException("El proxy y el payload solo funcionan con servidores OpenVPN por TCP");
+            throw new OvpnException(OvpnText.get("ov_session_04"));
         }
         try {
             transport = remote.tcp
@@ -240,7 +239,7 @@ public final class OvpnSession implements Closeable {
                             (int) Math.min(timeoutMs, 15_000L), this::status))
                     : UdpTransport.open(sockets, remote);
         } catch (IOException error) {
-            throw new OvpnException("No se pudo abrir el transporte: " + error.getMessage(), error);
+            throw new OvpnException(OvpnText.get("ov_session_05", error.getMessage()), error);
         }
         wrapper = OvpnControlWrapper.create(config);
         ready = new CountDownLatch(1);
@@ -249,7 +248,7 @@ public final class OvpnSession implements Closeable {
         try {
             initial.sendReset();
         } catch (IOException error) {
-            throw new OvpnException("No se pudo enviar la solicitud inicial: " + error.getMessage(), error);
+            throw new OvpnException(OvpnText.get("ov_session_06", error.getMessage()), error);
         }
         lastReceived = System.currentTimeMillis();
         loopThread = new Thread(this::loop, "openvpn-session");
@@ -258,12 +257,12 @@ public final class OvpnSession implements Closeable {
         try {
             if (!ready.await(timeoutMs, TimeUnit.MILLISECONDS)) {
                 throw new OvpnException(peerSessionId == null
-                        ? "El servidor no respondió (verifica host, puerto, protocolo y tls-auth/tls-crypt)"
-                        : "La negociación con el servidor superó el tiempo límite");
+                        ? OvpnText.get("ov_session_07")
+                        : OvpnText.get("ov_session_08"));
             }
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw new OvpnException("Conexión interrumpida");
+            throw new OvpnException(OvpnText.get("ov_session_09"));
         }
         if (failure != null) throw new OvpnException(failure);
         return pushReply;
@@ -324,11 +323,11 @@ public final class OvpnSession implements Closeable {
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
         } catch (IOException error) {
-            if (!closed) fail("Conexión con el servidor perdida: " + safe(error));
+            if (!closed) fail(OvpnText.get("ov_session_10", safe(error)));
         } catch (OvpnException error) {
             fail(error.getMessage());
         } catch (RuntimeException error) {
-            if (!closed) fail("Error interno OpenVPN: " + safe(error));
+            if (!closed) fail(OvpnText.get("ov_session_11", safe(error)));
         }
         alive = false;
     }
@@ -374,7 +373,7 @@ public final class OvpnSession implements Closeable {
         if (opcode == P_CONTROL_HARD_RESET_SERVER_V2) {
             if (peerSessionId == null) {
                 peerSessionId = sid;
-                status("[OPENVPN] El servidor respondió · canal de control establecido");
+                status("[OPENVPN] " + OvpnText.get("ov_session_12"));
             }
         } else if (peerSessionId == null) {
             return;
@@ -386,7 +385,7 @@ public final class OvpnSession implements Closeable {
             key = new KeyState(keyId);
             keys.put(keyId, key);
             nextKeyId = keyId % 7 + 1;
-            status("[OPENVPN] Renegociación de claves solicitada por el servidor");
+            status("[OPENVPN] " + OvpnText.get("ov_session_13"));
             key.sendReset();
         }
         if (key == null) return;
@@ -405,7 +404,7 @@ public final class OvpnSession implements Closeable {
         if (ip == null || ip.length == 0) return;
         if (ip.length == PING.length && Arrays.equals(ip, PING)) return;
         if (ip.length > OCC.length && startsWith(ip, OCC)) {
-            if ((ip[OCC.length] & 0xFF) == OCC_EXIT) fail("El servidor cerró la sesión");
+            if ((ip[OCC.length] & 0xFF) == OCC_EXIT) fail(OvpnText.get("ov_session_14"));
             return;
         }
         bytesIn.addAndGet(ip.length);
@@ -431,7 +430,7 @@ public final class OvpnSession implements Closeable {
                 sendPacketRaw(PING);
             }
             if (pingRestartSeconds > 0 && now - lastReceived > pingRestartSeconds * 1000L) {
-                fail("Sin respuesta del servidor durante " + pingRestartSeconds + " s (ping-restart)");
+                fail(OvpnText.get("ov_session_15", pingRestartSeconds));
                 return;
             }
             if (config.renegSeconds > 0 && primaryEstablishedAt > 0
@@ -460,7 +459,7 @@ public final class OvpnSession implements Closeable {
         nextKeyId = id % 7 + 1;
         KeyState key = new KeyState(id);
         keys.put(id, key);
-        status("[OPENVPN] Renovando claves de la sesión");
+        status("[OPENVPN] " + OvpnText.get("ov_session_16"));
         key.sendReset();
     }
 
@@ -486,24 +485,23 @@ public final class OvpnSession implements Closeable {
             String reason = message.length() > "AUTH_FAILED".length() + 1
                     ? message.substring("AUTH_FAILED".length() + 1) : "";
             authFailures++;
-            fail("Autenticación rechazada por el servidor" + (reason.isEmpty() ? "" : ": " + reason));
+            fail(OvpnText.get("ov_session_17", (reason.isEmpty() ? "" : ": " + reason)));
         } else if (message.startsWith("AUTH_PENDING")) {
-            status("[OPENVPN] El servidor solicita autenticación adicional; esperando aprobación");
+            status("[OPENVPN] " + OvpnText.get("ov_session_18"));
             nextPushRequest = System.currentTimeMillis() + 5000L;
         } else if (message.startsWith("RESTART") || message.startsWith("HALT")) {
-            fail("El servidor cerró la sesión (" + message.split(",")[0] + ")");
+            fail(OvpnText.get("ov_session_19", message.split(",")[0]));
         } else if (message.startsWith("INFO")) {
-            status("[OPENVPN] Servidor: " + message);
+            status("[OPENVPN] " + OvpnText.get("ovpn_server_info", message));
         }
     }
 
     private void applyPushReply(KeyState key, OvpnPushReply reply) throws OvpnException {
         String negotiated = reply.cipher != null ? reply.cipher : config.cipher;
         if (negotiated == null || !OvpnDataCipher.isSupported(negotiated)) {
-            throw new OvpnException("El servidor usa un cifrado de datos no compatible ("
-                    + (negotiated != null ? negotiated : "BF-CBC") + ")");
+            throw new OvpnException(OvpnText.get("ov_session_20", (negotiated != null ? negotiated : "BF-CBC")));
         }
-        if (reply.localAddress == null) throw new OvpnException("El servidor no asignó una dirección IP (ifconfig)");
+        if (reply.localAddress == null) throw new OvpnException(OvpnText.get("ov_session_21"));
         cipherName = negotiated;
         peerId = reply.peerId;
         if (reply.compression != null) compression = reply.compression;
@@ -516,15 +514,14 @@ public final class OvpnSession implements Closeable {
         pushReply = reply;
         alive = true;
         lastSent = System.currentTimeMillis();
-        status("[OPENVPN] Configuración recibida · IP " + reply.localAddress
-                + (peerId >= 0 ? " · peer-id " + peerId : ""));
+        status("[OPENVPN] " + OvpnText.get("ov_session_22", reply.localAddress, (peerId >= 0 ? " · peer-id " + peerId : "")));
         CountDownLatch latch = ready;
         if (latch != null) latch.countDown();
     }
 
     private void onKeyExchangeComplete(KeyState key) throws OvpnException, IOException {
         if (pushReply == null) {
-            status("[OPENVPN] Claves intercambiadas · solicitando configuración");
+            status("[OPENVPN] " + OvpnText.get("ov_session_23"));
             primary = key;
             sendPushRequest(key);
             return;
@@ -537,7 +534,7 @@ public final class OvpnSession implements Closeable {
             previous.retired = true;
             previous.retiredAt = System.currentTimeMillis();
         }
-        status("[OPENVPN] Claves renovadas · id " + key.id);
+        status("[OPENVPN] " + OvpnText.get("ov_session_24", key.id));
     }
 
     // ── Data framing ────────────────────────────────────────────────────
@@ -624,7 +621,7 @@ public final class OvpnSession implements Closeable {
     private void warnCompressed() {
         if (compressedWarning) return;
         compressedWarning = true;
-        status("[OPENVPN] Se descartó un paquete comprimido dañado o con un formato desconocido");
+        status("[OPENVPN] " + OvpnText.get("ov_session_25"));
     }
 
     private void status(String message) {
@@ -705,7 +702,7 @@ public final class OvpnSession implements Closeable {
             try {
                 tls.feed(payload);
             } catch (SSLException error) {
-                throw new OvpnException("Fallo TLS con el servidor: " + safe(error), error);
+                throw new OvpnException(OvpnText.get("ov_session_26", safe(error)), error);
             }
             afterTls();
         }
@@ -715,14 +712,14 @@ public final class OvpnSession implements Closeable {
                 tls = new OvpnTls(sslContext);
                 tls.start();
             } catch (SSLException error) {
-                throw new OvpnException("No se pudo iniciar TLS: " + safe(error), error);
+                throw new OvpnException(OvpnText.get("ov_session_27", safe(error)), error);
             }
             afterTls();
         }
 
         private void afterTls() throws IOException, OvpnException {
             if (tls.isHandshakeDone() && !keyMethodSent) {
-                if (id == 0) status("[OPENVPN] TLS establecido · " + tls.describe());
+                if (id == 0) status("[OPENVPN] " + OvpnText.get("ov_session_28", tls.describe()));
                 keyMethod = new OvpnKeyMethod(random);
                 String user = username;
                 String pass = password;
@@ -746,7 +743,7 @@ public final class OvpnSession implements Closeable {
                 try {
                     keyBlock = keyMethod.deriveKeyBlock(server, sessionId, peerSessionId);
                 } catch (GeneralSecurityException error) {
-                    throw new OvpnException("No se pudieron derivar las claves de datos", error);
+                    throw new OvpnException(OvpnText.get("ov_session_29"), error);
                 }
                 keyMethod.wipe();
                 keyMethodDone = true;
@@ -833,7 +830,7 @@ public final class OvpnSession implements Closeable {
             try {
                 return wrapper.wrap((byte) ((opcode << 3) | id), sessionId, body);
             } catch (GeneralSecurityException error) {
-                throw new IOException("No se pudo proteger el paquete de control", error);
+                throw new IOException(OvpnText.get("ov_session_30"), error);
             }
         }
 
@@ -935,7 +932,7 @@ public final class OvpnSession implements Closeable {
 
         static UdpTransport open(SocketFactory sockets, OvpnConfig.Remote remote) throws IOException {
             InetAddress[] addresses = sockets.resolve(remote.host);
-            if (addresses.length == 0) throw new IOException("No se pudo resolver " + remote.host);
+            if (addresses.length == 0) throw new IOException(OvpnText.get("ov_session_31", remote.host));
             InetSocketAddress target = new InetSocketAddress(addresses[0], remote.port);
             UdpTransport transport = new UdpTransport(sockets.udp(target));
             transport.startReader("openvpn-udp", transport::readLoop);

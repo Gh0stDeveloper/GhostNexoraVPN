@@ -39,7 +39,7 @@ abstract class OvpnControlWrapper {
             if (config.tlsAuthKey != null) return new TlsAuth(config.tlsAuthKey, config.keyDirection, config.authDigest);
             return new Plain();
         } catch (GeneralSecurityException error) {
-            throw new OvpnException("No se pudo preparar la protección del canal de control", error);
+            throw new OvpnException(OvpnText.get("ov_controlwrapper_01"), error);
         }
     }
 

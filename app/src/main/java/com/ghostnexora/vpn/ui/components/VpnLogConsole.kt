@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.components
 
+import com.ghostnexora.vpn.util.AppText
+
 import com.ghostnexora.vpn.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
@@ -365,14 +367,24 @@ private fun eventColor(entry: LogEntry): Color {
         "PREPARANDO",
         "ADJUNTANDO",
         "ENTREGANDO LA INTERFAZ",
-        "CREANDO CONTROLADOR"
+        "CREANDO CONTROLADOR",
+        // English log lines
+        "CONNECTION REQUEST",
+        "STARTING",
+        "OPENING",
+        "NEGOTIATING",
+        "WAITING",
+        "PREPARING",
+        "ATTACHING",
+        "HANDING THE ANDROID INTERFACE",
+        "CREATING THE"
     ).any(uppercase::contains)
     return if (isProgress) NeonAmber else TextPrimary
 }
 
 private fun levelLabel(level: LogLevel): String = when (level) {
     LogLevel.SUCCESS -> "OK"
-    LogLevel.WARNING -> "Aviso"
+    LogLevel.WARNING -> AppText.get(R.string.log_level_warning)
     LogLevel.ERROR -> "ERROR"
     LogLevel.DEBUG -> "Debug"
     LogLevel.INFO -> "Info"

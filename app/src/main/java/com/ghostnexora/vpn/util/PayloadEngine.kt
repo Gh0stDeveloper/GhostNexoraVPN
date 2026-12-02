@@ -33,12 +33,13 @@ data class PayloadValidation(
     val warnings: List<String> = emptyList()
 )
 
-enum class PayloadTemplate(val label: String, val description: String) {
-    CONNECT("CONNECT", "Abre un túnel HTTP CONNECT persistente"),
-    GET("GET", "Petición GET con conexión persistente"),
-    POST("POST", "Petición POST vacía con conexión persistente"),
-    HEAD("HEAD", "Petición HEAD ligera"),
-    WEBSOCKET("WebSocket", "Upgrade HTTP/1.1 a WebSocket")
+/** Base payloads; the labels are HTTP method names, not translated text. */
+enum class PayloadTemplate(val label: String) {
+    CONNECT("CONNECT"),
+    GET("GET"),
+    POST("POST"),
+    HEAD("HEAD"),
+    WEBSOCKET("WebSocket")
 }
 
 object PayloadEngine {

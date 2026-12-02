@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -108,16 +111,16 @@ public final class OpenVpnTunnel implements Closeable {
         pushedDns = new ArrayList<>(reply.dnsServers);
         boolean ipv6 = reply.ipv6Address != null && preferences.getIpMode().getCapturesIpv6();
         if (reply.ipv6Address != null && !ipv6) {
-            status("[OPENVPN] El servidor asignó IPv6, pero el modo de red actual solo enruta IPv4");
+            status("[OPENVPN] " + AppText.get(R.string.ovt_01));
         }
         try {
             nat = new OvpnNat(TUN_ADDRESS, tunnelAddress, pushedDns.isEmpty() ? null : pushedDns.get(0),
                     preferences.dnsServers(), MSS_LIMIT, ipv6 ? TUN_ADDRESS6 : null, ipv6 ? reply.ipv6Address : null);
         } catch (IOException error) {
             session.close();
-            throw new IllegalStateException("Dirección asignada por el servidor no válida: " + tunnelAddress, error);
+            throw new IllegalStateException(AppText.get(R.string.ovt_02, tunnelAddress), error);
         }
-        if (!pushedDns.isEmpty()) status("[DNS] DNS del servidor OpenVPN · " + String.join(", ", pushedDns));
+        if (!pushedDns.isEmpty()) status("[DNS] " + AppText.get(R.string.ovt_03, String.join(", ", pushedDns)));
         if (tunFd >= 0) startReader(tunFd);
     }
 
@@ -173,14 +176,13 @@ public final class OpenVpnTunnel implements Closeable {
         try {
             tun = ParcelFileDescriptor.fromFd(fd);
         } catch (IOException error) {
-            throw new IllegalStateException("No se pudo usar la interfaz TUN", error);
+            throw new IllegalStateException(AppText.get(R.string.ovt_04), error);
         }
         tunFd = tun.getFileDescriptor();
         reader = new Thread(this::readLoop, "openvpn-tun");
         reader.setDaemon(true);
         reader.start();
-        status("[TUN] Reenvío activo · " + TUN_ADDRESS + " ⇄ " + tunnelAddress
-                + (nat.routesIpv6() ? " · IPv6 incluido" : " · solo IPv4"));
+        status("[TUN] " + AppText.get(R.string.ovt_05, TUN_ADDRESS, tunnelAddress, (nat.routesIpv6() ? " · IPv6 incluido" : " · solo IPv4"))tring.ovt_06)));
     }
 
     private void readLoop() {
@@ -197,7 +199,7 @@ public final class OpenVpnTunnel implements Closeable {
                 if (nat.outbound(buffer, 0, length)) session.sendPacket(buffer, 0, length);
             } catch (ErrnoException error) {
                 if (error.errno == OsConstants.EINTR || error.errno == OsConstants.EAGAIN) continue;
-                if (!closed) status("[TUN] ERROR · lectura de la interfaz · " + error.getMessage());
+                if (!closed) status("[TUN] " + AppText.get(R.string.ovt_07, error.getMessage()));
                 return;
             } catch (InterruptedIOException error) {
                 return;
@@ -249,13 +251,13 @@ public final class OpenVpnTunnel implements Closeable {
         for (String resolver : resolvers) {
             try {
                 long latency = probe(resolver);
-                status("[NETWORK] DNS por el túnel OpenVPN respondió · " + resolver + " · " + latency + " ms");
+                status("[NETWORK] " + AppText.get(R.string.ovt_08, resolver, latency));
                 return new OutboundCheck(latency, "dns://" + resolver);
             } catch (IllegalStateException error) {
                 last = error;
             }
         }
-        throw last != null ? last : new IllegalStateException("Sin respuesta por el túnel OpenVPN");
+        throw last != null ? last : new IllegalStateException(AppText.get(R.string.ovt_09));
     }
 
     private long probe(String resolver) {
@@ -264,7 +266,7 @@ public final class OpenVpnTunnel implements Closeable {
             pending = new Probe(InetAddress.getByName(tunnelAddress).getAddress(),
                     InetAddress.getByName(resolver).getAddress());
         } catch (IOException error) {
-            throw new IllegalStateException("Resolver de prueba inválido", error);
+            throw new IllegalStateException(AppText.get(R.string.ovt_10), error);
         }
         probe.set(pending);
         try {
@@ -278,12 +280,12 @@ public final class OpenVpnTunnel implements Closeable {
                     // retry once
                 }
             }
-            throw new IllegalStateException("El resolver " + resolver + " no respondió por el túnel");
+            throw new IllegalStateException(AppText.get(R.string.ovt_11, resolver));
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Verificación interrumpida", error);
+            throw new IllegalStateException(AppText.get(R.string.ovt_12), error);
         } catch (java.util.concurrent.ExecutionException error) {
-            throw new IllegalStateException("Verificación fallida", error);
+            throw new IllegalStateException(AppText.get(R.string.ovt_13), error);
         } finally {
             probe.compareAndSet(pending, null);
         }

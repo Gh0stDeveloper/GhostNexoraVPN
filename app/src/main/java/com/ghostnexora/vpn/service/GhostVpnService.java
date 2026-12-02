@@ -362,7 +362,7 @@ public final class GhostVpnService extends VpnService {
                 if (destroyed) return;
                 tun = buildTunInterface(profile, preferences, appRouting);
                 if (tun == null) {
-                    throw new IllegalStateException("Android no pudo establecer la interfaz VPN");
+                    throw new IllegalStateException(AppText.get(R.string.svc_err_tun_failed));
                 }
                 tunInterface = tun;
             }
@@ -384,7 +384,7 @@ public final class GhostVpnService extends VpnService {
             }
             activeVpnNetwork = awaitAndroidVpnRegistration(profile);
             if (!tunnelManager.isAlive(tunnelRuntime)) {
-                throw new IllegalStateException("El transporte se cerró antes de activar la VPN del sistema");
+                throw new IllegalStateException(AppText.get(R.string.svc_err_closed_before_vpn));
             }
             beginDataPlaneVerification(profile, tunnelRuntime, false, 0);
         } catch (Throwable error) {
@@ -597,8 +597,7 @@ public final class GhostVpnService extends VpnService {
                         afterReconnect,
                         reconnectAttempt,
                         new IllegalStateException(
-                                "La validación de la ruta de datos superó " +
-                                        DATA_PLANE_VERIFICATION_TIMEOUT_MS / 1_000L + " segundos"
+                                AppText.get(R.string.svc_validation_timeout, DATA_PLANE_VERIFICATION_TIMEOUT_MS / 1_000L)
                         )
                 )),
                 DATA_PLANE_VERIFICATION_TIMEOUT_MS,
@@ -682,9 +681,8 @@ public final class GhostVpnService extends VpnService {
         VpnNotificationHelper.update(this, connected);
         log(LogLevel.SUCCESS,
                 afterReconnect
-                        ? "Ruta de datos restablecida en intento " + reconnectAttempt +
-                                " · estado Conectado publicado"
-                        : "Android confirmó el TUN y el proxy del perfil respondió · estado Conectado publicado",
+                        ? AppText.get(R.string.svc_route_restored, reconnectAttempt)
+                        : AppText.get(R.string.svc_route_confirmed),
                 profile.getId(), "VPN");
         resetTrafficBaseline(profile);
         startStatsTicker(profile);
@@ -736,8 +734,7 @@ public final class GhostVpnService extends VpnService {
                 ? activeNetworkPreferences.getValidatedReconnectAttempts()
                 : repositoryBridge.networkPreferences().getValidatedReconnectAttempts();
         log(LogLevel.WARNING,
-                "Intento " + reconnectAttempt + "/" + maxAttempts +
-                        " sin ruta de datos · " + detail,
+                AppText.get(R.string.svc_attempt_no_route, reconnectAttempt, maxAttempts, detail),
                 profile.getId(), "NETWORK");
         if (repositoryBridge.autoReconnect()
                 && reconnectFailureCount < maxAttempts

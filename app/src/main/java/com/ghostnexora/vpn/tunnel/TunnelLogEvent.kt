@@ -32,7 +32,18 @@ object TunnelLogEventParser {
         "STARTED SUCCESSFULLY",
         "SUBIDA ACTIVA",
         "VERIFICADO",
-        "VERIFICADA"
+        "VERIFICADA",
+        // English log lines
+        "OPENED",
+        "ACTIVE",
+        "AUTHENTICATED",
+        "AUTHENTICATION COMPLETED",
+        "DOWNLOAD ACTIVE",
+        "UPLOAD ACTIVE",
+        "CONNECTED",
+        "COMPLETED",
+        "READY",
+        "VERIFIED"
     )
 
     fun parse(raw: String): TunnelLogEvent? {

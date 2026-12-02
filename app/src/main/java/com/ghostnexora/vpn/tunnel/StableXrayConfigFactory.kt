@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.DnsMode
 import com.ghostnexora.vpn.data.model.NetworkPreferences
@@ -46,7 +49,7 @@ object StableXrayConfigFactory {
             profile.selectedMode == ConnectionMode.TROJAN -> trojanOutbound(profile, options, preferences)
             profile.selectedMode == ConnectionMode.UDP -> hysteria2Outbound(profile, options, preferences)
             profile.selectedMode == ConnectionMode.WIREGUARD -> wireGuardOutbound(profile)
-            else -> error("No Xray outbound for ${profile.connectionModeLabel}")
+            else -> error(AppText.get(R.string.xray_err_no_outbound, profile.connectionModeLabel))
         }
         if (dnsttPort != null) {
             require(dnsttPort in 1..65535)
@@ -249,9 +252,9 @@ object StableXrayConfigFactory {
     }
 
     private fun v2rayOutbound(profile: VpnProfile, options: Map<String, String>, preferences: NetworkPreferences): JSONObject {
-        require(profile.host.isNotBlank()) { "V2Ray server is required" }
-        require(profile.port in 1..65535) { "V2Ray port is invalid" }
-        require(profile.username.isNotBlank()) { "V2Ray UUID/User ID is required" }
+        require(profile.host.isNotBlank()) { AppText.get(R.string.xray_err_v2ray_host) }
+        require(profile.port in 1..65535) { AppText.get(R.string.xray_err_v2ray_port) }
+        require(profile.username.isNotBlank()) { AppText.get(R.string.xray_err_v2ray_uuid) }
 
         // The explicit protocol option written by the editor and importers is
         // authoritative; tags are only a fallback for profiles created before
@@ -274,12 +277,12 @@ object StableXrayConfigFactory {
             user.put("encryption", encryption)
             options["flow"]?.takeIf(String::isNotBlank)?.let { flow ->
                 val network = normalizeNetwork(options["net"] ?: options["type"] ?: options["network"] ?: "tcp")
-                require(network == "tcp") { "XTLS flow $flow requires the TCP (raw) transport" }
+                require(network == "tcp") { AppText.get(R.string.xray_err_flow, flow) }
                 user.put("flow", flow)
             }
             if (encryption.equals("none", true)) {
                 require(profile.sslEnabled || options["security"].equals("tls", true) || options["security"].equals("reality", true)) {
-                    "VLESS encryption=none requires TLS or REALITY"
+                    AppText.get(R.string.xray_err_vless_security)
                 }
             }
         }
@@ -303,8 +306,8 @@ object StableXrayConfigFactory {
     }
 
     private fun tlsProxyOutbound(profile: VpnProfile, preferences: NetworkPreferences): JSONObject {
-        require(profile.host.isNotBlank() && profile.port in 1..65535) { "Invalid proxy endpoint" }
-        require(profile.password.isEmpty() || profile.username.isNotBlank()) { "Proxy username is required" }
+        require(profile.host.isNotBlank() && profile.port in 1..65535) { AppText.get(R.string.xray_err_proxy_endpoint) }
+        require(profile.password.isEmpty() || profile.username.isNotBlank()) { AppText.get(R.string.xray_err_proxy_user) }
 
         val settings = JSONObject()
             .put("address", profile.host)
@@ -321,9 +324,9 @@ object StableXrayConfigFactory {
     }
 
     private fun shadowsocksOutbound(profile: VpnProfile): JSONObject {
-        require(profile.host.isNotBlank() && profile.port in 1..65535) { "Invalid Shadowsocks endpoint" }
-        val cipher = requireNotNull(ShadowsocksCipher.fromId(profile.payload)) { "Unsupported Shadowsocks cipher" }
-        require(cipher.accepts(profile.password)) { "Invalid Shadowsocks password or key length" }
+        require(profile.host.isNotBlank() && profile.port in 1..65535) { AppText.get(R.string.xray_err_ss_endpoint) }
+        val cipher = requireNotNull(ShadowsocksCipher.fromId(profile.payload)) { AppText.get(R.string.xray_err_ss_cipher) }
+        require(cipher.accepts(profile.password)) { AppText.get(R.string.xray_err_ss_password) }
         return JSONObject()
             .put("tag", "proxy")
             .put("protocol", "shadowsocks")
@@ -337,9 +340,9 @@ object StableXrayConfigFactory {
 
     /** WireGuard peer through Xray's userspace (gVisor) WireGuard implementation. */
     private fun wireGuardOutbound(profile: VpnProfile): JSONObject {
-        require(profile.host.isNotBlank() && profile.port in 1..65535) { "Invalid WireGuard endpoint" }
+        require(profile.host.isNotBlank() && profile.port in 1..65535) { AppText.get(R.string.xray_err_wg_endpoint) }
         val options = WireGuardOptions.parse(profile.payload)
-        require(options.validationError(profile.password) == null) { "Invalid WireGuard configuration" }
+        require(options.validationError(profile.password) == null) { AppText.get(R.string.xray_err_wg_config) }
         val host = profile.host.trim()
         val endpoint = if (host.contains(':')) "[$host]:${profile.port}" else "$host:${profile.port}"
         val peer = JSONObject()
@@ -363,8 +366,8 @@ object StableXrayConfigFactory {
     }
 
     private fun trojanOutbound(profile: VpnProfile, options: Map<String, String>, preferences: NetworkPreferences): JSONObject {
-        require(profile.host.isNotBlank()) { "Trojan server is required" }
-        require(profile.password.isNotBlank()) { "Trojan password is required" }
+        require(profile.host.isNotBlank()) { AppText.get(R.string.xray_err_trojan_host) }
+        require(profile.password.isNotBlank()) { AppText.get(R.string.xray_err_trojan_password) }
         return JSONObject()
             .put("tag", "proxy")
             .put("protocol", "trojan")
@@ -386,8 +389,8 @@ object StableXrayConfigFactory {
     }
 
     private fun hysteria2Outbound(profile: VpnProfile, options: Map<String, String>, preferences: NetworkPreferences): JSONObject {
-        require(profile.host.isNotBlank()) { "Hysteria2 server is required" }
-        require(profile.password.isNotBlank()) { "Hysteria2 authentication is required" }
+        require(profile.host.isNotBlank()) { AppText.get(R.string.xray_err_hy2_host) }
+        require(profile.password.isNotBlank()) { AppText.get(R.string.xray_err_hy2_auth) }
         val hysteria = JSONObject()
             .put("version", 2)
             .put("auth", profile.password)
@@ -426,10 +429,10 @@ object StableXrayConfigFactory {
         val obfsPassword = (options["obfs-password"] ?: options["obfsPassword"]).orEmpty().trim()
         if (obfs.isNotBlank() || obfsPassword.isNotBlank()) {
             require(obfs == "salamander") {
-                "Hysteria2 obfuscation '$obfs' is not supported by the bundled Xray core"
+                AppText.get(R.string.xray_err_hy2_obfs, obfs)
             }
             require(obfsPassword.isNotBlank()) {
-                "Hysteria2 Salamander obfuscation requires a password"
+                AppText.get(R.string.xray_err_hy2_salamander)
             }
             udpMasks.put(
                 JSONObject()
@@ -522,12 +525,12 @@ object StableXrayConfigFactory {
             stream.put("security", security)
             if (security == "reality") {
                 require(network in setOf("tcp", "xhttp", "grpc")) {
-                    "REALITY requires the TCP, XHTTP or gRPC transport"
+                    AppText.get(R.string.xray_err_reality_transport)
                 }
                 val reality = tlsSettings(sni, options)
                 if (!reality.has("fingerprint")) reality.put("fingerprint", XrayChoices.DEFAULT_FINGERPRINT)
                 val publicKey = options["pbk"] ?: options["publicKey"]
-                require(!publicKey.isNullOrBlank()) { "REALITY public key is required" }
+                require(!publicKey.isNullOrBlank()) { AppText.get(R.string.xray_err_reality_key) }
                 reality.put("publicKey", publicKey)
                 (options["sid"] ?: options["shortId"])?.takeIf(String::isNotBlank)?.let { reality.put("shortId", it) }
                 (options["spx"] ?: options["spiderX"])?.takeIf(String::isNotBlank)?.let { reality.put("spiderX", it) }
@@ -557,7 +560,7 @@ object StableXrayConfigFactory {
         val numeric = Regex("""\d+(?:\.\d+)?""")
         if (numeric.matches(value)) return "${value}mbps"
         require(Regex("""\d+(?:\.\d+)?\s*(?:k|m|g|t)?bps""").matches(value)) {
-            "Invalid Hysteria2 bandwidth value: $value"
+            AppText.get(R.string.xray_err_hy2_bandwidth, value)
         }
         return value.replace(" ", "")
     }
@@ -567,13 +570,13 @@ object StableXrayConfigFactory {
         if (value.isBlank()) return null
         val normalized = value.replace(" ", "")
         require(Regex("""\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*""").matches(normalized)) {
-            "Invalid Hysteria2 port list: $value"
+            AppText.get(R.string.xray_err_hy2_ports, value)
         }
         normalized.split(',').forEach { part ->
             val from = part.substringBefore('-').toInt()
             val to = part.substringAfter('-', part).toInt()
             require(from in 1..65535 && to in 1..65535 && from <= to) {
-                "Invalid Hysteria2 port range: $part"
+                AppText.get(R.string.xray_err_hy2_range, part)
             }
         }
         return normalized
@@ -583,9 +586,9 @@ object StableXrayConfigFactory {
         val value = raw?.trim()?.lowercase().orEmpty()
         if (value.isBlank()) return null
         val seconds = value.removeSuffix("seconds").removeSuffix("second").removeSuffix("s").trim().toIntOrNull()
-            ?: error("Invalid duration: $value")
+            ?: error(AppText.get(R.string.xray_err_duration, value))
         require(seconds in minimum..maximum) {
-            "Duration must be between $minimum and $maximum seconds"
+            AppText.get(R.string.xray_err_duration_range, minimum, maximum)
         }
         return seconds
     }
@@ -599,11 +602,11 @@ object StableXrayConfigFactory {
             .replace("s", "")
             .replace(" ", "")
         require(Regex("""\d+(?:-\d+)?""").matches(normalized)) {
-            "Invalid duration range: $value"
+            AppText.get(R.string.xray_err_duration_pair, value)
         }
         normalized.split('-').forEach { seconds ->
             require(seconds.toInt() >= minimum) {
-                "Hysteria2 hop interval must be at least $minimum seconds"
+                AppText.get(R.string.xray_err_hop, minimum)
             }
         }
         return normalized

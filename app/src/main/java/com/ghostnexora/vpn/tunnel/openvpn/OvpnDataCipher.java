@@ -49,12 +49,12 @@ final class OvpnDataCipher {
     OvpnDataCipher(String cipherName, byte[] keyBlock, String authDigest) throws OvpnException {
         name = OvpnConfig.normalizeCipher(cipherName);
         Spec spec = spec(name);
-        if (spec == null) throw new OvpnException("Cifrado de datos no compatible: " + cipherName);
+        if (spec == null) throw new OvpnException(OvpnText.get("ov_datacipher_01", cipherName));
         aead = spec.aead;
         chacha = name.equals("CHACHA20-POLY1305");
         blockSize = spec.blockSize;
         transformation = spec.transformation();
-        if (transformation == null) throw new OvpnException("Este dispositivo no admite " + name);
+        if (transformation == null) throw new OvpnException(OvpnText.get("ov_datacipher_02", name));
         encryptKey = new SecretKeySpec(OvpnStaticKey.cipherKey(keyBlock, 0, spec.keyLength), spec.keyAlgorithm);
         decryptKey = new SecretKeySpec(OvpnStaticKey.cipherKey(keyBlock, 1, spec.keyLength), spec.keyAlgorithm);
         if (aead) {
@@ -68,7 +68,7 @@ final class OvpnDataCipher {
             encryptIv = null;
             decryptIv = null;
             macLength = OvpnControlWrapper.hmacLength(authDigest);
-            if (macLength <= 0) throw new OvpnException("Algoritmo auth no compatible: " + authDigest);
+            if (macLength <= 0) throw new OvpnException(OvpnText.get("ov_datacipher_03", authDigest));
             macAlgorithm = OvpnControlWrapper.macAlgorithm(authDigest);
             encryptMac = new SecretKeySpec(OvpnStaticKey.hmacKey(keyBlock, 0, macLength), macAlgorithm);
             decryptMac = new SecretKeySpec(OvpnStaticKey.hmacKey(keyBlock, 1, macLength), macAlgorithm);

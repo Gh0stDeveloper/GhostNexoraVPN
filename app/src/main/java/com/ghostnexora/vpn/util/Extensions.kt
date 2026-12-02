@@ -52,9 +52,9 @@ fun Long.toReadableDate(
 fun Long.toRelativeTime(): String {
     val diff = System.currentTimeMillis() - this
     return when {
-        diff < TimeUnit.MINUTES.toMillis(1)  -> "hace un momento"
-        diff < TimeUnit.HOURS.toMillis(1)    -> "hace ${TimeUnit.MILLISECONDS.toMinutes(diff)} min"
-        diff < TimeUnit.DAYS.toMillis(1)     -> "hace ${TimeUnit.MILLISECONDS.toHours(diff)} h"
+        diff < TimeUnit.MINUTES.toMillis(1)  -> AppText.get(R.string.time_just_now)
+        diff < TimeUnit.HOURS.toMillis(1)    -> AppText.get(R.string.time_minutes_ago, TimeUnit.MILLISECONDS.toMinutes(diff))
+        diff < TimeUnit.DAYS.toMillis(1)     -> AppText.get(R.string.time_hours_ago, TimeUnit.MILLISECONDS.toHours(diff))
         else                                 -> AppText.get(R.string.time_days_ago, TimeUnit.MILLISECONDS.toDays(diff))
     }
 }

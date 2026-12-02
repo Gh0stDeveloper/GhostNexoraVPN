@@ -296,8 +296,9 @@ class ProfileListViewModel @Inject constructor(
     }
 
     private fun uniqueCopyName(name: String): String {
-        val clean = name.trim().ifBlank { "Perfil" }
-        return if (clean.endsWith("(copia)", ignoreCase = true)) "$clean 2" else "$clean (copia)"
+        val clean = name.trim().ifBlank { context.getString(R.string.profile_default_name) }
+        val suffix = context.getString(R.string.profile_copy_suffix)
+        return if (clean.endsWith(suffix, ignoreCase = true)) "$clean 2" else "$clean $suffix"
     }
 }
 
@@ -329,8 +330,8 @@ data class ProfileListUiState(
 /** Minimum password length accepted by the file protection module. */
 const val MIN_EXPORT_PASSWORD = 6
 
-enum class ProfileFilter(val label: String) {
-    ALL("Todos"),
-    FAVORITES("Favoritos"),
-    ENABLED("Activos")
+enum class ProfileFilter(@androidx.annotation.StringRes val labelRes: Int) {
+    ALL(R.string.profiles_filter_all),
+    FAVORITES(R.string.profiles_filter_favorites),
+    ENABLED(R.string.profiles_filter_enabled)
 }

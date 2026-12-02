@@ -1,6 +1,9 @@
 package com.ghostnexora.vpn.tunnel
 
 import com.ghostnexora.vpn.data.model.ConnectionMode
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +28,7 @@ class NativeRuntimeArchitectureTest {
         assertTrue(plan.localHop?.contains("SOCKS5") == true)
         assertTrue(plan.isCarriesTcp())
         assertTrue(plan.isCarriesUdp())
-        assertTrue(plan.limitations.contains("UDPGW", ignoreCase = true))
+        assertEquals(AppText.get(R.string.rt_11), plan.limitations)
     }
 
     @Test
@@ -35,6 +38,6 @@ class NativeRuntimeArchitectureTest {
         assertTrue(plan.protocolCore.contains("Hysteria2", ignoreCase = true))
         assertTrue(plan.protocolCore.contains("Xray", ignoreCase = true))
         assertTrue(plan.isCarriesUdp())
-        assertTrue(plan.limitations.contains("Hysteria v1", ignoreCase = true))
+        assertEquals(AppText.get(R.string.rt_22), plan.limitations)
     }
 }

@@ -26,12 +26,12 @@ final class OvpnStaticKey {
             if (line.isEmpty() || line.startsWith("#")) continue;
             if (inside || !sawMarkers) hex.append(line);
         }
-        if (hex.length() != LENGTH * 2) throw new OvpnException("La clave estática (tls-auth/tls-crypt) no es válida");
+        if (hex.length() != LENGTH * 2) throw new OvpnException(OvpnText.get("ov_statickey_01"));
         byte[] key = new byte[LENGTH];
         for (int i = 0; i < LENGTH; i++) {
             int hi = Character.digit(hex.charAt(i * 2), 16);
             int lo = Character.digit(hex.charAt(i * 2 + 1), 16);
-            if (hi < 0 || lo < 0) throw new OvpnException("La clave estática contiene caracteres no hexadecimales");
+            if (hi < 0 || lo < 0) throw new OvpnException(OvpnText.get("ov_statickey_02"));
             key[i] = (byte) ((hi << 4) | lo);
         }
         return key;
@@ -52,9 +52,9 @@ final class OvpnStaticKey {
         try {
             decoded = java.util.Base64.getDecoder().decode(base64.toString());
         } catch (IllegalArgumentException error) {
-            throw new OvpnException("La clave tls-crypt-v2 no es base64 válida");
+            throw new OvpnException(OvpnText.get("ov_statickey_03"));
         }
-        if (decoded.length <= LENGTH + 2) throw new OvpnException("La clave tls-crypt-v2 del cliente no es válida");
+        if (decoded.length <= LENGTH + 2) throw new OvpnException(OvpnText.get("ov_statickey_04"));
         return decoded;
     }
 

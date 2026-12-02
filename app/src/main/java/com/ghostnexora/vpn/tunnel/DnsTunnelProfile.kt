@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel
 
+import com.ghostnexora.vpn.util.AppText
+import com.ghostnexora.vpn.R
+
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.VpnProfile
@@ -25,10 +28,10 @@ internal data class DnsTunnelProfile(
          */
         @JvmStatic
         fun forSlowDns(profile: VpnProfile): DnsTunnelProfile {
-            require(profile.selectedMode == ConnectionMode.SSH_SLOWDNS) { "El perfil no es SlowDNS" }
+            require(profile.selectedMode == ConnectionMode.SSH_SLOWDNS) { AppText.get(R.string.dnstt_err_not_slowdns) }
             val options = SlowDnsOptions.parse(profile.payload)
             val nameserver = profile.host.trim().trimEnd('.')
-            require(options.validationError(nameserver) == null) { "Configuración SlowDNS inválida" }
+            require(options.validationError(nameserver) == null) { AppText.get(R.string.dnstt_err_slowdns_config) }
             return DnsTunnelProfile(
                 domain = nameserver,
                 resolver = options.normalizedResolver,
@@ -41,25 +44,25 @@ internal data class DnsTunnelProfile(
         /** Copy of [profile] whose SSH endpoint is the local SlowDNS client port. */
         @JvmStatic
         fun localSshProfile(profile: VpnProfile, localPort: Int): VpnProfile {
-            require(localPort in 1..65535) { "Puerto SlowDNS local inválido" }
+            require(localPort in 1..65535) { AppText.get(R.string.dnstt_err_local_port) }
             return profile.copy(host = "127.0.0.1", port = localPort)
         }
 
         fun parse(payload: String): DnsTunnelProfile = try {
             parseJson(JSONObject(payload))
         } catch (_: JSONException) {
-            throw IllegalArgumentException("Perfil JSON DNSTT inválido")
+            throw IllegalArgumentException(AppText.get(R.string.dnstt_err_json))
         }
 
         private fun parseJson(root: JSONObject): DnsTunnelProfile {
             require(root.optString("type") == "gnx-dnstt" && root.optInt("version") == 1) {
-                "Versión del perfil DNSTT no compatible"
+                AppText.get(R.string.dnstt_err_version)
             }
             val domain = root.optString("domain").trimEnd('.')
-            require(domainPattern.matches(domain)) { "Dominio DNSTT inválido" }
+            require(domainPattern.matches(domain)) { AppText.get(R.string.dnstt_err_domain) }
             val key = root.optString("publicKey")
             require(key.length == 64 && key.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } &&
-                key.any { it != '0' }) { "Clave pública DNSTT inválida" }
+                key.any { it != '0' }) { AppText.get(R.string.dnstt_err_key) }
 
             val transport = root.optString("transport", "udp")
             val resolver = root.optString("resolver")
@@ -74,20 +77,20 @@ internal data class DnsTunnelProfile(
                 }.getOrDefault(false)
                 else -> false
             }
-            require(resolverValid) { "Resolver DNSTT inválido" }
+            require(resolverValid) { AppText.get(R.string.dnstt_err_resolver) }
 
             val outbound = root.getJSONObject("outbound")
             val stream = outbound.optJSONObject("streamSettings")
             require(stream == null || stream.optString("network") in setOf("", "raw", "tcp")) {
-                "DNSTT requiere un backend TCP directo"
+                AppText.get(R.string.dnstt_err_backend_tcp)
             }
             val backend = requireNotNull(ProtocolLinkParser.parseXrayJson(outbound.toString()).singleOrNull()) {
-                "Backend DNSTT no compatible"
+                AppText.get(R.string.dnstt_err_backend)
             }
             require(backend.selectedMode in setOf(
                 ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.SHADOWSOCKS,
                 ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS
-            )) { "Backend DNSTT no compatible" }
+            )) { AppText.get(R.string.dnstt_err_backend) }
 
             return DnsTunnelProfile(domain, resolver, transport, key, backend)
         }

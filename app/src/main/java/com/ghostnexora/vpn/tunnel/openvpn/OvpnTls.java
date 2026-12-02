@@ -123,7 +123,7 @@ final class OvpnTls {
         ByteBuffer out = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() + 64);
         SSLEngineResult result = engine.wrap(source, out);
         noteFinished(result);
-        if (result.getStatus() == SSLEngineResult.Status.CLOSED) throw new SSLException("TLS cerrado por el servidor");
+        if (result.getStatus() == SSLEngineResult.Status.CLOSED) throw new SSLException(OvpnText.get("ov_tls_01"));
         out.flip();
         if (out.hasRemaining()) netOut.write(out.array(), 0, out.limit());
         if (!pendingWrites.isEmpty() && handshakeDone && !source.hasRemaining()) pendingWrites.remove(0);
@@ -155,7 +155,7 @@ final class OvpnTls {
             case BUFFER_UNDERFLOW:
                 return false;
             case CLOSED:
-                throw new SSLException("TLS cerrado por el servidor");
+                throw new SSLException(OvpnText.get("ov_tls_01"));
             default:
                 break;
         }

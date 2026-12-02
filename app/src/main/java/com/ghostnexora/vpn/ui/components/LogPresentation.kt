@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.ui.components
 
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.util.AppText
+
 import com.ghostnexora.vpn.data.model.LogEntry
 import com.ghostnexora.vpn.data.model.LogLevel
 import com.ghostnexora.vpn.security.HtmlNoteSanitizer
@@ -7,7 +10,9 @@ import java.util.Locale
 
 /** Presentation-only rules shared by the compact and full connection logs. */
 object LogPresentation {
-    private const val SERVER_MESSAGE_MARKER = "Mensaje del servidor ·"
+    /** Prefix written by the SSH engine before a server banner, in the current language. */
+    private val SERVER_MESSAGE_MARKER: String
+        get() = AppText.get(R.string.ssh_46, "").trim()
     private val layoutTag = Regex(
         pattern = "<\\s*(br|p|div|pre|li|ul|ol|table|tr|h[1-6]|center|hr)\\b",
         option = RegexOption.IGNORE_CASE
@@ -33,7 +38,18 @@ object LogPresentation {
         "TRANSPORT_VPN",
         "ESTADO CONECTADO",
         "VPN DESCONECTADA",
-        "RECONECT"
+        "RECONECT",
+        // English log lines
+        "CONNECTION REQUEST",
+        "STARTING ",
+        "TCP TRANSPORT",
+        "PHYSICAL TCP SOCKET CONNECTED",
+        "AUTHENTICATION COMPLETED",
+        "SESSION AUTHENTICATED",
+        "SSH BRIDGE ACTIVE",
+        "XRAY CORE ACTIVE",
+        "DATA PATH",
+        "VPN DISCONNECTED"
     )
 
     private val vpsMotdPhrases = listOf(

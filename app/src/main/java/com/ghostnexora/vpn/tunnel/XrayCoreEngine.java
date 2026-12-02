@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import android.content.Context;
 import android.provider.Settings;
 
@@ -53,7 +56,7 @@ public final class XrayCoreEngine {
 
     public synchronized OutboundCheck verifyOutbound(String config) {
         initializeCore();
-        status("[CORE] Verificación nativa sin TUN iniciada");
+        status("[CORE] " + AppText.get(R.string.xr_05));
         return measureAcrossEndpoints(url -> Libv2ray.measureOutboundDelay(config, url));
     }
 
@@ -64,35 +67,35 @@ public final class XrayCoreEngine {
     OutboundCheck verifyActiveOutbound(String endpoint) throws Exception {
         CoreController current = controller;
         if (current == null || !current.getIsRunning()) {
-            throw new IllegalStateException("Xray Core no está activo para validar la salida");
+            throw new IllegalStateException(AppText.get(R.string.xr_06));
         }
         // MeasureDelay dials through this instance's dispatcher. The proxy is
         // the first/default outbound, so neither the Android UID exclusion nor
         // a new core instance can send this request over the physical network directly.
         long latency = current.measureDelay(endpoint);
         if (latency < 0 || current != controller || !current.getIsRunning()) {
-            throw new IllegalStateException("El motor cambió o la salida no respondió durante la validación");
+            throw new IllegalStateException(AppText.get(R.string.xr_07));
         }
         return new OutboundCheck(Math.max(1L, latency), endpoint);
     }
 
     public synchronized void start(String config, int tunFd) {
-        if (tunFd <= 0) throw new IllegalArgumentException("Descriptor TUN inválido");
-        if (isRunning()) throw new IllegalStateException("Xray Core ya está ejecutándose");
+        if (tunFd <= 0) throw new IllegalArgumentException(AppText.get(R.string.xr_08));
+        if (isRunning()) throw new IllegalStateException(AppText.get(R.string.xr_09));
 
         initializeCore();
-        status("[CORE] Creando controlador AndroidLibXrayLite");
+        status("[CORE] " + AppText.get(R.string.xr_10));
         CoreController newController = Libv2ray.newCoreController(new CoreCallback());
         controller = newController;
         try {
-            status("[TUN] Entregando la interfaz Android al core nativo");
+            status("[TUN] " + AppText.get(R.string.xr_11));
             newController.startLoop(config, tunFd);
-            if (!newController.getIsRunning()) throw new IllegalStateException("Xray Core no pudo iniciar el loop TUN");
-            status("[CORE] Xray Core activo");
+            if (!newController.getIsRunning()) throw new IllegalStateException(AppText.get(R.string.xr_12));
+            status("[CORE] " + AppText.get(R.string.xr_13));
         } catch (Throwable error) {
             controller = null;
             try { newController.stopLoop(); } catch (Throwable ignored) { }
-            throw new IllegalStateException(firstMessage(error, "Fallo iniciando Xray Core"), error);
+            throw new IllegalStateException(firstMessage(error, AppText.get(R.string.xr_14)), error);
         }
     }
 
@@ -122,21 +125,21 @@ public final class XrayCoreEngine {
         for (int index = 0; index < CONNECTIVITY_TEST_URLS.size(); index++) {
             String endpoint = CONNECTIVITY_TEST_URLS.get(index);
             try {
-                status("[NETWORK] Prueba de salida " + (index + 1) + "/" + CONNECTIVITY_TEST_URLS.size());
+                status("[NETWORK] " + AppText.get(R.string.xr_15, (index + 1), CONNECTIVITY_TEST_URLS.size()));
                 long latency = measure.measure(endpoint);
                 if (latency >= 0L) {
-                    status("[NETWORK] Salida verificada · " + latency + " ms");
+                    status("[NETWORK] " + AppText.get(R.string.xr_16, latency));
                     return new OutboundCheck(latency, endpoint);
                 }
-                lastError = new IllegalStateException("La prueba devolvió latencia inválida: " + latency);
+                lastError = new IllegalStateException(AppText.get(R.string.xr_17, latency));
             } catch (Throwable error) {
                 lastError = error;
-                status("[NETWORK] WARN · prueba " + (index + 1) + " falló · " + truncate(firstMessage(error, error.getClass().getSimpleName()), 160));
+                status("[NETWORK] " + AppText.get(R.string.xr_18, (index + 1), truncate(firstMessage(error, error.getClass().getSimpleName()), 160)));
             }
         }
         String detail = truncate(firstMessage(lastError, ""), 180);
         throw new IllegalStateException(
-                "El servidor o la configuración no entregan acceso a Internet" + (!detail.isEmpty() ? ": " + detail : ""),
+                AppText.get(R.string.xr_19, (!detail.isEmpty() ? ": " + detail : "")),
                 lastError
         );
     }
@@ -146,23 +149,23 @@ public final class XrayCoreEngine {
         synchronized (INITIALIZATION_LOCK) {
             if (INITIALIZED.get()) return;
             try {
-                status("[CORE] Inicializando entorno nativo una sola vez");
+                status("[CORE] " + AppText.get(R.string.xr_20));
                 Seq.setContext(appContext);
                 File assetsDir = new File(appContext.getFilesDir(), "xray-assets");
-                if (!assetsDir.exists() && !assetsDir.mkdirs()) throw new IOException("No se pudo crear el directorio de recursos Xray");
+                if (!assetsDir.exists() && !assetsDir.mkdirs()) throw new IOException(AppText.get(R.string.xr_21));
                 prepareEmbeddedGeoData(assetsDir);
                 for (String name : REQUIRED_ASSETS) {
                     File asset = new File(assetsDir, name);
-                    if (!asset.isFile() || asset.length() <= 0L) throw new IllegalStateException("Falta recurso Xray: " + name);
+                    if (!asset.isFile() || asset.length() <= 0L) throw new IllegalStateException(AppText.get(R.string.xr_22, name));
                 }
-                status("[CORE] Recursos geoip/geosite verificados");
+                status("[CORE] " + AppText.get(R.string.xr_23));
                 Libv2ray.initCoreEnv(assetsDir.getAbsolutePath(), deviceKey());
                 INITIALIZED.set(true);
-                status("[CORE] Entorno nativo inicializado");
+                status("[CORE] " + AppText.get(R.string.xr_24));
             } catch (Throwable error) {
                 INITIALIZED.set(false);
                 if (error instanceof RuntimeException) throw (RuntimeException) error;
-                throw new IllegalStateException(firstMessage(error, "Fallo inicializando Xray"), error);
+                throw new IllegalStateException(firstMessage(error, AppText.get(R.string.xr_25)), error);
             }
         }
     }
@@ -231,10 +234,10 @@ public final class XrayCoreEngine {
     }
 
     private final class CoreCallback implements CoreCallbackHandler {
-        @Override public long startup() { status("[CORE] Señal nativa de inicio recibida"); return 0L; }
-        @Override public long shutdown() { status("[CORE] Señal nativa de cierre recibida"); return 0L; }
+        @Override public long startup() { status("[CORE] " + AppText.get(R.string.xr_26)); return 0L; }
+        @Override public long shutdown() { status("[CORE] " + AppText.get(R.string.xr_27)); return 0L; }
         @Override public long onEmitStatus(long code, String message) {
-            if (message != null && !message.trim().isEmpty()) status("[CORE] Evento nativo " + code + " · " + message);
+            if (message != null && !message.trim().isEmpty()) status("[CORE] " + AppText.get(R.string.xr_28, code, message));
             return 0L;
         }
     }

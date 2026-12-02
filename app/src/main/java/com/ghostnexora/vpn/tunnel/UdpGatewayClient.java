@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import com.jcraft.jsch.ChannelDirectTCPIP;
 import com.jcraft.jsch.Session;
 
@@ -84,9 +87,9 @@ final class UdpGatewayClient implements Closeable {
         try {
             parsed = Integer.parseInt(port);
         } catch (NumberFormatException error) {
-            throw new IllegalArgumentException("Dirección UDPGW inválida: " + value);
+            throw new IllegalArgumentException(AppText.get(R.string.ugw_01, value));
         }
-        if (parsed < 1 || parsed > 65535) throw new IllegalArgumentException("Puerto UDPGW inválido: " + value);
+        if (parsed < 1 || parsed > 65535) throw new IllegalArgumentException(AppText.get(R.string.ugw_02, value));
         return InetSocketAddress.createUnresolved(host, parsed);
     }
 
@@ -114,7 +117,7 @@ final class UdpGatewayClient implements Closeable {
                 try {
                     handleClientDatagram(this, packet.getData(), packet.getOffset(), packet.getLength());
                 } catch (IOException error) {
-                    status("[UDPGW] WARN · envío descartado · " + safe(error));
+                    status("[UDPGW] " + AppText.get(R.string.ugw_03, safe(error)));
                 }
             }
         }
@@ -164,7 +167,7 @@ final class UdpGatewayClient implements Closeable {
     }
 
     Association openAssociation(InetAddress loopback) throws IOException {
-        if (closed.get()) throw new IOException("UDPGW cerrado");
+        if (closed.get()) throw new IOException(AppText.get(R.string.ugw_04));
         Association association = new Association(loopback);
         readers.execute(association::run);
         return association;
@@ -238,7 +241,7 @@ final class UdpGatewayClient implements Closeable {
             flow.announced = true;
         }
         if (firstUplinkReported.compareAndSet(false, true)) {
-            status("[UDPGW] Subida UDP activa · " + gatewayHost + ":" + gatewayPort);
+            status("[UDPGW] " + AppText.get(R.string.ugw_05, gatewayHost, gatewayPort));
         }
     }
 
@@ -259,7 +262,7 @@ final class UdpGatewayClient implements Closeable {
 
     /** Caller holds {@link #lock}. Opens the gateway channel on first use or after a failure. */
     private void write(byte[] frame) throws IOException {
-        if (closed.get()) throw new IOException("UDPGW cerrado");
+        if (closed.get()) throw new IOException(AppText.get(R.string.ugw_04));
         try {
             ensureChannel().write(frame);
             channelOutput.flush();
@@ -281,18 +284,18 @@ final class UdpGatewayClient implements Closeable {
             InputStream input = opened.getInputStream();
             OutputStream output = opened.getOutputStream();
             opened.connect(15_000);
-            if (!opened.isConnected()) throw new IOException("El servidor SSH rechazó el canal UDPGW");
+            if (!opened.isConnected()) throw new IOException(AppText.get(R.string.ugw_07));
             channel = opened;
             channelOutput = output;
             // A new gateway connection has no flows: announce every flow again.
             for (Flow flow : flowsByKey.values()) flow.announced = false;
             readers.execute(() -> readLoop(opened, input));
-            status("[UDPGW] Canal abierto con el gateway " + gatewayHost + ":" + gatewayPort);
+            status("[UDPGW] " + AppText.get(R.string.ugw_08, gatewayHost, gatewayPort));
             return output;
         } catch (IOException error) {
             throw error;
         } catch (Exception error) {
-            throw new IOException("No se pudo abrir el canal UDPGW: " + safe(error), error);
+            throw new IOException(AppText.get(R.string.ugw_09, safe(error)), error);
         }
     }
 
@@ -333,11 +336,11 @@ final class UdpGatewayClient implements Closeable {
                         : Inet6Address.getByAddress(null, address, -1);
                 flow.association.deliver(source, port, frame, dataOffset, length - dataOffset);
                 if (firstDownlinkReported.compareAndSet(false, true)) {
-                    status("[UDPGW] Bajada UDP activa · respuesta recibida por SSH");
+                    status("[UDPGW] " + AppText.get(R.string.ugw_10));
                 }
             }
         } catch (IOException error) {
-            if (!closed.get()) status("[UDPGW] WARN · canal cerrado · " + safe(error));
+            if (!closed.get()) status("[UDPGW] " + AppText.get(R.string.ugw_11, safe(error)));
         } finally {
             synchronized (lock) {
                 if (channel == owner) resetChannel();
@@ -360,7 +363,7 @@ final class UdpGatewayClient implements Closeable {
         int offset = 0;
         while (offset < length) {
             int count = input.read(buffer, offset, length - offset);
-            if (count < 0) throw new IOException("Canal UDPGW cerrado");
+            if (count < 0) throw new IOException(AppText.get(R.string.ugw_12));
             offset += count;
         }
     }

@@ -251,7 +251,7 @@ object Gnx3ConfigCodec {
             }
             val buffer = ByteBuffer.wrap(container).order(ByteOrder.BIG_ENDIAN)
             val magic = ByteArray(MAGIC.size).also(buffer::get)
-            require(magic.contentEquals(MAGIC)) { "Formato GNX3 no reconocido" }
+            require(magic.contentEquals(MAGIC)) { AppText.get(R.string.sec_invalid_file) }
             require(buffer.get() == VERSION) { AppText.get(R.string.sec_unsupported) }
 
             val flags = buffer.get()

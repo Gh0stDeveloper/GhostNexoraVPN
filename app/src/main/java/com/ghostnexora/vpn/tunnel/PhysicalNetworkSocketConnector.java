@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -89,10 +92,10 @@ public final class PhysicalNetworkSocketConnector {
 
     public Socket connect(String host, int port, int timeoutMs) throws IOException {
         if (host == null || host.trim().isEmpty()) {
-            throw new IllegalArgumentException("El host de transporte no puede estar vacío");
+            throw new IllegalArgumentException(AppText.get(R.string.net_01));
         }
         if (port < 1 || port > 65_535) {
-            throw new IllegalArgumentException("El puerto de transporte es inválido");
+            throw new IllegalArgumentException(AppText.get(R.string.net_02));
         }
 
         long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
@@ -106,7 +109,7 @@ public final class PhysicalNetworkSocketConnector {
                 continue;
             }
 
-            status("[NETWORK] DNS físico · " + host + " → " + joinAddresses(addresses));
+            status("[NETWORK] " + AppText.get(R.string.net_03, host, joinAddresses(addresses)));
             for (int addressIndex = 0; addressIndex < addresses.size(); addressIndex++) {
                 InetAddress address = addresses.get(addressIndex);
                 int remainingMs = remainingTimeoutMs(deadlineNanos);
@@ -117,21 +120,17 @@ public final class PhysicalNetworkSocketConnector {
                 Socket socket = configuredAndProtectedSocket();
                 try {
                     network.bindSocket(socket);
-                    status("[NETWORK] Intento TCP físico " + (networkIndex + 1) + "." +
-                            (addressIndex + 1) + " · " + address.getHostAddress() + ":" + port +
-                            " · " + networkLabel(network));
+                    status("[NETWORK] " + AppText.get(R.string.net_04, (networkIndex + 1), (addressIndex + 1), address.getHostAddress(), port, networkLabel(network)));
                     long startedAt = System.nanoTime();
                     socket.connect(new InetSocketAddress(address, port), remainingMs);
                     long latencyMs = Math.max(1L,
                             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
-                    status("[NETWORK] Socket TCP físico conectado · " + address.getHostAddress() +
-                            ":" + port + " · " + latencyMs + " ms · " + networkLabel(network));
+                    status("[NETWORK] " + AppText.get(R.string.net_05, address.getHostAddress(), port, latencyMs, networkLabel(network)));
                     return socket;
                 } catch (Throwable error) {
                     failures.add(error);
                     closeQuietly(socket);
-                    status("[NETWORK] IP no disponible · " + address.getHostAddress() + ":" + port +
-                            " · " + shortMessage(error));
+                    status("[NETWORK] " + AppText.get(R.string.net_ip_unavailable, address.getHostAddress() + ":" + port, shortMessage(error)));
                 }
             }
         }
@@ -148,11 +147,9 @@ public final class PhysicalNetworkSocketConnector {
 
             Socket socket = configuredAndProtectedSocket();
             try {
-                status("[NETWORK] Intento TCP protegido " + (index + 1) + " · " +
-                        address.getHostAddress() + ":" + port);
+                status("[NETWORK] " + AppText.get(R.string.net_06, (index + 1), address.getHostAddress(), port));
                 socket.connect(new InetSocketAddress(address, port), remainingMs);
-                status("[NETWORK] Socket TCP conectado con protect(Socket) · " +
-                        address.getHostAddress() + ":" + port);
+                status("[NETWORK] " + AppText.get(R.string.net_07, address.getHostAddress(), port));
                 return socket;
             } catch (Throwable error) {
                 failures.add(error);
@@ -163,8 +160,7 @@ public final class PhysicalNetworkSocketConnector {
         Throwable last = failures.isEmpty() ? null : failures.get(failures.size() - 1);
         int attempted = Math.max(1, failures.size());
         throw new IOException(
-                "[TCP-ALL-FAILED] No fue posible conectar con ninguna IP de " + host + ":" + port +
-                        " tras " + attempted + " intento(s).",
+                "[TCP-ALL-FAILED] " + AppText.get(R.string.net_08, host, port, attempted),
                 last
         );
     }
@@ -178,7 +174,7 @@ public final class PhysicalNetworkSocketConnector {
         }
         List<InetAddress> fallback = resolve(null, host, failures);
         if (!fallback.isEmpty()) return fallback.toArray(new InetAddress[0]);
-        throw new IOException("No se pudo resolver " + host);
+        throw new IOException(AppText.get(R.string.net_09, host));
     }
 
     /**
@@ -189,12 +185,12 @@ public final class PhysicalNetworkSocketConnector {
         java.net.DatagramSocket socket = new java.net.DatagramSocket();
         try {
             if (!OutboundSocketProtection.protect(socket)) {
-                throw new IOException("[PROTECT-UDP] Android no permitió excluir el socket UDP de la VPN");
+                throw new IOException("[PROTECT-UDP] " + AppText.get(R.string.net_10));
             }
             List<Network> networks = physicalNetworks();
             if (!networks.isEmpty()) {
                 networks.get(0).bindSocket(socket);
-                status("[NETWORK] Socket UDP físico · " + networkLabel(networks.get(0)));
+                status("[NETWORK] " + AppText.get(R.string.net_11, networkLabel(networks.get(0))));
             }
             socket.connect(remote);
             socket.setSoTimeout(500);
@@ -216,7 +212,7 @@ public final class PhysicalNetworkSocketConnector {
         try {
             connectivityManager.registerNetworkCallback(request, physicalNetworkCallback);
         } catch (Throwable error) {
-            status("[NETWORK] Registro de redes físicas no disponible · " + shortMessage(error));
+            status("[NETWORK] " + AppText.get(R.string.net_12, shortMessage(error)));
         }
     }
 
@@ -273,7 +269,7 @@ public final class PhysicalNetworkSocketConnector {
                 ? connectivityManager.getNetworkCapabilities(network)
                 : null;
         if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-            return "datos móviles";
+            return AppText.get(R.string.net_label_mobile);
         }
         if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             return "Wi-Fi";
@@ -281,7 +277,7 @@ public final class PhysicalNetworkSocketConnector {
         if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
             return "Ethernet";
         }
-        return "red física";
+        return AppText.get(R.string.net_label_physical);
     }
 
     private Socket configuredAndProtectedSocket() throws IOException {
@@ -289,12 +285,11 @@ public final class PhysicalNetworkSocketConnector {
         if (!OutboundSocketProtection.protect(socket)) {
             closeQuietly(socket);
             throw new IOException(
-                    "[VPN-LOOP-001] Android rechazó VpnService.protect(Socket); " +
-                            "el transporte se detuvo para evitar un bucle hacia el TUN"
+                    "[VPN-LOOP-001] " + AppText.get(R.string.net_13)
             );
         }
         if (protectionReported.compareAndSet(false, true)) {
-            status("[NETWORK] Sockets de transporte excluidos del TUN con VpnService.protect(Socket)");
+            status("[NETWORK] " + AppText.get(R.string.net_14));
         }
         return socket;
     }

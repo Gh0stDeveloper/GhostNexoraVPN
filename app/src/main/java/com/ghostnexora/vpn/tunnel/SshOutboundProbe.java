@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -22,14 +25,14 @@ final class SshOutboundProbe {
     static OutboundCheck verify(int socksPort) throws IOException {
         IOException failure = null;
         for (String url : XrayCoreEngine.CONNECTIVITY_TEST_URLS) {
-            if (Thread.currentThread().isInterrupted()) throw new IOException("Verificación SSH cancelada");
+            if (Thread.currentThread().isInterrupted()) throw new IOException(AppText.get(R.string.probe_01));
             try {
                 return verifyEndpoint(socksPort, URI.create(url));
             } catch (IOException error) {
                 failure = error;
             }
         }
-        throw new IOException("Sin respuesta HTTPS válida a través de SSH", failure);
+        throw new IOException(AppText.get(R.string.probe_02), failure);
     }
 
     static OutboundCheck verifyEndpoint(int socksPort, URI endpoint) throws IOException {
@@ -67,6 +70,6 @@ final class SshOutboundProbe {
             }
             status.append((char) value);
         }
-        throw new IOException("El destino no devolvió HTTP 204");
+        throw new IOException(AppText.get(R.string.probe_03));
     }
 }

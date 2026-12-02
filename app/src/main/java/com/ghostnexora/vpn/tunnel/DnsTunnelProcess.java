@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import android.content.Context;
 
 import java.io.BufferedReader;
@@ -31,7 +34,7 @@ final class DnsTunnelProcess implements AutoCloseable {
                     profile.getDomain(), "127.0.0.1:0")
                     .redirectErrorStream(true).start();
         } catch (IOException error) {
-            throw new IllegalStateException("No se pudo iniciar el motor DNSTT", error);
+            throw new IllegalStateException(AppText.get(R.string.dnsp_01), error);
         }
 
         CompletableFuture<Integer> localPort = new CompletableFuture<>();
@@ -47,7 +50,7 @@ final class DnsTunnelProcess implements AutoCloseable {
             // Engine details may contain private configuration identifiers.
         }
         process.destroyForcibly();
-        throw new IllegalStateException("DNSTT no pudo abrir su conexión local");
+        throw new IllegalStateException(AppText.get(R.string.dnsp_02));
     }
 
     private static void readPort(Process process, CompletableFuture<Integer> localPort) {
@@ -62,7 +65,7 @@ final class DnsTunnelProcess implements AutoCloseable {
             }
         } catch (IOException | NumberFormatException ignored) {
         } finally {
-            localPort.completeExceptionally(new IOException("DNSTT exited before opening its listener"));
+            localPort.completeExceptionally(new IOException(AppText.get(R.string.dnsp_03)));
         }
     }
 

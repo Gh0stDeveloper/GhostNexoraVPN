@@ -17,6 +17,7 @@ object AppText {
 
     fun init(application: Context) {
         context = application.applicationContext
+        com.ghostnexora.vpn.tunnel.OpenVpnStrings.install()
     }
 
     /** Resource text, or the resource name when called before [init] (unit tests). */

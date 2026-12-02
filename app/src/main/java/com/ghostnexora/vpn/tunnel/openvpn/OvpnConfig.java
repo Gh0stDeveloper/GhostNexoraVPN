@@ -144,8 +144,8 @@ public final class OvpnConfig {
     public String transportSummary() {
         Remote first = remotes.get(0);
         String wrap = tlsCryptV2Key != null ? "tls-crypt-v2" : tlsCryptKey != null ? "tls-crypt"
-                : tlsAuthKey != null ? "tls-auth" : "sin tls-auth";
-        String via = proxy == null ? "" : proxy.http ? " · proxy HTTP" : " · proxy SOCKS5";
+                : tlsAuthKey != null ? "tls-auth" : OvpnText.get("ovpn_summary_no_wrapper");
+        String via = proxy == null ? "" : " · " + OvpnText.get(proxy.http ? "ovpn_summary_http_proxy" : "ovpn_summary_socks_proxy");
         return (first.tcp ? "TCP" : "UDP") + " · " + wrap + via;
     }
 
@@ -161,7 +161,7 @@ public final class OvpnConfig {
     }
 
     public static OvpnConfig parse(String text) throws OvpnException {
-        if (text == null || text.trim().isEmpty()) throw new OvpnException("El perfil OpenVPN está vacío");
+        if (text == null || text.trim().isEmpty()) throw new OvpnException(OvpnText.get("ov_config_02"));
         Builder b = new Builder();
         String[] lines = text.replace("\r", "").split("\n");
         String blockTag = null;
@@ -217,7 +217,7 @@ public final class OvpnConfig {
             }
             b.directive(name, args);
         }
-        if (blockTag != null) throw new OvpnException("Bloque <" + blockTag + "> sin cerrar");
+        if (blockTag != null) throw new OvpnException(OvpnText.get("ov_config_03", blockTag));
         return b.build();
     }
 
@@ -248,7 +248,7 @@ public final class OvpnConfig {
     }
 
     private static String arg(List<String> args, int index, String directive) throws OvpnException {
-        if (args.size() <= index) throw new OvpnException("Falta un valor en la opción " + directive);
+        if (args.size() <= index) throw new OvpnException(OvpnText.get("ov_config_04", directive));
         return args.get(index);
     }
 
@@ -259,7 +259,7 @@ public final class OvpnConfig {
         } catch (NumberFormatException ignored) {
             // handled below
         }
-        throw new OvpnException("Puerto inválido: " + value);
+        throw new OvpnException(OvpnText.get("ov_config_05", value));
     }
 
     private static boolean parseProto(String value) throws OvpnException {
@@ -267,7 +267,7 @@ public final class OvpnConfig {
         if (proto.startsWith("udp")) return false;
         if (proto.equals("tcp") || proto.equals("tcp4") || proto.equals("tcp6")
                 || proto.endsWith("-client")) return true;
-        throw new OvpnException("Protocolo no compatible: " + value);
+        throw new OvpnException(OvpnText.get("ov_config_06", value));
     }
 
     private static final class Builder {
@@ -334,7 +334,7 @@ public final class OvpnConfig {
                     try {
                         pkcs12 = java.util.Base64.getMimeDecoder().decode(content.trim());
                     } catch (IllegalArgumentException error) {
-                        throw new OvpnException("El bloque <pkcs12> no es base64 válido");
+                        throw new OvpnException(OvpnText.get("ov_config_07"));
                     }
                     break;
                 case "auth-user-pass": {
@@ -359,7 +359,7 @@ public final class OvpnConfig {
                     break;
                 }
                 case "secret":
-                    throw new OvpnException("El modo de clave estática (secret) no es compatible");
+                    throw new OvpnException(OvpnText.get("ov_config_08"));
                 case "dh":
                     break;
                 default:
@@ -372,7 +372,7 @@ public final class OvpnConfig {
                 case "dev":
                 case "dev-type": {
                     String dev = arg(args, 1, name).toLowerCase(Locale.US);
-                    if (dev.startsWith("tap")) throw new OvpnException("dev tap no es compatible; Android solo admite tun");
+                    if (dev.startsWith("tap")) throw new OvpnException(OvpnText.get("ov_config_09"));
                     break;
                 }
                 case "proto":
@@ -426,7 +426,7 @@ public final class OvpnConfig {
                 case "auth-user-pass":
                     authUserPass = true;
                     if (args.size() > 1 && !args.get(1).equalsIgnoreCase("[inline]")) {
-                        warnings.add("auth-user-pass hace referencia a un archivo; escribe usuario y contraseña en el perfil");
+                        warnings.add(OvpnText.get("ov_config_10"));
                     }
                     break;
                 case "comp-lzo":
@@ -463,7 +463,7 @@ public final class OvpnConfig {
                     pingRestartSeconds = parseNumber(arg(args, 1, name));
                     break;
                 case "secret":
-                    throw new OvpnException("El modo de clave estática (secret) no es compatible");
+                    throw new OvpnException(OvpnText.get("ov_config_08"));
                 case "tls-crypt-v2":
                     requireInline(name, args);
                     tlsCryptV2Referenced = true;
@@ -475,7 +475,7 @@ public final class OvpnConfig {
                     proxyPort = args.size() > 2 ? parsePort(args.get(2)) : (proxyHttp ? 8080 : 1080);
                     if (args.size() > 3 && !args.get(3).equalsIgnoreCase("[inline]")
                             && !args.get(3).equalsIgnoreCase("none")) {
-                        warnings.add("La autenticación del proxy debe ir en <http-proxy-user-pass>");
+                        warnings.add(OvpnText.get("ov_config_12"));
                     }
                     break;
                 case "http-proxy-option": {
@@ -492,21 +492,20 @@ public final class OvpnConfig {
                     break;
                 }
                 case "fragment":
-                    throw new OvpnException("La opción fragment no es compatible");
+                    throw new OvpnException(OvpnText.get("ov_config_13"));
                 case "tls-server":
                 case "server":
                 case "mode":
                     if (name.equals("mode") && args.size() > 1 && args.get(1).equalsIgnoreCase("p2p")) break;
-                    throw new OvpnException("El archivo es una configuración de servidor, no de cliente");
+                    throw new OvpnException(OvpnText.get("ov_config_14"));
                 default:
-                    if (!IGNORED.contains(name)) warnings.add("Opción ignorada: " + name);
+                    if (!IGNORED.contains(name)) warnings.add(OvpnText.get("ov_config_15", name));
             }
         }
 
         void requireInline(String name, List<String> args) throws OvpnException {
             if (args.size() > 1 && !args.get(1).equalsIgnoreCase("[inline]")) {
-                throw new OvpnException("La opción " + name + " apunta al archivo \"" + args.get(1)
-                        + "\". Usa un .ovpn con los certificados incrustados (<" + name + ">)");
+                throw new OvpnException(OvpnText.get("ovpn_err_external_file", name, args.get(1)));
             }
         }
 
@@ -518,14 +517,14 @@ public final class OvpnConfig {
         static int parseDirection(String value) throws OvpnException {
             if (value.equals("0")) return 0;
             if (value.equals("1")) return 1;
-            throw new OvpnException("key-direction inválido: " + value);
+            throw new OvpnException(OvpnText.get("ov_config_16", value));
         }
 
         static int parseNumber(String value) throws OvpnException {
             try {
                 return Math.max(0, Integer.parseInt(value));
             } catch (NumberFormatException error) {
-                throw new OvpnException("Valor numérico inválido: " + value);
+                throw new OvpnException(OvpnText.get("ov_config_17", value));
             }
         }
 
@@ -535,26 +534,26 @@ public final class OvpnConfig {
                 Collections.addAll(args, remote);
                 addRemote(args, defaultTcp, defaultPort);
             }
-            if (remotes.isEmpty()) throw new OvpnException("El perfil no contiene ningún servidor (remote)");
+            if (remotes.isEmpty()) throw new OvpnException(OvpnText.get("ov_config_18"));
             if (inline.get("ca") == null && pkcs12 == null) {
-                throw new OvpnException("Falta el certificado de la autoridad (<ca>)");
+                throw new OvpnException(OvpnText.get("ov_config_19"));
             }
             boolean hasCert = inline.get("cert") != null;
             boolean hasKey = inline.get("key") != null;
-            if (hasCert != hasKey) throw new OvpnException("El certificado y la clave del cliente deben ir juntos");
+            if (hasCert != hasKey) throw new OvpnException(OvpnText.get("ov_config_20"));
             if (!hasCert && pkcs12 == null && !authUserPass) {
-                throw new OvpnException("El perfil no tiene certificado de cliente ni auth-user-pass");
+                throw new OvpnException(OvpnText.get("ov_config_21"));
             }
-            if (tlsAuthReferenced && tlsAuthKey == null) throw new OvpnException("Falta el bloque <tls-auth>");
-            if (tlsCryptV2Referenced && tlsCryptV2Key == null) throw new OvpnException("Falta el bloque <tls-crypt-v2>");
+            if (tlsAuthReferenced && tlsAuthKey == null) throw new OvpnException(OvpnText.get("ov_config_22"));
+            if (tlsCryptV2Referenced && tlsCryptV2Key == null) throw new OvpnException(OvpnText.get("ov_config_23"));
             int wrappers = (tlsAuthKey != null ? 1 : 0) + (tlsCryptKey != null ? 1 : 0) + (tlsCryptV2Key != null ? 1 : 0);
-            if (wrappers > 1) throw new OvpnException("Solo puede usarse uno de tls-auth, tls-crypt o tls-crypt-v2");
-            if (tlsCryptReferenced && tlsCryptKey == null) throw new OvpnException("Falta el bloque <tls-crypt>");
+            if (wrappers > 1) throw new OvpnException(OvpnText.get("ov_config_24"));
+            if (tlsCryptReferenced && tlsCryptKey == null) throw new OvpnException(OvpnText.get("ov_config_25"));
             if (tlsAuthKey != null && tlsCryptKey != null) {
-                throw new OvpnException("tls-auth y tls-crypt no pueden usarse a la vez");
+                throw new OvpnException(OvpnText.get("ov_config_26"));
             }
             if (tlsAuthKey != null && OvpnControlWrapper.hmacLength(authDigest) <= 0) {
-                throw new OvpnException("Algoritmo auth no compatible con tls-auth: " + authDigest);
+                throw new OvpnException(OvpnText.get("ov_config_27", authDigest));
             }
             return new OvpnConfig(this);
         }

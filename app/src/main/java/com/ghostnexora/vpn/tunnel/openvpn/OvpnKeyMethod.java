@@ -77,9 +77,9 @@ final class OvpnKeyMethod {
         int minimum = 4 + 1 + RANDOM * 2 + 2;
         if (length < minimum) return null;
         if (data[0] != 0 || data[1] != 0 || data[2] != 0 || data[3] != 0) {
-            throw new OvpnException("Respuesta de intercambio de claves inesperada");
+            throw new OvpnException(OvpnText.get("ov_keymethod_01"));
         }
-        if ((data[4] & 0x0F) != 2) throw new OvpnException("El servidor usa un método de claves no compatible");
+        if ((data[4] & 0x0F) != 2) throw new OvpnException(OvpnText.get("ov_keymethod_02"));
         byte[] random1 = Arrays.copyOfRange(data, 5, 5 + RANDOM);
         byte[] random2 = Arrays.copyOfRange(data, 5 + RANDOM, 5 + 2 * RANDOM);
         int offset = 5 + 2 * RANDOM;

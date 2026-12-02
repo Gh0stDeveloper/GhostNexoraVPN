@@ -65,13 +65,13 @@ final class OvpnCredentials {
             } else if (config.cert != null && config.key != null) {
                 List<X509Certificate> chain = certificates(config.cert);
                 if (config.extraCerts != null) chain.addAll(certificates(config.extraCerts));
-                if (chain.isEmpty()) throw new OvpnException("El bloque <cert> no contiene un certificado");
+                if (chain.isEmpty()) throw new OvpnException(OvpnText.get("ov_credentials_01"));
                 PrivateKey privateKey = privateKey(config.key);
                 KeyStore store = emptyStore();
                 store.setKeyEntry("client", privateKey, STORE_PASSWORD, chain.toArray(new Certificate[0]));
                 keyManagers = keyManagers(store);
             }
-            if (authorities.isEmpty()) throw new OvpnException("El bloque <ca> no contiene certificados");
+            if (authorities.isEmpty()) throw new OvpnException(OvpnText.get("ov_credentials_02"));
 
             KeyStore trust = emptyStore();
             for (int i = 0; i < authorities.size(); i++) trust.setCertificateEntry("ca" + i, authorities.get(i));
@@ -81,7 +81,7 @@ final class OvpnCredentials {
             for (TrustManager manager : factory.getTrustManagers()) {
                 if (manager instanceof X509TrustManager) base = (X509TrustManager) manager;
             }
-            if (base == null) throw new OvpnException("No se pudo preparar la verificación del servidor");
+            if (base == null) throw new OvpnException(OvpnText.get("ov_credentials_03"));
 
             SSLContext context = SSLContext.getInstance("TLS");
             context.init(keyManagers, new TrustManager[]{new ServerTrust(base, config)}, null);
@@ -89,7 +89,7 @@ final class OvpnCredentials {
         } catch (OvpnException error) {
             throw error;
         } catch (Exception error) {
-            throw new OvpnException("Certificados del perfil no válidos: " + message(error), error);
+            throw new OvpnException(OvpnText.get("ov_credentials_04", message(error)), error);
         }
     }
 
@@ -116,7 +116,7 @@ final class OvpnCredentials {
 
     static PrivateKey privateKey(String pem) throws GeneralSecurityException, OvpnException {
         if (pem.contains("ENCRYPTED")) {
-            throw new OvpnException("La clave privada está protegida con contraseña; todavía no es compatible");
+            throw new OvpnException(OvpnText.get("ov_credentials_05"));
         }
         List<byte[]> pkcs8 = pemBlocks(pem, "PRIVATE KEY");
         if (!pkcs8.isEmpty()) return fromPkcs8(pkcs8.get(0));
@@ -130,12 +130,12 @@ final class OvpnCredentials {
         List<byte[]> ec = pemBlocks(pem, "EC PRIVATE KEY");
         if (!ec.isEmpty()) {
             byte[] curve = Der.ecCurveOid(ec.get(0));
-            if (curve == null) throw new OvpnException("La clave EC no indica su curva");
+            if (curve == null) throw new OvpnException(OvpnText.get("ov_credentials_09"));
             byte[] algorithm = Der.sequence(Der.oid(new int[]{1, 2, 840, 10045, 2, 1}), curve);
             return KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(
                     Der.sequence(new byte[]{0x02, 0x01, 0x00}, algorithm, Der.octetString(ec.get(0)))));
         }
-        throw new OvpnException("Formato de clave privada no reconocido");
+        throw new OvpnException(OvpnText.get("ov_credentials_10"));
     }
 
     private static PrivateKey fromPkcs8(byte[] der) throws GeneralSecurityException {
@@ -160,12 +160,12 @@ final class OvpnCredentials {
             int start = pem.indexOf(begin, index);
             if (start < 0) break;
             int stop = pem.indexOf(end, start);
-            if (stop < 0) throw new OvpnException("Bloque PEM incompleto (" + type + ")");
+            if (stop < 0) throw new OvpnException(OvpnText.get("ov_credentials_11", type));
             String body = pem.substring(start + begin.length(), stop).replaceAll("\\s", "");
             try {
                 result.add(Base64.getDecoder().decode(body));
             } catch (IllegalArgumentException error) {
-                throw new OvpnException("Bloque PEM dañado (" + type + ")");
+                throw new OvpnException(OvpnText.get("ov_credentials_12", type));
             }
             index = stop + end.length();
         }
@@ -189,7 +189,7 @@ final class OvpnCredentials {
 
         @Override
         public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
-            throw new CertificateException("Solo se verifica el servidor");
+            throw new CertificateException(OvpnText.get("ov_credentials_13"));
         }
 
         @Override
@@ -200,7 +200,7 @@ final class OvpnCredentials {
                 List<String> usages = leaf.getExtendedKeyUsage();
                 boolean nsServer = leaf.getExtensionValue("2.16.840.1.113730.1.1") != null;
                 if ((usages == null || !usages.contains(SERVER_AUTH)) && !nsServer) {
-                    throw new CertificateException("El certificado del servidor no es de tipo servidor (remote-cert-tls)");
+                    throw new CertificateException(OvpnText.get("ov_credentials_14"));
                 }
             }
             if (config.verifyX509Name != null) {
@@ -218,7 +218,7 @@ final class OvpnCredentials {
                     default:
                         match = normalizeSubject(subject).equals(normalizeSubject(expected));
                 }
-                if (!match) throw new CertificateException("El nombre del servidor no coincide con verify-x509-name");
+                if (!match) throw new CertificateException(OvpnText.get("ov_credentials_15"));
             }
         }
 

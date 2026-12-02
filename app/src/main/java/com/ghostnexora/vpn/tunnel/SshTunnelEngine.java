@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.tunnel;
 
+import com.ghostnexora.vpn.util.AppText;
+import com.ghostnexora.vpn.R;
+
 import android.content.Context;
 
 import com.ghostnexora.vpn.data.model.ConnectionMode;
@@ -81,13 +84,13 @@ public final class SshTunnelEngine {
     Session connect(VpnProfile profile, String hostKeyAlias) {
         if (profile == null) throw new IllegalArgumentException("profile == null");
         ConnectionMode mode = profile.getSelectedMode();
-        if (!mode.isSsh()) throw new IllegalArgumentException("El motor SSH no soporta " + mode.getLabel());
+        if (!mode.isSsh()) throw new IllegalArgumentException(AppText.get(R.string.ssh_01, mode.getLabel()));
 
         String transportHost = profile.getHost().trim();
         int transportPort = clampPort(profile.getPort());
-        if (transportHost.isEmpty()) throw new IllegalArgumentException("El host del perfil no puede estar vacío");
-        if (profile.getUsername().trim().isEmpty()) throw new IllegalArgumentException("El usuario SSH no puede estar vacío");
-        if (profile.getPassword().isEmpty()) throw new IllegalArgumentException("La contraseña SSH es obligatoria");
+        if (transportHost.isEmpty()) throw new IllegalArgumentException(AppText.get(R.string.ssh_02));
+        if (profile.getUsername().trim().isEmpty()) throw new IllegalArgumentException(AppText.get(R.string.ssh_03));
+        if (profile.getPassword().isEmpty()) throw new IllegalArgumentException(AppText.get(R.string.ssh_04));
 
         // A fresh JSch instance has no identities. Avoid removeAllIdentity(), whose Java API
         // declares JSchException even though there is nothing to clear on a new instance.
@@ -113,14 +116,14 @@ public final class SshTunnelEngine {
             session.setTimeout(25_000);
             session.setSocketFactory(new TunnelSocketFactory(profile, onStatus, socketConnector));
             try {
-                status("[SSH] Abriendo sesión y negociando algoritmos");
+                status("[SSH] " + AppText.get(R.string.ssh_06));
                 session.connect(25_000);
-                status("[SSH] Autenticación completada · sesión cifrada activa");
+                status("[SSH] " + AppText.get(R.string.ssh_07));
             } catch (JSchException error) {
                 String message = error.getMessage() != null ? error.getMessage() : "";
                 if (message.toLowerCase(Locale.US).contains("auth fail")) {
                     throw new IllegalStateException(
-                            "Autenticación SSH fallida. Verifica usuario, contraseña, puerto y acceso por contraseña.",
+                            AppText.get(R.string.ssh_09),
                             error
                     );
                 }
@@ -128,7 +131,7 @@ public final class SshTunnelEngine {
             }
             return session;
         } catch (JSchException error) {
-            throw new IllegalStateException(firstMessage(error, "Fallo inicializando SSH"), error);
+            throw new IllegalStateException(firstMessage(error, AppText.get(R.string.ssh_10)), error);
         }
     }
 
@@ -285,7 +288,7 @@ public final class SshTunnelEngine {
     private static RuntimeException runtime(Throwable error) {
         return error instanceof RuntimeException
                 ? (RuntimeException) error
-                : new IllegalStateException(firstMessage(error, "Fallo SSH"), error);
+                : new IllegalStateException(firstMessage(error, AppText.get(R.string.ssh_11)), error);
     }
 
     private static String firstMessage(Throwable error, String fallback) {
@@ -361,12 +364,10 @@ final class TunnelSocketFactory implements SocketFactory {
         boolean payloadAlreadySent = false;
 
         if (mode.getUsesTls() && !sniHost.equals(targetHost)) {
-            status("[TLS] TLS compatible · extremo TCP/SSH " + targetHost + ":" + targetPort +
-                    " · SNI TLS " + sniHost);
+            status("[TLS] " + AppText.get(R.string.ssh_12, targetHost, targetPort, sniHost));
         }
         if (mode.getUsesTls() && !verificationMode.getVerifiesCertificateChain()) {
-            status("[TLS] Compatibilidad explícita · CA y SNI/SAN flexibles · " +
-                    "identidad final protegida por huella SSH");
+            status("[TLS] " + AppText.get(R.string.ssh_13));
         }
 
         if (proxy != null) {
@@ -385,8 +386,7 @@ final class TunnelSocketFactory implements SocketFactory {
         }
 
         if (mode.getUsesTls()) {
-            status("[TLS] Handshake sobre " + targetHost + ":" + targetPort + " · SNI " + sniHost +
-                    " · SSH lógico " + targetHost + ":" + targetPort);
+            status("[TLS] " + AppText.get(R.string.ssh_14, targetHost, targetPort, sniHost, targetHost, targetPort));
             try {
                 javax.net.ssl.SSLSocket tlsSocket = TlsTransport.upgrade(
                         socket,
@@ -400,7 +400,7 @@ final class TunnelSocketFactory implements SocketFactory {
                 socket = tlsSocket;
             } catch (Exception error) {
                 try { socket.close(); } catch (Throwable ignored) { }
-                throw new IOException(firstMessage(error, "Fallo TLS"), error);
+                throw new IOException(firstMessage(error, AppText.get(R.string.ssh_15)), error);
             }
         }
 
@@ -429,7 +429,7 @@ final class TunnelSocketFactory implements SocketFactory {
             local.connect(new java.net.InetSocketAddress(IPV4_LOOPBACK_NAME, port), 10_000);
             return local;
         }
-        status("[NETWORK] Abriendo transporte físico TCP · " + host + ":" + port);
+        status("[NETWORK] " + AppText.get(R.string.ssh_16, host, port));
         return socketConnector.connect(host, port, 20_000);
     }
 
@@ -445,7 +445,7 @@ final class TunnelSocketFactory implements SocketFactory {
         String statusLine = firstLine(header);
         int code = parseHttpCode(statusLine);
         if (code < 200 || code > 299) {
-            throw new IOException("HTTP proxy rechazó la conexión: " + statusLine);
+            throw new IOException(AppText.get(R.string.ssh_17, statusLine));
         }
     }
 
@@ -456,7 +456,7 @@ final class TunnelSocketFactory implements SocketFactory {
         int thirdPrevious = -1;
         while (captured.size() < MAX_HANDSHAKE_BYTES) {
             int current = input.read();
-            if (current < 0) throw new IOException("El proxy cerró la conexión durante el handshake");
+            if (current < 0) throw new IOException(AppText.get(R.string.ssh_18));
             captured.write(current);
             boolean crlfEnd = thirdPrevious == '\r' && beforePrevious == '\n' && previous == '\r' && current == '\n';
             boolean lfEnd = previous == '\n' && current == '\n';
@@ -465,7 +465,7 @@ final class TunnelSocketFactory implements SocketFactory {
             beforePrevious = previous;
             previous = current;
         }
-        throw new IOException("Cabecera HTTP demasiado grande");
+        throw new IOException(AppText.get(R.string.ssh_19));
     }
 
     private void performSocks5Handshake(Socket socket, String host, int port) throws IOException {
@@ -476,11 +476,11 @@ final class TunnelSocketFactory implements SocketFactory {
         byte[] methodResponse = new byte[2];
         readFully(input, methodResponse);
         if ((methodResponse[0] & 0xFF) != 0x05 || (methodResponse[1] & 0xFF) != 0x00) {
-            throw new IOException("El proxy SOCKS5 requiere un método de autenticación no soportado");
+            throw new IOException(AppText.get(R.string.ssh_20));
         }
 
         byte[] hostBytes = host.getBytes(StandardCharsets.UTF_8);
-        if (hostBytes.length > 255) throw new IllegalArgumentException("Nombre de host demasiado largo para SOCKS5");
+        if (hostBytes.length > 255) throw new IllegalArgumentException(AppText.get(R.string.ssh_21));
         byte[] request = new byte[7 + hostBytes.length];
         request[0] = 0x05;
         request[1] = 0x01;
@@ -497,17 +497,17 @@ final class TunnelSocketFactory implements SocketFactory {
         byte[] header = new byte[4];
         readFully(input, header);
         if ((header[1] & 0xFF) != 0x00) {
-            throw new IOException("SOCKS5 rechazó la conexión (código " + (header[1] & 0xFF) + ")");
+            throw new IOException(AppText.get(R.string.ssh_22, (header[1] & 0xFF)));
         }
         int addressLength;
         switch (header[3] & 0xFF) {
             case 0x01: addressLength = 4; break;
             case 0x03:
                 addressLength = input.read();
-                if (addressLength < 0) throw new IOException("Respuesta SOCKS5 incompleta");
+                if (addressLength < 0) throw new IOException(AppText.get(R.string.ssh_23));
                 break;
             case 0x04: addressLength = 16; break;
-            default: throw new IOException("Tipo de dirección SOCKS5 inválido");
+            default: throw new IOException(AppText.get(R.string.ssh_24));
         }
         readFully(input, new byte[addressLength + 2]);
     }
@@ -534,11 +534,11 @@ final class TunnelSocketFactory implements SocketFactory {
                     Thread.sleep(((PayloadAction.Delay) action).getMillis());
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    throw new IOException("Payload interrumpido", interrupted);
+                    throw new IOException(AppText.get(R.string.ssh_25), interrupted);
                 }
             }
         }
-        status("[PAYLOAD] " + plan.getSegmentCount() + " segmento(s) enviado(s) · contenido protegido");
+        status("[PAYLOAD] " + AppText.get(R.string.ssh_26, plan.getSegmentCount()));
 
         PushbackInputStream input = new PushbackInputStream(socket.getInputStream(), MAX_HANDSHAKE_BYTES);
         if (!looksLikeHttpPayload(plan.getRendered())) return input;
@@ -573,7 +573,7 @@ final class TunnelSocketFactory implements SocketFactory {
 
         byte[] responseBytes = captured.toByteArray();
         if (responseBytes.length == 0) {
-            status("[PAYLOAD] Sin cabecera HTTP inmediata · esperando banner SSH");
+            status("[PAYLOAD] " + AppText.get(R.string.ssh_27));
             return input;
         }
         String responseText = new String(responseBytes, StandardCharsets.ISO_8859_1);
@@ -581,13 +581,13 @@ final class TunnelSocketFactory implements SocketFactory {
         if (firstLine.toUpperCase(Locale.US).startsWith("HTTP/")) {
             int code = parseHttpCode(firstLine);
             if (code < 0 || ((code < 200 || code > 299) && code != 101)) {
-                throw new IOException("El servidor rechazó el payload: " + firstLine);
+                throw new IOException(AppText.get(R.string.ssh_28, firstLine));
             }
-            status("[PAYLOAD] Respuesta aceptada · HTTP " + code);
+            status("[PAYLOAD] " + AppText.get(R.string.ssh_29, code));
         } else {
             input.unread(responseBytes);
             if (firstLine.toUpperCase(Locale.US).startsWith("SSH-")) {
-                status("[PAYLOAD] Banner SSH directo recibido");
+                status("[PAYLOAD] " + AppText.get(R.string.ssh_30));
             }
         }
         return input;
@@ -605,7 +605,7 @@ final class TunnelSocketFactory implements SocketFactory {
         int offset = 0;
         while (offset < buffer.length) {
             int count = input.read(buffer, offset, buffer.length - offset);
-            if (count < 0) throw new IOException("Socket cerrado durante el handshake");
+            if (count < 0) throw new IOException(AppText.get(R.string.ssh_31));
             offset += count;
         }
     }
@@ -677,13 +677,13 @@ final class SshSocksServer implements Closeable {
     }
 
     void start() {
-        if (!running.compareAndSet(false, true)) throw new IllegalStateException("El bridge SOCKS SSH ya está activo");
+        if (!running.compareAndSet(false, true)) throw new IllegalStateException(AppText.get(R.string.ssh_32));
         try {
             serverSocket = new ServerSocket(0, 64, IPV4_LOOPBACK);
         } catch (Throwable error) {
             running.set(false);
             executor.shutdownNow();
-            throw new IllegalStateException("No se pudo iniciar el bridge SOCKS SSH", error);
+            throw new IllegalStateException(AppText.get(R.string.ssh_33), error);
         }
         executor.execute(() -> {
             while (running.get()) {
@@ -696,7 +696,7 @@ final class SshSocksServer implements Closeable {
                 } catch (SocketException error) {
                     if (running.get()) break;
                 } catch (IOException error) {
-                    if (running.get()) status("[SOCKS] WARN · accept · " + safe(error));
+                    if (running.get()) status("[SOCKS] " + AppText.get(R.string.ssh_34, safe(error)));
                 }
             }
         });
@@ -712,7 +712,7 @@ final class SshSocksServer implements Closeable {
 
             byte[] greeting = new byte[2];
             readFully(input, greeting);
-            if ((greeting[0] & 0xFF) != 5) throw new IOException("Versión SOCKS no soportada");
+            if ((greeting[0] & 0xFF) != 5) throw new IOException(AppText.get(R.string.ssh_35));
             int methodCount = greeting[1] & 0xFF;
             byte[] methods = new byte[methodCount];
             readFully(input, methods);
@@ -778,9 +778,9 @@ final class SshSocksServer implements Closeable {
             InputStream remoteInput = channel.getInputStream();
             OutputStream remoteOutput = channel.getOutputStream();
             channel.connect(20_000);
-            if (!channel.isConnected()) throw new IllegalStateException("El servidor SSH no abrió el canal direct-tcpip");
+            if (!channel.isConnected()) throw new IllegalStateException(AppText.get(R.string.ssh_36));
             if (firstChannelOpenedReported.compareAndSet(false, true)) {
-                status("[SOCKS] Canal direct-tcpip abierto por el servidor SSH");
+                status("[SOCKS] " + AppText.get(R.string.ssh_37));
             }
 
             sendReply(output, 0x00);
@@ -791,7 +791,7 @@ final class SshSocksServer implements Closeable {
                 try {
                     SshIoBridge.copyClientToSshAndHalfClose(input, remoteOutput, 8192, () -> {
                         if (firstForwardedChannelReported.compareAndSet(false, true)) {
-                            status("[SOCKS] Subida activa · datos enviados por direct-tcpip SSH");
+                            status("[SOCKS] " + AppText.get(R.string.ssh_38));
                         }
                     });
                 } catch (IOException error) {
@@ -801,13 +801,13 @@ final class SshSocksServer implements Closeable {
 
             SshIoBridge.copyFromSshChannel(remoteInput, output, 8192, () -> {
                 if (firstDownlinkReported.compareAndSet(false, true)) {
-                    status("[SOCKS] Bajada activa · respuesta remota recibida por SSH");
+                    status("[SOCKS] " + AppText.get(R.string.ssh_39));
                 }
             });
         } catch (Throwable error) {
             if (!socksHandshakeCompleted && running.get()) {
                 try { sendReply(client.getOutputStream(), 0x01); } catch (Throwable ignored) { }
-                status("[SOCKS] ERROR · canal direct-tcpip no disponible · " + safe(error));
+                status("[SOCKS] " + AppText.get(R.string.ssh_40, safe(error)));
             } else if (socksHandshakeCompleted && error instanceof IOException) {
                 reportIoFailure("bajada", (IOException) error);
             }
@@ -837,7 +837,7 @@ final class SshSocksServer implements Closeable {
 
     private void reportIoFailure(String direction, IOException error) {
         if (!running.get() || !firstIoFailureReported.compareAndSet(false, true)) return;
-        status("[SOCKS] WARN · cierre de " + direction + " · " + safe(error));
+        status("[SOCKS] " + AppText.get(R.string.ssh_41, direction, safe(error)));
     }
 
     private static void sendReply(OutputStream output, int code) throws IOException {
@@ -849,7 +849,7 @@ final class SshSocksServer implements Closeable {
         int offset = 0;
         while (offset < buffer.length) {
             int count = input.read(buffer, offset, buffer.length - offset);
-            if (count < 0) throw new IOException("Conexión SOCKS cerrada");
+            if (count < 0) throw new IOException(AppText.get(R.string.ssh_42));
             offset += count;
         }
     }
@@ -986,6 +986,6 @@ final class ProfileUserInfo implements UserInfo {
         String normalized = SshTunnelEngine.normalizeServerMessage(message);
         if (normalized.isEmpty()) return;
         if (!serverMessageShown.compareAndSet(false, true)) return;
-        onStatus.invoke("[SSH] Mensaje del servidor · " + normalized);
+        onStatus.invoke("[SSH] " + AppText.get(R.string.ssh_46, normalized));
     }
 }
