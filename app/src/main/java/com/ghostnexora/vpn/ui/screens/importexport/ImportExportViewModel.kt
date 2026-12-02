@@ -68,7 +68,7 @@ class ImportExportViewModel @Inject constructor(
             try {
                 loadImportResult(
                     fileName = resolveFileName(uri),
-                    sourceLabel = "Archivo",
+                    sourceLabel = context.getString(R.string.import_source_file),
                     loader = { jsonManager.importFromUri(uri, password.takeIf { it.isNotEmpty() }) },
                     selectedUri = uri,
                     selectedRawText = null
@@ -85,13 +85,13 @@ class ImportExportViewModel @Inject constructor(
             state.selectedUri != null -> loadFile(state.selectedUri, retry = true)
             state.selectedRawText != null -> loadText(
                 state.selectedRawText,
-                state.sourceName.ifBlank { "Texto" },
+                state.sourceName.ifBlank { context.getString(R.string.import_source_text) },
                 retry = true
             )
         }
     }
 
-    fun onTextProvided(rawText: String, sourceLabel: String = "Portapapeles") =
+    fun onTextProvided(rawText: String, sourceLabel: String = context.getString(R.string.import_source_clipboard)) =
         loadText(rawText, sourceLabel)
 
     private fun loadText(rawText: String, sourceLabel: String, retry: Boolean = false) {
@@ -185,9 +185,9 @@ class ImportExportViewModel @Inject constructor(
                             validation = ValidationResult(
                                 true,
                                 if (duplicateCount > 0) {
-                                    "Configuración válida · $duplicateCount posible(s) duplicado(s) al fusionar"
+                                    context.getString(R.string.import_msg_valid_duplicates, duplicateCount)
                                 } else {
-                                    "Configuración válida y lista para importar"
+                                    context.getString(R.string.import_msg_valid)
                                 },
                                 result.profiles.size
                             ),
@@ -236,7 +236,7 @@ class ImportExportViewModel @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             _importState.update {
-                it.copy(isLoading = false, error = "Error inesperado: ${error.message?.take(120).orEmpty()}")
+                it.copy(isLoading = false, error = context.getString(R.string.import_msg_unexpected, error.message?.take(120).orEmpty()))
             }
         }
     }

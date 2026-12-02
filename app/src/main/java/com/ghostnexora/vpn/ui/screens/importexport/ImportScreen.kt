@@ -7,24 +7,34 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -40,29 +50,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import com.ghostnexora.vpn.R
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.ui.components.HtmlNoteDialog
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
-import com.ghostnexora.vpn.ui.theme.BorderNormal
+import com.ghostnexora.vpn.ui.theme.BannerTone
+import com.ghostnexora.vpn.ui.theme.BorderSubtle
+import com.ghostnexora.vpn.ui.theme.BrandCyan
 import com.ghostnexora.vpn.ui.theme.Dimens
+import com.ghostnexora.vpn.ui.theme.FormField
 import com.ghostnexora.vpn.ui.theme.GhostButton
-import com.ghostnexora.vpn.ui.theme.GhostCard
-import com.ghostnexora.vpn.ui.theme.NeonAmber
-import com.ghostnexora.vpn.ui.theme.NeonCyan
-import com.ghostnexora.vpn.ui.theme.NeonGreen
+import com.ghostnexora.vpn.ui.theme.GhostOutlineButton
+import com.ghostnexora.vpn.ui.theme.InfoBanner
+import com.ghostnexora.vpn.ui.theme.SectionCard
+import com.ghostnexora.vpn.ui.theme.SectionShape
+import com.ghostnexora.vpn.ui.theme.SurfaceDim
+import com.ghostnexora.vpn.ui.theme.SurfaceElevated
 import com.ghostnexora.vpn.ui.theme.SurfaceVariant
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.ui.theme.TextTertiary
-import com.ghostnexora.vpn.ui.components.HtmlNoteDialog
+import com.ghostnexora.vpn.ui.theme.Warning
 import com.ghostnexora.vpn.util.JsonManager
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
@@ -82,24 +103,25 @@ fun ImportScreen(
         uri?.let(viewModel::onFilePicked)
     }
 
+    val qrEmptyMessage = stringResource(R.string.import_qr_empty)
+    val qrErrorMessage = stringResource(R.string.import_qr_error)
+    val clipboardEmptyMessage = stringResource(R.string.import_clipboard_empty)
+    val clipboardSource = stringResource(R.string.import_source_clipboard)
+    val creatorNoteTitle = stringResource(R.string.profiles_creator_note)
+    val importedMessage = stringResource(R.string.import_done, state.importedCount)
+    val importedSkippedMessage = stringResource(
+        R.string.import_done_skipped,
+        state.importedCount,
+        state.skippedDuplicateCount
+    )
+
     notePreview?.let { (title, html) ->
-        HtmlNoteDialog(
-            title = title,
-            html = html,
-            onDismiss = { notePreview = null }
-        )
+        HtmlNoteDialog(title = title, html = html, onDismiss = { notePreview = null })
     }
 
     LaunchedEffect(state.importSuccess) {
         if (state.importSuccess) {
-            val skipped = state.skippedDuplicateCount
-            snackbar.showSnackbar(
-                if (skipped > 0) {
-                    "${state.importedCount} perfil(es) importado(s) · $skipped duplicado(s) omitido(s)"
-                } else {
-                    "${state.importedCount} perfil(es) importado(s)"
-                }
-            )
+            snackbar.showSnackbar(if (state.skippedDuplicateCount > 0) importedSkippedMessage else importedMessage)
             viewModel.clearImportMessage()
         }
     }
@@ -112,7 +134,7 @@ fun ImportScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = Color.Transparent,
+        containerColor = BackgroundDark,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.import_title)) },
@@ -121,195 +143,272 @@ fun ImportScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundDark)
             )
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundDark)
-                .padding(padding)
-                .padding(Dimens.ScreenPadding),
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceSM),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
         ) {
             item {
-                Text(
-                    stringResource(R.string.import_summary),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
-                )
-            }
-
-            item {
-                GhostButton(
-                    text = if (state.isLoading) stringResource(R.string.import_processing) else stringResource(R.string.import_open),
-                    onClick = { picker.launch(arrayOf(JsonManager.MIME_GNX, "application/octet-stream", "application/json", "text/plain", "*/*")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isLoading,
-                    containerColor = NeonCyan,
-                    contentColor = TextOnAccent
-                )
-            }
-
-            item {
-                GhostButton(
-                    text = stringResource(R.string.import_qr),
-                    onClick = {
-                        qrScanner.startScan()
-                            .addOnSuccessListener { barcode ->
-                                val raw = barcode.rawValue.orEmpty().trim()
-                                if (raw.isNotEmpty()) viewModel.onTextProvided(raw, "QR")
-                                else scope.launch { snackbar.showSnackbar("El QR no contiene una configuración legible") }
+                SectionCard(
+                    title = stringResource(R.string.import_sources_title),
+                    subtitle = stringResource(R.string.import_summary),
+                    icon = Icons.Outlined.FileDownload
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                        SourceTile(
+                            icon = Icons.Outlined.FolderOpen,
+                            label = stringResource(R.string.import_source_file),
+                            enabled = !state.isLoading,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                picker.launch(
+                                    arrayOf(JsonManager.MIME_GNX, "application/octet-stream", "application/json", "text/plain", "*/*")
+                                )
                             }
-                            .addOnFailureListener { error ->
-                                scope.launch {
-                                    snackbar.showSnackbar(error.message?.take(120) ?: "No se pudo abrir el escáner QR")
-                                }
+                        )
+                        SourceTile(
+                            icon = Icons.Outlined.QrCodeScanner,
+                            label = stringResource(R.string.import_source_qr),
+                            enabled = !state.isLoading,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                qrScanner.startScan()
+                                    .addOnSuccessListener { barcode ->
+                                        val raw = barcode.rawValue.orEmpty().trim()
+                                        if (raw.isNotEmpty()) viewModel.onTextProvided(raw, "QR")
+                                        else scope.launch { snackbar.showSnackbar(qrEmptyMessage) }
+                                    }
+                                    .addOnFailureListener { error ->
+                                        scope.launch { snackbar.showSnackbar(error.message?.take(120) ?: qrErrorMessage) }
+                                    }
                             }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isLoading,
-                    containerColor = SurfaceVariant,
-                    contentColor = TextPrimary
-                )
-            }
-
-            item {
-                GhostButton(
-                    text = stringResource(R.string.import_paste),
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val raw = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                        if (raw.isBlank()) scope.launch { snackbar.showSnackbar("El portapapeles está vacío") }
-                        else viewModel.onTextProvided(raw)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isLoading,
-                    containerColor = SurfaceVariant,
-                    contentColor = TextPrimary
-                )
-            }
-
-            if (
-                state.passwordRequired &&
-                (state.selectedUri != null || state.selectedRawText != null)
-            ) {
-                item {
-                    OutlinedTextField(
-                        value = state.password,
-                        onValueChange = viewModel::setImportPassword,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.import_password_label)) },
-                        supportingText = { Text(stringResource(R.string.import_password_required)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        enabled = !state.isLoading,
-                        singleLine = true
-                    )
-                }
-                item {
-                    GhostButton(
-                        text = stringResource(R.string.import_unlock),
-                        onClick = viewModel::retryEncryptedImport,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = state.password.length >= 10 && !state.isLoading,
-                        containerColor = NeonGreen,
-                        contentColor = TextOnAccent
-                    )
+                        )
+                        SourceTile(
+                            icon = Icons.Outlined.ContentPaste,
+                            label = stringResource(R.string.import_source_clipboard),
+                            enabled = !state.isLoading,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val raw = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                                if (raw.isBlank()) scope.launch { snackbar.showSnackbar(clipboardEmptyMessage) }
+                                else viewModel.onTextProvided(raw, clipboardSource)
+                            }
+                        )
+                    }
+                    if (state.isLoading) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = BrandCyan,
+                            trackColor = SurfaceElevated
+                        )
+                    }
                 }
             }
 
-            if (state.isLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+            if (state.passwordRequired && (state.selectedUri != null || state.selectedRawText != null)) {
+                item {
+                    SectionCard(
+                        title = stringResource(R.string.import_password_label),
+                        subtitle = stringResource(R.string.import_password_required),
+                        icon = Icons.Outlined.Lock,
+                        accent = Warning
+                    ) {
+                        FormField(
+                            value = state.password,
+                            onValueChange = viewModel::setImportPassword,
+                            label = stringResource(R.string.import_password_label),
+                            helper = stringResource(R.string.export_password_hint),
+                            keyboardType = KeyboardType.Password,
+                            visualTransformation = PasswordVisualTransformation(),
+                            enabled = !state.isLoading
+                        )
+                        GhostButton(
+                            text = stringResource(R.string.import_unlock),
+                            onClick = viewModel::retryEncryptedImport,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = state.password.length >= 10 && !state.isLoading,
+                            containerColor = BrandCyan,
+                            contentColor = TextOnAccent
+                        )
+                    }
+                }
+            }
 
             if (state.hasFile || state.sourceName.isNotBlank()) {
                 item {
-                    GhostCard(backgroundColor = SurfaceVariant, borderColor = BorderNormal) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)) {
-                            Text(state.fileName.takeIf(String::isNotBlank) ?: stringResource(R.string.import_content), color = TextPrimary)
-                            Text(state.sourceName, color = TextTertiary, style = MaterialTheme.typography.bodySmall)
-                            state.validation?.let {
-                                Text(it.message, color = if (it.isValid) NeonGreen else NeonAmber, style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                        val validation = state.validation
+                        InfoBanner(
+                            title = state.fileName.takeIf(String::isNotBlank) ?: stringResource(R.string.import_content),
+                            text = listOfNotNull(state.sourceName.takeIf(String::isNotBlank), validation?.message)
+                                .joinToString(" · "),
+                            tone = when {
+                                validation == null -> BannerTone.INFO
+                                validation.isValid -> BannerTone.SUCCESS
+                                else -> BannerTone.WARNING
                             }
-                            if (state.duplicateCount > 0) {
-                                Text(
-                                    "Al fusionar se omitirán ${state.duplicateCount} configuración(es) idéntica(s). Reemplazar conserva una sola copia de cada configuración importada.",
-                                    color = NeonAmber,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
+                        )
+                        if (state.duplicateCount > 0) {
+                            InfoBanner(
+                                text = stringResource(R.string.import_duplicates, state.duplicateCount),
+                                tone = BannerTone.WARNING
+                            )
                         }
                     }
                 }
             }
 
             if (state.previewProfiles.isNotEmpty()) {
-                item { Text(stringResource(R.string.import_preview_count, state.previewProfiles.size), color = TextPrimary, style = MaterialTheme.typography.titleMedium) }
+                item {
+                    Text(
+                        stringResource(R.string.import_preview_count, state.previewProfiles.size),
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
                 itemsIndexed(state.previewProfiles.take(12), key = { _, profile -> profile.id }) { index, profile ->
                     val summary = state.technicalSummaries.getOrNull(index)
-                    GhostCard(backgroundColor = SurfaceVariant, borderColor = BorderNormal) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)) {
-                            Text(profile.name.takeIf(String::isNotBlank) ?: stringResource(R.string.profile_unnamed), color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("${summary?.protocol ?: profile.connectionModeLabel} · ${summary?.server ?: profile.serverAddress}", color = NeonCyan, style = MaterialTheme.typography.bodySmall)
-                            if (profile.isLocked) {
-                                Text(
-                                    "El creador bloqueó la visualización, edición, duplicación y reexportación de los parámetros.",
-                                    color = NeonAmber,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            } else summary?.let {
-                                TechnicalRow("Transporte", it.transport)
-                                TechnicalRow("Seguridad", it.security)
-                                if (it.sni.isNotBlank()) TechnicalRow("SNI", it.sni)
-                                if (it.hostHeader.isNotBlank()) TechnicalRow("Host", it.hostHeader)
-                                if (it.path.isNotBlank()) TechnicalRow("Path", it.path)
-                                if (it.serviceName.isNotBlank()) TechnicalRow("Service", it.serviceName)
-                                if (it.proxy.isNotBlank()) TechnicalRow("Proxy", it.proxy)
-                                it.warnings.forEach { warning ->
-                                    Text(warning, color = NeonAmber, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                            if (profile.displayNoteHtml.isNotBlank()) {
-                                TextButton(
-                                    onClick = {
-                                        notePreview = (
-                                            profile.name.ifBlank { "Nota del creador" }
-                                            ) to profile.displayNoteHtml
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.import_creator_note), color = NeonCyan)
-                                }
-                            }
-                        }
-                    }
+                    PreviewCard(
+                        name = profile.name.takeIf(String::isNotBlank) ?: stringResource(R.string.profile_unnamed),
+                        headline = "${summary?.protocol ?: profile.connectionModeLabel} · ${summary?.server ?: profile.serverAddress}",
+                        locked = profile.isLocked,
+                        rows = if (profile.isLocked || summary == null) {
+                            emptyList()
+                        } else {
+                            listOfNotNull(
+                                stringResource(R.string.import_row_transport) to summary.transport,
+                                stringResource(R.string.import_row_security) to summary.security,
+                                summary.sni.takeIf(String::isNotBlank)?.let { "SNI" to it },
+                                summary.hostHeader.takeIf(String::isNotBlank)?.let { "Host" to it },
+                                summary.path.takeIf(String::isNotBlank)?.let { "Path" to it },
+                                summary.serviceName.takeIf(String::isNotBlank)?.let { "Service" to it },
+                                summary.proxy.takeIf(String::isNotBlank)?.let { "Proxy" to it }
+                            )
+                        },
+                        warnings = summary?.warnings.orEmpty(),
+                        hasNote = profile.displayNoteHtml.isNotBlank(),
+                        onNote = { notePreview = profile.name.ifBlank { creatorNoteTitle } to profile.displayNoteHtml }
+                    )
                 }
                 if (state.previewProfiles.size > 12) {
                     item {
                         Text(
-                            "Se muestran 12 de ${state.previewProfiles.size} perfiles. Todos se validarán al importar.",
+                            stringResource(R.string.import_preview_more, state.previewProfiles.size),
                             color = TextTertiary,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
                 item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { viewModel.confirmImport(false) }, enabled = state.canImport) {
-                            Text(stringResource(R.string.import_replace), color = NeonAmber)
-                        }
-                        TextButton(onClick = { viewModel.confirmImport(true) }, enabled = state.canImport) {
-                            Text(stringResource(R.string.import_merge_unique), color = NeonCyan)
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                        GhostButton(
+                            text = stringResource(R.string.import_merge_unique),
+                            onClick = { viewModel.confirmImport(true) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = state.canImport,
+                            containerColor = BrandCyan,
+                            contentColor = TextOnAccent
+                        )
+                        GhostOutlineButton(
+                            text = stringResource(R.string.import_replace),
+                            onClick = { viewModel.confirmImport(false) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = state.canImport,
+                            borderColor = Warning,
+                            contentColor = Warning
+                        )
+                        Text(
+                            stringResource(R.string.import_replace_hint),
+                            color = TextTertiary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
 
             item {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    "GNX4 admite perfiles individuales y respaldos. Puedes seguir importando GNX3 y GNX2. Ninguna protección cliente impide de forma absoluta la extracción por un usuario que controla el dispositivo.",
-                    color = TextTertiary,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                InfoBanner(text = stringResource(R.string.import_footer))
+                Spacer(Modifier.height(Dimens.SpaceXXL))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceTile(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(SurfaceDim)
+            .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = Dimens.SpaceLG, horizontal = Dimens.SpaceSM),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(BrandCyan.copy(alpha = if (enabled) 0.14f else 0.05f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = if (enabled) BrandCyan else TextTertiary)
+        }
+        Text(
+            label,
+            color = if (enabled) TextPrimary else TextTertiary,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 2
+        )
+    }
+}
+
+@Composable
+private fun PreviewCard(
+    name: String,
+    headline: String,
+    locked: Boolean,
+    rows: List<Pair<String, String>>,
+    warnings: List<String>,
+    hasNote: Boolean,
+    onNote: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SectionShape)
+            .background(SurfaceVariant)
+            .border(1.dp, BorderSubtle, SectionShape)
+            .padding(Dimens.SpaceLG),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)
+    ) {
+        Text(name, color = TextPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(headline, color = BrandCyan, style = MaterialTheme.typography.bodySmall)
+        if (locked) {
+            InfoBanner(text = stringResource(R.string.import_locked_profile), tone = BannerTone.WARNING)
+        }
+        rows.forEach { (label, value) -> TechnicalRow(label, value) }
+        warnings.forEach { warning ->
+            Text(warning, color = Warning, style = MaterialTheme.typography.labelSmall)
+        }
+        if (hasNote) {
+            TextButton(onClick = onNote) {
+                Text(stringResource(R.string.import_creator_note), color = BrandCyan)
             }
         }
     }
@@ -317,8 +416,17 @@ fun ImportScreen(
 
 @Composable
 private fun TechnicalRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
         Text(label, color = TextTertiary, style = MaterialTheme.typography.labelSmall)
-        Text(value, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+        Text(
+            value,
+            color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

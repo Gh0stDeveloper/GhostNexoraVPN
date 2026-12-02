@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.components
 
+import com.ghostnexora.vpn.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,7 +122,7 @@ fun VpnLogConsole(
                     },
                     label = {
                         Text(
-                            option.label,
+                            stringResource(option.labelRes),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (filter == option) FontWeight.SemiBold else FontWeight.Normal
                         )
@@ -149,12 +151,12 @@ fun VpnLogConsole(
         ) {
             Column {
                 Text(
-                    text = if (orderedLogs.isEmpty()) "Sin eventos" else "${orderedLogs.size} eventos",
+                    text = if (orderedLogs.isEmpty()) stringResource(R.string.console_no_events) else stringResource(R.string.console_events, orderedLogs.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondary
                 )
                 Text(
-                    text = if (followTail) "Actualización automática activa" else "Vista pausada",
+                    text = if (followTail) stringResource(R.string.console_follow_on) else stringResource(R.string.console_follow_off),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (followTail) NeonGreen else NeonAmber
                 )
@@ -168,7 +170,7 @@ fun VpnLogConsole(
             ) {
                 Icon(
                     Icons.Filled.KeyboardArrowDown,
-                    "Seguir los eventos más recientes",
+                    stringResource(R.string.console_follow),
                     tint = if (orderedLogs.isNotEmpty()) NeonCyan else TextTertiary
                 )
             }
@@ -192,7 +194,7 @@ fun VpnLogConsole(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "No hay eventos para este filtro.",
+                        stringResource(R.string.console_empty_filter),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -256,7 +258,7 @@ private fun ServerMessageLogEntry(entry: LogEntry) {
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Mensaje del servidor",
+                    stringResource(R.string.console_server_message),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
@@ -267,7 +269,7 @@ private fun ServerMessageLogEntry(entry: LogEntry) {
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-            StatusBadge("SERVIDOR", NeonCyan)
+            StatusBadge(stringResource(R.string.console_server_badge), NeonCyan)
         }
         HorizontalDivider(color = NeonCyan.copy(alpha = 0.18f))
         SshServerMessageView(
@@ -390,13 +392,13 @@ private fun tagColor(tag: String): Color = when (tag.uppercase()) {
     else -> TextSecondary
 }
 
-private enum class LogFilter(val label: String) {
-    SUMMARY("Resumen"),
-    ALL("Todos"),
-    NETWORK("Red"),
-    SSH("SSH"),
-    TLS("TLS"),
-    ERRORS("Alertas");
+private enum class LogFilter(@androidx.annotation.StringRes val labelRes: Int) {
+    SUMMARY(R.string.console_filter_summary),
+    ALL(R.string.profiles_filter_all),
+    NETWORK(R.string.console_filter_network),
+    SSH(R.string.console_filter_ssh),
+    TLS(R.string.console_filter_tls),
+    ERRORS(R.string.console_filter_alerts);
 
     fun matches(entry: LogEntry): Boolean {
         val tag = entry.tag.uppercase()

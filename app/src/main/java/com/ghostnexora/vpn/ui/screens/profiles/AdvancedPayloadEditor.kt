@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
+import com.ghostnexora.vpn.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -64,9 +66,9 @@ fun AdvancedPayloadEditor(
             .padding(Dimens.SpaceMD),
         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
     ) {
-        Text("Editor avanzado de payload", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.payload_editor_title), color = TextPrimary, fontWeight = FontWeight.SemiBold)
         Text(
-            "Selecciona una plantilla y edítala. [split] divide la escritura; [delay=500] espera entre segmentos con límites de seguridad.",
+            stringResource(R.string.payload_editor_hint),
             color = TextSecondary,
             style = MaterialTheme.typography.bodySmall
         )
@@ -86,7 +88,7 @@ fun AdvancedPayloadEditor(
         OutlinedTextField(
             value = payload,
             onValueChange = onPayloadChange,
-            label = { Text("Payload HTTP") },
+            label = { Text(stringResource(R.string.payload_editor_field)) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 6,
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -103,11 +105,11 @@ fun AdvancedPayloadEditor(
         }
         if (validation.isValid && preview != null) {
             Text(
-                "Sintaxis válida · ${preview.segmentCount} segmento(s) · ${preview.totalDelayMs} ms de retardo",
+                stringResource(R.string.payload_editor_valid, preview.segmentCount, preview.totalDelayMs),
                 color = NeonGreen,
                 style = MaterialTheme.typography.labelSmall
             )
-            Text("Vista previa CRLF", color = NeonCyan, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.payload_editor_preview), color = NeonCyan, style = MaterialTheme.typography.labelMedium)
             Text(
                 preview.visiblePreview,
                 modifier = Modifier

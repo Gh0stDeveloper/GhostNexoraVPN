@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.logs
 
+import com.ghostnexora.vpn.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -56,7 +58,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LogsScreen(
-    onBack: () -> Unit,
     viewModel: LogsViewModel = hiltViewModel()
 ) {
     val logs by viewModel.logs.collectAsState()
@@ -69,7 +70,8 @@ fun LogsScreen(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri -> uri?.let { viewModel.exportLogs(it, logs) } }
 
-    fun copyText(text: String, message: String = "Registro copiado") {
+    val copiedLogsMessage = stringResource(R.string.logs_copied)
+    fun copyText(text: String, message: String = copiedLogsMessage) {
         clipboard.setText(AnnotatedString(text))
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
@@ -84,15 +86,15 @@ fun LogsScreen(
     if (state.showClearDialog) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearDialog,
-            title = { Text("Limpiar registros") },
-            text = { Text("Se eliminará todo el historial de diagnóstico guardado en este dispositivo.") },
+            title = { Text(stringResource(R.string.logs_clear)) },
+            text = { Text(stringResource(R.string.logs_clear_message)) },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmClearLogs) {
-                    Text("Eliminar", color = NeonRed, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.btn_delete), color = NeonRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissClearDialog) { Text("Cancelar") }
+                TextButton(onClick = viewModel::dismissClearDialog) { Text(stringResource(R.string.btn_cancel_action)) }
             }
         )
     }
@@ -114,36 +116,22 @@ fun LogsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXS)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
-                        tint = TextPrimary
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Registro completo",
-                        color = TextPrimary,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Resumen legible y diagnóstico técnico en una sola consola",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                Text(
+                    stringResource(R.string.logs_subtitle),
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = {
-                    copyText(viewModel.exportLogsAsText(logs), "Registros copiados")
+                    copyText(viewModel.exportLogsAsText(logs), copiedLogsMessage)
                 }) {
-                    Icon(Icons.Filled.ContentCopy, "Copiar registros", tint = NeonCyan)
+                    Icon(Icons.Filled.ContentCopy, stringResource(R.string.logs_copy), tint = NeonCyan)
                 }
                 IconButton(onClick = { exportLauncher.launch(LogsViewModel.suggestedFileName()) }) {
-                    Icon(Icons.Filled.SaveAlt, "Exportar diagnóstico", tint = NeonCyan)
+                    Icon(Icons.Filled.SaveAlt, stringResource(R.string.logs_export), tint = NeonCyan)
                 }
                 IconButton(onClick = viewModel::requestClearLogs) {
-                    Icon(Icons.Filled.Delete, "Limpiar registros", tint = NeonRed)
+                    Icon(Icons.Filled.Delete, stringResource(R.string.logs_clear), tint = NeonRed)
                 }
             }
 
@@ -158,11 +146,11 @@ fun LogsScreen(
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = viewModel::clearSearch) {
-                            Icon(Icons.Filled.Close, "Borrar búsqueda", tint = TextSecondary)
+                            Icon(Icons.Filled.Close, stringResource(R.string.logs_clear_search), tint = TextSecondary)
                         }
                     }
                 } else null,
-                placeholder = { Text("Buscar evento, componente o error") },
+                placeholder = { Text(stringResource(R.string.logs_search)) },
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = NeonCyan,

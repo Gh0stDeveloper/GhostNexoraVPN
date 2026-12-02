@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.components
 
+import com.ghostnexora.vpn.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +34,7 @@ fun UpdateDialog(
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         icon = { Icon(Icons.Filled.SecurityUpdateGood, contentDescription = null) },
-        title = { Text("Verified update available") },
+        title = { Text(stringResource(R.string.update_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -45,17 +47,17 @@ fun UpdateDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Installed", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.update_installed), style = MaterialTheme.typography.labelMedium)
                         Text(
                             "${state.currentVersion} (${state.currentVersionCode})",
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     Column {
-                        Text("Available", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.update_available), style = MaterialTheme.typography.labelMedium)
                         Text(
                             buildString {
-                                append(state.latestVersion.ifBlank { "New release" })
+                                append(state.latestVersion.ifBlank { stringResource(R.string.update_new_release) })
                                 if (state.latestVersionCode > 0) append(" (${state.latestVersionCode})")
                             },
                             fontWeight = FontWeight.SemiBold
@@ -63,11 +65,11 @@ fun UpdateDialog(
                     }
                 }
                 Text(
-                    "The APK is downloaded from GitHub Releases, checked against release metadata, and verified as a newer build of this package before Android opens the installer."
+                    stringResource(R.string.update_explanation)
                 )
                 if (state.needsInstallPermission) {
                     Text(
-                        "Android requires one-time permission to install updates from this source.",
+                        stringResource(R.string.update_permission),
                         color = MaterialTheme.colorScheme.tertiary
                     )
                 }
@@ -76,10 +78,10 @@ fun UpdateDialog(
                         progress = { state.downloadProgress / 100f },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Downloading: ${state.downloadProgress}%")
+                    Text(stringResource(R.string.update_downloading_progress, state.downloadProgress))
                 }
                 if (state.releaseNotes.isNotBlank()) {
-                    Text("Release notes", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.update_notes), fontWeight = FontWeight.SemiBold)
                     Text(state.releaseNotes, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -88,17 +90,17 @@ fun UpdateDialog(
             Button(onClick = onUpdateNow, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     when {
-                        state.needsInstallPermission -> "Allow installation"
-                        state.downloading -> "Downloading…"
-                        state.installing -> "Opening installer…"
-                        else -> "Download and install"
+                        state.needsInstallPermission -> stringResource(R.string.update_allow)
+                        state.downloading -> stringResource(R.string.update_downloading)
+                        state.installing -> stringResource(R.string.update_opening)
+                        else -> stringResource(R.string.update_install)
                     }
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("Remind me for the next release")
+                Text(stringResource(R.string.update_later))
             }
         }
     )

@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
+import com.ghostnexora.vpn.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostnexora.vpn.data.model.ConnectionMode
@@ -27,7 +30,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class CreateEditViewModel @Inject constructor(
-    private val repository: ProfileRepository
+    private val repository: ProfileRepository,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateEditUiState())
@@ -42,7 +46,7 @@ class CreateEditViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             val profile = repository.getProfileById(profileId)
             if (profile == null) {
-                _uiState.update { it.copy(isLoading = false, error = "Perfil no encontrado") }
+                _uiState.update { it.copy(isLoading = false, error = context.getString(R.string.editor_err_not_found)) }
                 return@launch
             }
             if (profile.isLocked) {
@@ -53,7 +57,7 @@ class CreateEditViewModel @Inject constructor(
                         isLockedProfile = true,
                         profileId = profile.id,
                         name = profile.name,
-                        error = "El creador bloqueó la edición y visualización de esta configuración"
+                        error = context.getString(R.string.editor_err_locked_view)
                     )
                 }
                 return@launch
@@ -80,13 +84,13 @@ class CreateEditViewModel @Inject constructor(
     fun applyLink(text: String): Boolean {
         val profile = runCatching { ProtocolLinkParser.parseText(text).firstOrNull() }.getOrNull()
         if (profile == null) {
-            _uiState.update { it.copy(error = "El texto no contiene un enlace o JSON compatible") }
+            _uiState.update { it.copy(error = context.getString(R.string.editor_err_link)) }
             return false
         }
         _uiState.update {
             it.withProfile(profile).copy(
                 name = it.name.ifBlank { profile.name },
-                message = "Configuración cargada desde el enlace",
+                message = context.getString(R.string.editor_msg_link_loaded),
                 nameError = null,
                 hostError = null,
                 portError = null
@@ -160,55 +164,55 @@ class CreateEditViewModel @Inject constructor(
         var hostError: String? = null
         var portError: String? = null
 
-        if (s.name.isBlank()) nameError = "El nombre es obligatorio"
+        if (s.name.isBlank()) nameError = context.getString(R.string.editor_err_name)
         if (s.host.isBlank()) {
-            hostError = "El servidor es obligatorio"
+            hostError = context.getString(R.string.editor_err_host)
         } else if (!s.host.trim().isValidHost()) {
-            hostError = "Servidor inválido (dominio, IPv4 o IPv6)"
+            hostError = context.getString(R.string.editor_err_host_invalid)
         }
         if (s.port.isBlank() || !s.port.isValidPort()) {
-            portError = "Puerto inválido (1–65535)"
+            portError = context.getString(R.string.editor_err_port)
         }
 
         var error: String? = when {
             mode == ConnectionMode.DNSTT && runCatching {
                 com.ghostnexora.vpn.tunnel.DnsTunnelProfile.parse(s.payload)
-            }.isFailure -> "Introduce un perfil JSON DNSTT válido"
-            mode.isTlsProxy && s.password.isNotEmpty() && s.username.isBlank() -> "Introduce el usuario del proxy"
-            mode.isSsh && s.username.isBlank() -> "El usuario SSH es obligatorio"
-            mode.isSsh && s.password.isBlank() -> "La contraseña SSH es obligatoria"
-            mode == ConnectionMode.V2RAY && s.username.isBlank() -> "V2Ray requiere el UUID del usuario"
+            }.isFailure -> context.getString(R.string.editor_err_dnstt)
+            mode.isTlsProxy && s.password.isNotEmpty() && s.username.isBlank() -> context.getString(R.string.editor_err_proxy_user)
+            mode.isSsh && s.username.isBlank() -> context.getString(R.string.editor_err_ssh_user)
+            mode.isSsh && s.password.isBlank() -> context.getString(R.string.editor_err_ssh_password)
+            mode == ConnectionMode.V2RAY && s.username.isBlank() -> context.getString(R.string.editor_err_uuid)
             mode == ConnectionMode.V2RAY && !isValidXrayId(s.username.trim()) ->
-                "El ID debe ser un UUID o un texto de 1 a 30 caracteres"
+                context.getString(R.string.editor_err_uuid_format)
             mode == ConnectionMode.SHADOWSOCKS && ShadowsocksCipher.fromId(s.payload)?.accepts(s.password) != true ->
-                "Shadowsocks requiere un cifrado válido y su contraseña o clave compatible"
-            mode == ConnectionMode.TROJAN && s.password.isBlank() -> "Trojan requiere contraseña"
-            mode == ConnectionMode.UDP && s.password.isBlank() -> "Hysteria2 requiere contraseña o auth"
+                context.getString(R.string.editor_err_shadowsocks)
+            mode == ConnectionMode.TROJAN && s.password.isBlank() -> context.getString(R.string.editor_err_trojan_password)
+            mode == ConnectionMode.UDP && s.password.isBlank() -> context.getString(R.string.editor_err_hy2_auth)
             else -> null
         }
 
         if (error == null && mode == ConnectionMode.V2RAY) {
-            error = s.xray.validationError(sni = s.sni)
+            error = s.xray.validationError(sni = s.sni)?.let { context.getString(it) }
                 ?: if (s.xray.security == XraySecurity.TLS && s.sni.isBlank() && s.host.looksLikeIp()) {
-                    "Con TLS y un servidor IP debes indicar el SNI del certificado"
+                    context.getString(R.string.editor_err_tls_ip_sni)
                 } else {
                     null
                 }
         }
         if (error == null && mode == ConnectionMode.TROJAN) {
-            error = s.xray.validationError(sni = s.sni, trojan = true)
+            error = s.xray.validationError(sni = s.sni, trojan = true)?.let { context.getString(it) }
         }
         if (error == null && mode == ConnectionMode.UDP) {
-            error = s.hysteria.validationError()
+            error = s.hysteria.validationError()?.let { context.getString(it) }
         }
         if (error == null && mode.requiresSni && s.sni.isBlank()) {
-            error = "El modo seleccionado requiere un SNI"
+            error = context.getString(R.string.editor_err_sni)
         }
         if (error == null && mode.requiresProxy) {
             error = when {
-                s.proxyHost.isBlank() -> "El modo seleccionado requiere proxy"
-                s.proxyPort.isBlank() -> "El puerto del proxy es obligatorio"
-                !s.proxyPort.isValidPort() -> "Puerto de proxy inválido"
+                s.proxyHost.isBlank() -> context.getString(R.string.editor_err_proxy)
+                s.proxyPort.isBlank() -> context.getString(R.string.editor_err_proxy_port)
+                !s.proxyPort.isValidPort() -> context.getString(R.string.editor_err_proxy_port_invalid)
                 else -> null
             }
         }
@@ -225,7 +229,7 @@ class CreateEditViewModel @Inject constructor(
 
     fun save() {
         if (_uiState.value.isLockedProfile) {
-            _uiState.update { it.copy(error = "Las configuraciones bloqueadas no se pueden editar") }
+            _uiState.update { it.copy(error = context.getString(R.string.editor_err_locked_edit)) }
             return
         }
         if (!validate()) return
@@ -278,7 +282,7 @@ class CreateEditViewModel @Inject constructor(
                 _uiState.update { it.copy(isSaving = false, savedSuccessfully = true) }
             }.onFailure { error ->
                 _uiState.update {
-                    it.copy(isSaving = false, error = error.message?.take(160) ?: "No se pudo guardar el perfil")
+                    it.copy(isSaving = false, error = error.message?.take(160) ?: context.getString(R.string.editor_err_save))
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.ghostnexora.vpn.ui.screens.logs
 
+import com.ghostnexora.vpn.R
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -67,7 +68,7 @@ class LogsViewModel @Inject constructor(
     fun confirmClearLogs() {
         viewModelScope.launch {
             repository.clearLogs()
-            _uiState.update { it.copy(showClearDialog = false, snackbarMessage = "Registros eliminados") }
+            _uiState.update { it.copy(showClearDialog = false, snackbarMessage = context.getString(R.string.settings_msg_logs_deleted)) }
         }
     }
 
@@ -82,8 +83,8 @@ class LogsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     snackbarMessage = result.fold(
-                        onSuccess = { "Diagnóstico exportado" },
-                        onFailure = { error -> "No se pudo exportar: ${error.message.orEmpty().take(120)}" }
+                        onSuccess = { context.getString(R.string.logs_msg_exported) },
+                        onFailure = { error -> context.getString(R.string.logs_msg_export_failed, error.message.orEmpty().take(120)) }
                     )
                 )
             }

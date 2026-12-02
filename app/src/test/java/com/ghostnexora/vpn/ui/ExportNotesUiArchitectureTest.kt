@@ -11,12 +11,18 @@ class ExportNotesUiArchitectureTest {
         val source = sourceFile(
             "src/main/java/com/ghostnexora/vpn/ui/screens/profiles/ProfileListScreen.kt"
         )
-        assertTrue(source.contains("Configuración editable"))
-        assertTrue(source.contains("Configuración bloqueada"))
-        assertTrue(source.contains("Cifrado automático por la aplicación"))
-        assertTrue(source.contains("Contraseña personalizada"))
+        val strings = sourceFile("src/main/res/values/strings.xml")
+        listOf(
+            "export_editable" to "Configuración editable",
+            "export_choice_locked" to "Configuración bloqueada",
+            "export_app_encryption" to "Cifrado automático por la aplicación",
+            "export_custom_password" to "Contraseña personalizada",
+            "export_footer" to "Todos los archivos GNX4 se cifran con la clave de la aplicación"
+        ).forEach { (key, text) ->
+            assertTrue(source.contains("R.string.$key"))
+            assertTrue(strings.contains("<string name=\"$key\">$text"))
+        }
         assertTrue(source.contains("RadioButton"))
-        assertTrue(source.contains("Todos los archivos GNX4 se cifran con la clave de la aplicación"))
         val nativeExport = sourceFile("src/main/java/com/ghostnexora/vpn/security/NativeGuard.kt")
         assertTrue(nativeExport.contains("exportRandom.nextBytes(randomness)"))
     }

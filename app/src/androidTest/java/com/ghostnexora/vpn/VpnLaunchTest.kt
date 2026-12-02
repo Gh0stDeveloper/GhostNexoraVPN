@@ -107,7 +107,7 @@ class VpnLaunchTest {
                 assertTrue("The system VPN dialog must allow Cancel",
                     cancel?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
                 compose.waitUntil(10_000) {
-                    compose.onAllNodesWithText("Permiso VPN requerido para conectar")
+                    compose.onAllNodesWithText(app.getString(R.string.dashboard_msg_permission))
                         .fetchSemanticsNodes().isNotEmpty()
                 }
                 assertNoVpnService()

@@ -76,7 +76,6 @@ import com.ghostnexora.vpn.util.PermissionHelper
 
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit,
     onCheckUpdates: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -126,11 +125,6 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.settings_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)

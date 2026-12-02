@@ -1,5 +1,8 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
+import com.ghostnexora.vpn.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghostnexora.vpn.data.model.VpnProfile
@@ -24,7 +27,8 @@ import javax.inject.Inject
 @HiltViewModel
 class ProfileListViewModel @Inject constructor(
     private val repository: ProfileRepository,
-    private val jsonManager: JsonManager
+    private val jsonManager: JsonManager,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -69,7 +73,7 @@ class ProfileListViewModel @Inject constructor(
     fun selectActiveProfile(profileId: String) {
         viewModelScope.launch {
             repository.setActiveProfileId(profileId)
-            _uiState.update { it.copy(snackbarMessage = "Perfil seleccionado") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.profiles_msg_selected)) }
         }
     }
 
@@ -77,7 +81,7 @@ class ProfileListViewModel @Inject constructor(
         viewModelScope.launch {
             repository.setFavorite(profile.id, !profile.isFavorite)
             _uiState.update {
-                it.copy(snackbarMessage = if (profile.isFavorite) "Eliminado de favoritos" else "Añadido a favoritos")
+                it.copy(snackbarMessage = if (profile.isFavorite) context.getString(R.string.profiles_msg_unfavorite) else context.getString(R.string.profiles_msg_favorite))
             }
         }
     }
@@ -85,7 +89,7 @@ class ProfileListViewModel @Inject constructor(
     fun duplicateProfile(profile: VpnProfile) {
         if (profile.isLocked) {
             _uiState.update {
-                it.copy(snackbarMessage = "La configuración bloqueada no se puede duplicar")
+                it.copy(snackbarMessage = context.getString(R.string.profiles_msg_locked_duplicate))
             }
             return
         }
@@ -98,7 +102,7 @@ class ProfileListViewModel @Inject constructor(
                 createdAt = System.currentTimeMillis()
             )
             repository.saveProfile(copy)
-            _uiState.update { it.copy(snackbarMessage = "Perfil duplicado como \"${copy.name}\"") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.profiles_msg_duplicated, copy.name)) }
         }
     }
 
@@ -131,7 +135,7 @@ class ProfileListViewModel @Inject constructor(
     fun openIndividualExport(profile: VpnProfile) {
         if (profile.isLocked) {
             _uiState.update {
-                it.copy(snackbarMessage = "El creador bloqueó la edición y reexportación")
+                it.copy(snackbarMessage = context.getString(R.string.profiles_msg_locked_export))
             }
             return
         }
@@ -195,12 +199,12 @@ class ProfileListViewModel @Inject constructor(
             when {
                 state.exportPassword.length < 10 -> {
                     _uiState.update {
-                        it.copy(exportError = "La contraseña debe tener al menos 10 caracteres")
+                        it.copy(exportError = context.getString(R.string.profiles_msg_password_short))
                     }
                     return
                 }
                 state.exportPassword != state.exportPasswordConfirmation -> {
-                    _uiState.update { it.copy(exportError = "Las contraseñas no coinciden") }
+                    _uiState.update { it.copy(exportError = context.getString(R.string.export_password_mismatch)) }
                     return
                 }
             }
@@ -235,14 +239,14 @@ class ProfileListViewModel @Inject constructor(
                     }
                 } else {
                     val uri = jsonManager.exportIndividualToDownloads(profile, options)
-                    check(uri != null) { "No se pudo guardar el archivo GNX4" }
+                    check(uri != null) { context.getString(R.string.profiles_msg_save_failed) }
                     _uiState.update {
                         it.copy(
                             exportInProgress = false,
                             exportProfile = null,
                             exportPassword = "",
                             exportPasswordConfirmation = "",
-                            snackbarMessage = "Configuración individual GNX4 guardada"
+                            snackbarMessage = context.getString(R.string.profiles_msg_saved)
                         )
                     }
                 }
@@ -251,7 +255,7 @@ class ProfileListViewModel @Inject constructor(
                     it.copy(
                         exportInProgress = false,
                         exportError = error.message?.take(160)
-                            ?: "No se pudo crear la configuración GNX4"
+                            ?: context.getString(R.string.profiles_msg_create_failed)
                     )
                 }
             } finally {

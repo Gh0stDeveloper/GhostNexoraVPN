@@ -83,7 +83,6 @@ fun GhostNavHost(
 
         composable(Screen.Profiles.route) {
             ProfileListScreen(
-                onBack = { navController.popBackStack() },
                 onCreateNew = { navController.navigate(Screen.CreateProfile.route) },
                 onEditProfile = { profileId ->
                     navController.navigate(Screen.EditProfile.createRoute(profileId))
@@ -135,18 +134,17 @@ fun GhostNavHost(
         }
 
         composable(Screen.Logs.route) {
-            LogsScreen(onBack = { navController.popBackStack() })
+            LogsScreen()
         }
 
         composable(Screen.Settings.route) {
             SettingsScreen(
-                onBack = { navController.popBackStack() },
                 onCheckUpdates = onCheckUpdates
             )
         }
 
         composable(Screen.Documentation.route) {
-            DocumentationScreen()
+            DocumentationScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Screen.About.route) {

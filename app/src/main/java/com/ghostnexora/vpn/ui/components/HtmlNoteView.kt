@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.ui.components
 
+import com.ghostnexora.vpn.R
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -181,7 +183,7 @@ fun HtmlNoteDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.btn_close), style = MaterialTheme.typography.labelLarge)
             }
         }
     )

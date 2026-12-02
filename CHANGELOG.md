@@ -11,6 +11,15 @@ All notable changes to Ghost Nexora VPN are documented here. The project follows
   Settings, and a redesigned Dashboard with an animated connection control,
   session timer, traffic chart and DNS switch.
 - Screens that have their own top bar no longer render a second global one.
+- Redesigned Import (file, QR and clipboard source tiles), Export (protection
+  options as selectable cards), History (event timeline with counters), Apps
+  (segmented mode selector and app cards), About, Compatibility and
+  Documentation with the shared components.
+- Profiles, Settings and Logs no longer show a back arrow now that they are
+  bottom navigation tabs. Documentation gained one because it had no way back.
+- Every screen, dialog, component, ViewModel message and editor validation
+  error now comes from string resources with Spanish and English versions;
+  Settings and the update dialog were English-only before.
 - Rebuilt the profile editor around protocol families with typed fields.
   V2Ray now has explicit VLESS/VMess, transport, TLS/REALITY, uTLS
   fingerprint, XTLS Vision, gRPC, XHTTP and advanced options instead of a free

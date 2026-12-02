@@ -162,7 +162,7 @@ class DashboardViewModel @Inject constructor(
         if (pendingPermissionProfileId != null) return
         val profile = _uiState.value.activeProfile
         if (profile == null) {
-            _uiState.update { it.copy(snackbarMessage = "Selecciona un perfil primero") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_msg_select_profile)) }
             return
         }
         val permissionIntent = VpnService.prepare(context)
@@ -183,14 +183,14 @@ class DashboardViewModel @Inject constructor(
 
     fun onVpnPermissionDenied() {
         pendingPermissionProfileId = null
-        _uiState.update { it.copy(snackbarMessage = "Permiso VPN requerido para conectar") }
+        _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_msg_permission)) }
     }
 
     private fun connect(profile: VpnProfile) {
         val now = SystemClock.elapsedRealtime()
         val remaining = CONNECT_REQUEST_COOLDOWN_MS - (now - lastConnectRequestElapsed)
         if (remaining > 0L || connectJob?.isActive == true) {
-            _uiState.update { it.copy(snackbarMessage = "Espera un momento antes de volver a conectar") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.dashboard_msg_wait)) }
             return
         }
         lastConnectRequestElapsed = now

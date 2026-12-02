@@ -1,5 +1,7 @@
 package com.ghostnexora.vpn.data.model
 
+import androidx.annotation.StringRes
+import com.ghostnexora.vpn.R
 import org.json.JSONObject
 
 /**
@@ -149,29 +151,30 @@ data class XrayOptions(
      * Returns the first configuration problem, or null when the options can
      * produce a valid Xray outbound. [sni] is the profile SNI.
      */
-    fun validationError(sni: String, trojan: Boolean = false): String? {
-        if (trojan && security == XraySecurity.NONE) return "Trojan requiere TLS o REALITY"
+    @StringRes
+    fun validationError(sni: String, trojan: Boolean = false): Int? {
+        if (trojan && security == XraySecurity.NONE) return R.string.xray_err_trojan_security
         if (!trojan && protocol == XrayProtocol.VLESS && security == XraySecurity.NONE &&
             encryption.equals("none", true)
         ) {
-            return "VLESS sin cifrado de protocolo requiere TLS o REALITY"
+            return R.string.xray_err_vless_plain
         }
         if (security == XraySecurity.REALITY) {
-            if (!transport.supportsReality) return "REALITY solo funciona con TCP, XHTTP o gRPC"
-            if (sni.isBlank()) return "REALITY requiere el SNI (serverName) del sitio de destino"
-            if (publicKey.isBlank()) return "REALITY requiere la clave pública (pbk)"
+            if (!transport.supportsReality) return R.string.xray_err_reality_transport
+            if (sni.isBlank()) return R.string.xray_err_reality_sni
+            if (publicKey.isBlank()) return R.string.xray_err_reality_key
             if (!publicKey.trim().matches(Regex("[A-Za-z0-9_\\-]{42,44}={0,1}"))) {
-                return "La clave pública REALITY no tiene un formato válido"
+                return R.string.xray_err_reality_key_format
             }
             if (shortId.isNotBlank() && !shortId.trim().matches(Regex("([0-9a-fA-F]{2}){1,8}"))) {
-                return "El Short ID debe ser hexadecimal de longitud par (máximo 16)"
+                return R.string.xray_err_short_id
             }
         }
         if (flow.isNotBlank() && !visionAvailable) {
-            return "XTLS Vision solo funciona con VLESS sobre TCP con TLS o REALITY"
+            return R.string.xray_err_vision
         }
         if (transport == XrayTransport.GRPC && serviceName.isBlank() && path.isBlank()) {
-            return "gRPC requiere el nombre del servicio"
+            return R.string.xray_err_grpc_service
         }
         return null
     }
@@ -302,11 +305,12 @@ data class Hysteria2Options(
     val pinnedCertSha256: String = "",
     val extras: Map<String, String> = emptyMap()
 ) {
-    fun validationError(): String? {
-        if (obfsEnabled && obfsPassword.isBlank()) return "La ofuscación Salamander requiere contraseña"
+    @StringRes
+    fun validationError(): Int? {
+        if (obfsEnabled && obfsPassword.isBlank()) return R.string.hy2_err_obfs
         val bandwidth = Regex("""\d+(?:\.\d+)?\s*(?:[kmgt]?bps)?""", RegexOption.IGNORE_CASE)
-        if (upMbps.isNotBlank() && !bandwidth.matches(upMbps.trim())) return "La subida debe ser un número en Mbps"
-        if (downMbps.isNotBlank() && !bandwidth.matches(downMbps.trim())) return "La bajada debe ser un número en Mbps"
+        if (upMbps.isNotBlank() && !bandwidth.matches(upMbps.trim())) return R.string.hy2_err_up
+        if (downMbps.isNotBlank() && !bandwidth.matches(downMbps.trim())) return R.string.hy2_err_down
         if (hopPorts.isNotBlank()) {
             val normalized = hopPorts.replace(" ", "")
             val valid = Regex("""\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*""").matches(normalized) &&
@@ -315,12 +319,12 @@ data class Hysteria2Options(
                     val to = part.substringAfter('-', part).toIntOrNull() ?: return@all false
                     from in 1..65535 && to in 1..65535 && from <= to
                 }
-            if (!valid) return "Lista de puertos inválida (ejemplo: 20000-30000,443)"
+            if (!valid) return R.string.hy2_err_ports
         }
         if (hopInterval.isNotBlank()) {
             val parts = hopInterval.trim().lowercase().removeSuffix("s").split('-').map { it.trim().toIntOrNull() }
             if (parts.size > 2 || parts.any { it == null || it < 5 }) {
-                return "El intervalo de salto debe ser de al menos 5 segundos (ejemplo: 30 o 20-40)"
+                return R.string.hy2_err_interval
             }
         }
         return null

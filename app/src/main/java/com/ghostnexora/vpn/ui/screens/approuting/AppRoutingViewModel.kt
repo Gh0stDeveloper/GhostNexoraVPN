@@ -1,5 +1,6 @@
 package com.ghostnexora.vpn.ui.screens.approuting
 
+import com.ghostnexora.vpn.R
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -53,7 +54,7 @@ class AppRoutingViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = error.message?.take(160) ?: "No se pudo leer la lista de aplicaciones"
+                        error = error.message?.take(160) ?: context.getString(R.string.routing_msg_load_failed)
                     )
                 }
             }
@@ -68,7 +69,7 @@ class AppRoutingViewModel @Inject constructor(
         _uiState.update { it.copy(mode = mode, savedMessage = null) }
         viewModelScope.launch {
             repository.setAppRoutingMode(mode)
-            _uiState.update { it.copy(savedMessage = "Modo de aplicaciones actualizado. Se aplicará en la próxima conexión.") }
+            _uiState.update { it.copy(savedMessage = context.getString(R.string.routing_msg_mode)) }
         }
     }
 
@@ -79,7 +80,7 @@ class AppRoutingViewModel @Inject constructor(
         _uiState.update { it.copy(selectedPackages = next, savedMessage = null) }
         viewModelScope.launch {
             repository.setAppRoutingPackages(next)
-            _uiState.update { it.copy(savedMessage = "Selección guardada. Se aplicará en la próxima conexión.") }
+            _uiState.update { it.copy(savedMessage = context.getString(R.string.routing_msg_saved)) }
         }
     }
 
@@ -87,7 +88,7 @@ class AppRoutingViewModel @Inject constructor(
         _uiState.update { it.copy(selectedPackages = emptySet(), savedMessage = null) }
         viewModelScope.launch {
             repository.setAppRoutingPackages(emptySet())
-            _uiState.update { it.copy(savedMessage = "Selección eliminada") }
+            _uiState.update { it.copy(savedMessage = context.getString(R.string.routing_msg_cleared)) }
         }
     }
 

@@ -497,3 +497,69 @@ fun ExpandableBlock(
         }
     }
 }
+
+/** Selectable card with a radio indicator, title and description. */
+@Composable
+fun OptionCard(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(if (selected) BrandCyan.copy(alpha = 0.08f) else SurfaceDim)
+            .border(1.dp, if (selected) BrandCyan.copy(alpha = 0.6f) else BorderSubtle, ControlShape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(Dimens.SpaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .border(2.dp, if (selected) BrandCyan else BorderNormal, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(BrandCyan)
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) TextPrimary else TextDisabled,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            )
+            if (!description.isNullOrBlank()) {
+                Text(description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        }
+    }
+}
+
+/** Square-cornered checkbox styled for the dark palette. */
+@Composable
+fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier, locked: Boolean = false) {
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) BrandCyan else Color.Transparent)
+            .border(2.dp, if (selected) BrandCyan else if (locked) Warning else BorderNormal, RoundedCornerShape(7.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = TextOnAccent, modifier = Modifier.size(15.dp))
+    }
+}

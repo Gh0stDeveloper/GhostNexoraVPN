@@ -360,4 +360,330 @@
     <string name="settings_granted">Granted</string>
     <string name="settings_open">Open</string>
     <string name="settings_code">Code: %1$s</string>
+
+    <!-- Common actions -->
+    <string name="btn_delete">Delete</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_share">Share</string>
+    <string name="btn_edit">Edit</string>
+    <string name="btn_copy">Copy</string>
+    <string name="btn_clear_filters">Clear search and filters</string>
+
+    <!-- Profile list -->
+    <string name="profiles_share_error">Could not open the share menu</string>
+    <string name="profiles_filter_all">All</string>
+    <string name="profiles_filter_favorites">Favorites</string>
+    <string name="profiles_filter_enabled">Enabled</string>
+    <string name="profiles_delete_message">«%1$s» will be deleted. This cannot be undone.</string>
+    <string name="profiles_created">Created: %1$s</string>
+    <string name="profiles_used">Used: %1$s</string>
+    <string name="export_result">Result: %1$s · %2$s</string>
+    <string name="export_result_locked">locked</string>
+    <string name="export_result_editable">editable</string>
+    <string name="export_result_app_password">app encryption and password</string>
+    <string name="export_result_app">app encryption</string>
+
+    <!-- Profile list screen -->
+    <string name="profiles_creator_note">Creator note</string>
+    <string name="profiles_delete_title">Delete profile</string>
+    <string name="profiles_subtitle">Search, export and organize configurations</string>
+    <string name="profiles_search">Host, name, protocol or tag</string>
+    <string name="profiles_unnamed">Unnamed profile</string>
+    <string name="profiles_favorite">Favorite</string>
+    <string name="profiles_more_actions">More actions</string>
+    <string name="profiles_duplicate">Duplicate</string>
+    <string name="profiles_export_single">Export single configuration</string>
+    <string name="profiles_view_note">View creator note</string>
+    <string name="profiles_badge_active">ACTIVE</string>
+    <string name="profiles_badge_locked">LOCKED</string>
+    <string name="export_dialog_title">Export GNX4 file</string>
+    <string name="export_permissions">Permissions after import</string>
+    <string name="export_editable">Editable configuration</string>
+    <string name="export_editable_desc">The user can view and change host, SSH, SNI, proxy and payload.</string>
+    <string name="export_locked_desc">Hides the parameters and prevents editing, duplicating and re-exporting.</string>
+    <string name="export_protection">File protection</string>
+    <string name="export_app_encryption">Automatic app encryption</string>
+    <string name="export_app_encryption_desc">Imports without a password in official APKs signed by the developer.</string>
+    <string name="export_custom_password">Custom password</string>
+    <string name="export_custom_password_desc">The recipient must enter exactly this password to import.</string>
+    <string name="export_password_hint">At least 10 characters</string>
+    <string name="export_password_confirm">Confirm password</string>
+    <string name="export_note">Creator note · text or HTML/CSS</string>
+    <string name="export_note_hint">Shown in full on the Home screen of the imported profile.</string>
+    <string name="export_footer">All GNX4 files are encrypted with the application key. You can add a password to also protect their import.</string>
+    <string name="profiles_empty_title">You have no profiles yet</string>
+    <string name="profiles_empty_message">Create a profile or import a link to start using the VPN.</string>
+    <string name="profiles_empty_action">Create first profile</string>
+    <string name="profiles_no_match">No matching profiles</string>
+
+    <!-- Profile list screen -->
+    <string name="export_choice_locked">Locked configuration</string>
+    <string name="export_import_password">Import password</string>
+
+    <!-- Logs screen -->
+    <string name="logs_copied">Logs copied</string>
+    <string name="logs_clear_message">All diagnostic history stored on this device will be deleted.</string>
+    <string name="logs_subtitle">Readable summary and technical diagnostics in one console</string>
+    <string name="logs_copy">Copy logs</string>
+    <string name="logs_export">Export diagnostics</string>
+    <string name="logs_clear_search">Clear search</string>
+    <string name="logs_search">Search event, component or error</string>
+
+    <!-- Import screen -->
+    <string name="import_qr_empty">The QR code does not contain a readable configuration</string>
+    <string name="import_qr_error">Could not open the QR scanner</string>
+    <string name="import_clipboard_empty">The clipboard is empty</string>
+    <string name="import_source_clipboard">Clipboard</string>
+    <string name="import_source_file">File</string>
+    <string name="import_source_qr">QR code</string>
+    <string name="import_sources_title">Configuration source</string>
+    <string name="import_done">Profiles imported: %1$d</string>
+    <string name="import_done_skipped">Profiles imported: %1$d · duplicates skipped: %2$d</string>
+    <string name="import_duplicates">Merging will skip %1$d identical configurations. Replacing keeps a single copy of each imported configuration.</string>
+    <string name="import_row_transport">Transport</string>
+    <string name="import_row_security">Security</string>
+    <string name="import_preview_more">Showing 12 of %1$d profiles. All of them are validated on import.</string>
+    <string name="import_replace_hint">Replace deletes the current profiles before saving the imported ones.</string>
+    <string name="import_footer">GNX4 supports single profiles and backups. GNX3 and GNX2 can still be imported. No client-side protection fully prevents extraction by someone who controls the device.</string>
+    <string name="import_locked_profile">The creator locked viewing, editing, duplicating and re-exporting the parameters.</string>
+
+    <!-- Export screen -->
+    <string name="export_profiles_section">Profiles to export</string>
+    <string name="export_protection_hint">Choose how the .gnx file is protected.</string>
+    <string name="export_password_mismatch">Passwords do not match</string>
+
+    <!-- History screen -->
+    <string name="history_title">Session history</string>
+    <string name="history_by_profile">Log by profile</string>
+    <string name="history_by_profile_hint">Sessions, reconnections and events of the active profile or the selected filter.</string>
+    <string name="history_events">Events</string>
+    <string name="history_profiles">Profiles</string>
+    <string name="history_errors">Errors</string>
+    <string name="history_current_filter">Current filter: %1$s</string>
+    <string name="history_empty_title">No recorded events</string>
+    <string name="history_empty_message">Connections, reconnections and errors appear here once the VPN service records them.</string>
+
+    <!-- App routing screen -->
+    <string name="routing_title">Apps through VPN</string>
+    <string name="routing_refresh">Refresh apps</string>
+    <string name="routing_mode_title">Routing mode</string>
+    <string name="routing_mode_hint">Changes apply to the next VPN connection.</string>
+    <string name="routing_mode_all">All</string>
+    <string name="routing_mode_only">Include</string>
+    <string name="routing_mode_exclude">Exclude</string>
+    <string name="routing_mode_all_desc">All compatible traffic uses the VPN. Ghost Nexora VPN excludes itself to avoid loops.</string>
+    <string name="routing_mode_only_desc">Only the selected apps enter the tunnel.</string>
+    <string name="routing_mode_exclude_desc">All apps use the VPN except the selected ones.</string>
+    <string name="routing_selected_count">Selected apps: %1$d</string>
+    <string name="routing_only_warning">Select at least one app. The VPN will refuse to connect to avoid an ambiguous rule.</string>
+    <string name="routing_search">Search app or package</string>
+    <string name="routing_clear_selection">Clear selection</string>
+    <string name="routing_system">System</string>
+    <string name="routing_empty">No apps found</string>
+    <string name="routing_reload">Reload</string>
+
+    <!-- About screen -->
+    <string name="about_email_subject">Ghost Nexora VPN — Contact</string>
+    <string name="about_project_title">About the project</string>
+    <string name="about_project_body">Ghost Nexora VPN is a native Android VPN client built around verified routing, encrypted profile storage, secure diagnostics and modern SSH/Xray transports.</string>
+    <string name="about_capabilities_title">Core capabilities</string>
+    <string name="about_feature_routing">Verified VPN routing</string>
+    <string name="about_feature_routing_desc">Outbound access is checked before reporting connected</string>
+    <string name="about_feature_profiles">Encrypted profiles</string>
+    <string name="about_feature_profiles_desc">Android Keystore and authenticated encryption</string>
+    <string name="about_feature_reconnect">Protected reconnection</string>
+    <string name="about_feature_reconnect_desc">Kill Switch and controlled recovery</string>
+    <string name="about_feature_logs">Secure diagnostics</string>
+    <string name="about_feature_logs_desc">Sanitized, filterable connection logs</string>
+    <string name="about_contact_title">Developer and contact</string>
+    <string name="about_email">Email</string>
+    <string name="about_technology_title">Technology</string>
+    <string name="about_tagline">Verified, encrypted Android tunneling</string>
+    <string name="about_version">Version %1$s · build %2$d</string>
+
+    <!-- Compatibility screen -->
+    <string name="compat_note_1">JSch engine and SOCKS bridge over TCP.</string>
+    <string name="compat_name_direct">Direct connection</string>
+    <string name="compat_note_2">Strict TLS policy or TLS compatibility for SSH per profile.</string>
+    <string name="compat_note_3">Accepts a valid HTTP response or a direct SSH banner.</string>
+    <string name="compat_note_4">TLS with configurable SNI, followed by the payload and the SSH session.</string>
+    <string name="compat_note_5">Unauthenticated proxy implemented; authentication is on the roadmap.</string>
+    <string name="compat_note_6">Supports TLS, REALITY and XTLS Vision.</string>
+    <string name="compat_note_7">VMess encryption with optional TLS transport.</string>
+    <string name="compat_note_8">Strict TLS and mandatory SNI.</string>
+    <string name="compat_note_9">TCP and UDP without external plugins.</string>
+    <string name="compat_note_10">TCP only, with proxy certificate validation.</string>
+    <string name="compat_note_11">TCP only, with proxy certificate validation.</string>
+    <string name="compat_note_12">QUIC transport with TLS, obfuscation and port hopping.</string>
+    <string name="compat_note_13">TCP backend with a compatible DNSTT server.</string>
+    <string name="compat_note_14">MTU, DNS, routes and runtime classes are verified in Debug and Release/R8.</string>
+    <string name="compat_note_15">Rules are applied with VpnService.Builder and validated before the TUN.</string>
+    <string name="compat_title">Compatibility</string>
+    <string name="compat_subtitle">Verification status of each connection mode.</string>
+    <string name="compat_status_ci">Verified by CI</string>
+    <string name="compat_status_device">Device test pending</string>
+    <string name="compat_status_experimental">Experimental</string>
+    <string name="compat_status_missing">Not implemented</string>
+
+    <!-- Documentation screen -->
+    <string name="docs_title">Ghost Nexora VPN manual</string>
+    <string name="docs_methods">Available methods</string>
+    <string name="docs_methods_hint">See Compatibility for the transports of each method.</string>
+    <string name="docs_fields">Fields: %1$s</string>
+    <string name="docs_connection_title">Accepted connection</string>
+    <string name="docs_connection_body">The engine runs in a private VPN process. It starts the TUN in fail-closed mode, opens a single SSH/Xray session, verifies Internet through the active outbound and only then shows Connected. The log shows every stage in real time.</string>
+    <string name="docs_diagnostics_title">Diagnostics</string>
+    <string name="docs_diagnostics_body">Settings &gt; Connection engine runs independent tests without changing the phone\'s normal routes. Every failure includes a code and a fix. Export the report from Logs.</string>
+    <string name="docs_import_title">Import</string>
+    <string name="docs_import_body">Supports GNX4, GNX3, GNX2, legacy JSON, Xray JSON, vmess://, vless://, trojan://, hysteria2://, hy2://, ss:// and ssh:// profiles. Locked profiles show the creator HTML note but keep every parameter hidden.</string>
+    <string name="docs_v2ray_title">V2Ray / Xray editor</string>
+    <string name="docs_v2ray_body">Choose VLESS or VMess, the transport and the security (TLS or REALITY). Visible fields depend on the combination and the editor rejects those Xray does not accept. You can paste a link to fill in the form.</string>
+    <string name="docs_payload_title">Advanced payload</string>
+    <string name="docs_payload_body">Includes CONNECT, GET, POST, HEAD and WebSocket templates. Variables, visible CRLF, [split] and [delay=N] have strict limits and are validated before saving or sending.</string>
+    <string name="docs_routing_title">Apps through VPN</string>
+    <string name="docs_routing_body">You can route all apps, only a selection or exclude a selection. Include mode fails safely if the list is empty or the apps were uninstalled.</string>
+    <string name="docs_privacy_title">Privacy and security</string>
+    <string name="docs_privacy_body">Profiles encrypted with Android Keystore, authenticated GNX4/GNX3/GNX2, sanitized HTML/CSS notes, masked locked parameters, strict TLS or SNI compatibility per profile, SSH fingerprints and sanitized logs. No client APK is invulnerable on a device controlled by someone else.</string>
+    <string name="docs_test_title">Recommended test</string>
+    <string name="docs_test_body">1. Select a profile. 2. Run diagnostics. 3. Review the error code. 4. Connect. 5. Check upload and download. 6. Export the logs if it fails. Start with IPv4, MTU 1400 and automatic DNS.</string>
+    <string name="docs_repo_title">Full documentation</string>
+    <string name="docs_repo_body">The repository covers architecture, modes, SSH, payloads, Xray, DNS, split tunneling, security, formats, import, troubleshooting, test matrix, build, privacy, changelog and roadmap.</string>
+
+    <!-- Log console -->
+    <string name="console_events">Events: %1$d</string>
+    <string name="console_follow_on">Auto-scroll on</string>
+    <string name="console_follow_off">View paused</string>
+    <string name="console_follow">Follow the latest events</string>
+    <string name="console_empty_filter">No events for this filter.</string>
+    <string name="console_server_message">Server message</string>
+    <string name="console_server_badge">SERVER</string>
+    <string name="console_filter_summary">Summary</string>
+    <string name="console_filter_network">Network</string>
+
+    <!-- Log console -->
+    <string name="console_no_events">No events</string>
+    <string name="console_filter_ssh">SSH</string>
+    <string name="console_filter_tls">TLS</string>
+    <string name="console_filter_alerts">Alerts</string>
+
+    <!-- Update dialog -->
+    <string name="update_title">Verified update available</string>
+    <string name="update_installed">Installed</string>
+    <string name="update_available">Available</string>
+    <string name="update_new_release">New release</string>
+    <string name="update_explanation">The APK is downloaded from GitHub Releases, checked against release metadata, and verified as a newer build of this package before Android opens the installer.</string>
+    <string name="update_permission">Android requires one-time permission to install updates from this source.</string>
+    <string name="update_downloading_progress">Downloading: %1$d%%</string>
+    <string name="update_notes">Release notes</string>
+    <string name="update_allow">Allow installation</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_opening">Opening installer…</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_later">Remind me for the next release</string>
+
+    <!-- Payload editor -->
+    <string name="payload_editor_title">Advanced payload editor</string>
+    <string name="payload_editor_hint">Pick a template and edit it. [split] splits the write; [delay=500] waits between segments within safety limits.</string>
+    <string name="payload_editor_field">HTTP payload</string>
+    <string name="payload_editor_valid">Valid syntax · segments: %1$d · delay: %2$d ms</string>
+    <string name="payload_editor_preview">CRLF preview</string>
+
+    <!-- x -->
+
+    <!-- Settings messages -->
+    <string name="settings_msg_ip_mode">IP mode updated to %1$s</string>
+    <string name="settings_msg_mtu">TUN MTU updated to %1$d</string>
+    <string name="settings_msg_dns">DNS updated to %1$s</string>
+    <string name="settings_msg_dns_empty">Primary DNS cannot be empty</string>
+    <string name="settings_msg_dns_saved">Custom DNS saved</string>
+    <string name="settings_msg_reconnect">Reconnect limit updated</string>
+    <string name="settings_msg_select_profile">Select or connect a profile before running diagnostics</string>
+    <string name="settings_msg_locked_diag">Standalone diagnostics are disabled for locked configurations</string>
+    <string name="settings_msg_diag_ok">Diagnostics passed</string>
+    <string name="settings_msg_diag_fail">Diagnostics found a connection problem</string>
+    <string name="settings_msg_limit">Limit updated to %1$d</string>
+    <string name="settings_msg_logs_deleted">Logs deleted</string>
+    <string name="settings_msg_ssh_cleared">Trusted SSH fingerprints removed</string>
+    <string name="settings_msg_ssh_clear_failed">Could not clear the trusted SSH store</string>
+
+    <!-- Logs messages -->
+    <string name="logs_msg_exported">Diagnostics exported</string>
+    <string name="logs_msg_export_failed">Export failed: %1$s</string>
+
+    <!-- App routing messages -->
+    <string name="routing_msg_load_failed">Could not read the app list</string>
+    <string name="routing_msg_mode">App mode updated. It applies to the next connection.</string>
+    <string name="routing_msg_saved">Selection saved. It applies to the next connection.</string>
+    <string name="routing_msg_cleared">Selection cleared</string>
+
+    <!-- Import messages -->
+    <string name="import_source_text">Text</string>
+    <string name="import_msg_valid_duplicates">Valid configuration · possible duplicates when merging: %1$d</string>
+    <string name="import_msg_valid">Valid configuration, ready to import</string>
+    <string name="import_msg_unexpected">Unexpected error: %1$s</string>
+
+    <!-- Dashboard messages -->
+    <string name="dashboard_msg_select_profile">Select a profile first</string>
+    <string name="dashboard_msg_permission">VPN permission is required to connect</string>
+    <string name="dashboard_msg_wait">Wait a moment before connecting again</string>
+
+    <!-- Profile messages -->
+    <string name="profiles_msg_selected">Profile selected</string>
+    <string name="profiles_msg_unfavorite">Removed from favorites</string>
+    <string name="profiles_msg_favorite">Added to favorites</string>
+    <string name="profiles_msg_locked_duplicate">A locked configuration cannot be duplicated</string>
+    <string name="profiles_msg_duplicated">Profile duplicated as «%1$s»</string>
+    <string name="profiles_msg_locked_export">The creator locked editing and re-exporting</string>
+    <string name="profiles_msg_password_short">The password must have at least 10 characters</string>
+    <string name="profiles_msg_save_failed">Could not save the GNX4 file</string>
+    <string name="profiles_msg_saved">Single GNX4 configuration saved</string>
+    <string name="profiles_msg_create_failed">Could not create the GNX4 configuration</string>
+
+    <!-- History messages -->
+    <string name="history_all_profiles">All profiles</string>
+    <string name="history_deleted_profile">Deleted profile</string>
+
+    <!-- Editor validation -->
+    <string name="xray_err_trojan_security">Trojan requires TLS or REALITY</string>
+    <string name="xray_err_vless_plain">VLESS without protocol encryption requires TLS or REALITY</string>
+    <string name="xray_err_reality_transport">REALITY only works with TCP, XHTTP or gRPC</string>
+    <string name="xray_err_reality_sni">REALITY requires the SNI (serverName) of the destination site</string>
+    <string name="xray_err_reality_key">REALITY requires the public key (pbk)</string>
+    <string name="xray_err_reality_key_format">The REALITY public key has an invalid format</string>
+    <string name="xray_err_short_id">The Short ID must be hexadecimal with an even length (maximum 16)</string>
+    <string name="xray_err_vision">XTLS Vision only works with VLESS over TCP with TLS or REALITY</string>
+    <string name="xray_err_grpc_service">gRPC requires the service name</string>
+    <string name="hy2_err_obfs">Salamander obfuscation requires a password</string>
+    <string name="hy2_err_up">Upload must be a number in Mbps</string>
+    <string name="hy2_err_down">Download must be a number in Mbps</string>
+    <string name="hy2_err_ports">Invalid port list (example: 20000-30000,443)</string>
+    <string name="hy2_err_interval">The hop interval must be at least 5 seconds (example: 30 or 20-40)</string>
+    <string name="editor_err_not_found">Profile not found</string>
+    <string name="editor_err_locked_view">The creator locked editing and viewing of this configuration</string>
+    <string name="editor_err_link">The text does not contain a compatible link or JSON</string>
+    <string name="editor_msg_link_loaded">Configuration loaded from the link</string>
+    <string name="editor_err_name">The name is required</string>
+    <string name="editor_err_host">The server is required</string>
+    <string name="editor_err_host_invalid">Invalid server (domain, IPv4 or IPv6)</string>
+    <string name="editor_err_port">Invalid port (1–65535)</string>
+    <string name="editor_err_dnstt">Enter a valid DNSTT JSON profile</string>
+    <string name="editor_err_proxy_user">Enter the proxy user</string>
+    <string name="editor_err_ssh_user">The SSH user is required</string>
+    <string name="editor_err_ssh_password">The SSH password is required</string>
+    <string name="editor_err_uuid">V2Ray requires the user UUID</string>
+    <string name="editor_err_uuid_format">The ID must be a UUID or a 1 to 30 character text</string>
+    <string name="editor_err_shadowsocks">Shadowsocks requires a valid cipher and a compatible password or key</string>
+    <string name="editor_err_trojan_password">Trojan requires a password</string>
+    <string name="editor_err_hy2_auth">Hysteria2 requires a password or auth</string>
+    <string name="editor_err_tls_ip_sni">With TLS and an IP server you must set the certificate SNI</string>
+    <string name="editor_err_sni">The selected mode requires an SNI</string>
+    <string name="editor_err_proxy">The selected mode requires a proxy</string>
+    <string name="editor_err_proxy_port">The proxy port is required</string>
+    <string name="editor_err_proxy_port_invalid">Invalid proxy port</string>
+    <string name="editor_err_locked_edit">Locked configurations cannot be edited</string>
+    <string name="editor_err_save">Could not save the profile</string>
+
+    <!-- Floating control -->
+    <string name="floating_notification_title">Floating control active</string>
+    <string name="floating_notification_text">Tap to open Ghost Nexora VPN</string>
 </resources>
