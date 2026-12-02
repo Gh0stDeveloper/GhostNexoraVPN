@@ -836,4 +836,53 @@
     <string name="openvpn_transport_section_hint">Optional. For OpenVPN servers over TCP.</string>
     <string name="openvpn_transport_switch">Connect through a proxy or payload</string>
     <string name="openvpn_transport_switch_hint">Replaces the proxy of the .ovpn file, if any.</string>
+
+    <!-- Caducidad de archivos -->
+    <string name="nxt_time_unavailable">This file expires and the current date could not be verified. Connect to the Internet and try again.</string>
+    <string name="nxt_expired">The file expired on %1$s and can no longer be imported.</string>
+    <string name="vpn_expiry_time_unavailable">The profile expires and the current date could not be verified. Check your Internet connection.</string>
+    <string name="vpn_profile_expired">The profile expired on %1$s.</string>
+    <string name="export_expiry">Expiry date</string>
+    <string name="export_expiry_desc">The file can no longer be imported or connect after the chosen date.</string>
+    <string name="export_expiry_at">Expires on %1$s</string>
+    <string name="export_expiry_custom">Custom</string>
+    <string name="export_expiry_pick">Choose date and time</string>
+    <string name="export_expiry_time">Expiry time</string>
+    <string name="export_expiry_note">The date is checked against the real Internet time, not the phone clock.</string>
+    <string name="export_expiry_past">The expiry date must be later than the current time.</string>
+    <string name="profiles_badge_expired">Expired</string>
+    <string name="profiles_badge_expires">Expires %1$s</string>
+    <string name="btn_next">Next</string>
+    <string name="btn_accept">OK</string>
+    <plurals name="export_expiry_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
+    <!-- Generador de payload -->
+    <string name="payload_generator_open">Generate payload</string>
+    <string name="payload_generator_title">Generate payload</string>
+    <string name="payload_generator_hint">Choose the method, injection type and headers. The result can be edited afterwards.</string>
+    <string name="payload_generator_method">Method</string>
+    <string name="payload_generator_injection">Injection type</string>
+    <string name="payload_generator_bug_host">Allowed host (bug host)</string>
+    <string name="payload_generator_bug_host_hint">Domain your carrier lets through. Empty uses the server host.</string>
+    <string name="payload_generator_version">HTTP version</string>
+    <string name="payload_generator_headers">Headers</string>
+    <string name="payload_generator_apply">Use payload</string>
+    <string name="payload_injection_normal">Normal</string>
+    <string name="payload_injection_front_query">Front query</string>
+    <string name="payload_injection_back_query">Back query</string>
+    <string name="payload_injection_front_inject">Front inject</string>
+    <string name="payload_injection_back_inject">Back inject</string>
+    <string name="payload_injection_split">Split</string>
+    <string name="payload_injection_normal_hint">A single request; the allowed host goes in the headers.</string>
+    <string name="payload_injection_front_query_hint">The allowed host goes before the server: bug@server.</string>
+    <string name="payload_injection_back_query_hint">The allowed host goes after the server: server@bug.</string>
+    <string name="payload_injection_front_inject_hint">First a request to the allowed host, then the tunnel request.</string>
+    <string name="payload_injection_back_inject_hint">First the tunnel request, then the request to the allowed host.</string>
+    <string name="payload_injection_split_hint">Like front inject, but sent in two separate parts.</string>
+
+    <!-- Menú lateral -->
+    <string name="drawer_version">Version %1$s</string>
 </resources>

@@ -13,14 +13,14 @@ import com.ghostnexora.vpn.data.model.VpnProfile
 /**
  * Base de datos Room principal de Ghost Nexora VPN.
  *
- * Versión: 6
+ * Versión: 7
  * Entidades: VpnProfile, LogEntry
  *
  * Patrón Singleton para evitar múltiples instancias concurrentes.
  */
 @Database(
     entities = [VpnProfile::class, LogEntry::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -47,7 +47,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 // The UI reads logs in the main process while GhostVpnService
                 // writes them from :vpn. This keeps Flow observers live across
                 // that process boundary.
@@ -94,6 +94,13 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE vpn_profiles ADD COLUMN transport_payload TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Añade la fecha de caducidad de los perfiles importados de archivos que caducan. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vpn_profiles ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

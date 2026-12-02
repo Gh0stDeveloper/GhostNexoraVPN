@@ -149,6 +149,7 @@ class ProfileListViewModel @Inject constructor(
                 exportPasswordConfirmation = "",
                 exportLockDevice = false,
                 exportDeviceId = "",
+                exportExpiresAt = 0L,
                 exportFileName = profile.name.trim(),
                 exportNoteHtml = profile.displayNoteHtml,
                 exportError = null
@@ -211,6 +212,10 @@ class ProfileListViewModel @Inject constructor(
         _uiState.update { it.copy(exportDeviceId = DeviceIdentity.id(context), exportError = null) }
     }
 
+    fun setExportExpiry(epochMillis: Long) {
+        _uiState.update { it.copy(exportExpiresAt = epochMillis, exportError = null) }
+    }
+
     fun setExportNoteHtml(value: String) {
         _uiState.update { it.copy(exportNoteHtml = value.take(64 * 1024), exportError = null) }
     }
@@ -227,6 +232,10 @@ class ProfileListViewModel @Inject constructor(
             _uiState.update { it.copy(exportError = context.getString(R.string.nxt_invalid_device)) }
             return
         }
+        if (state.exportExpiresAt in 1..System.currentTimeMillis() + 60_000L) {
+            _uiState.update { it.copy(exportError = context.getString(R.string.export_expiry_past)) }
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(exportInProgress = true, exportError = null) }
@@ -238,7 +247,8 @@ class ProfileListViewModel @Inject constructor(
                     locked = state.exportLocked,
                     noteHtml = state.exportNoteHtml,
                     password = password,
-                    deviceId = state.exportDeviceId.takeIf { state.exportLockDevice }
+                    deviceId = state.exportDeviceId.takeIf { state.exportLockDevice },
+                    expiresAtMillis = state.exportExpiresAt
                 )
                 if (share) {
                     val file = jsonManager.exportIndividualToCache(profile, options, state.exportFileName)
@@ -301,6 +311,8 @@ data class ProfileListUiState(
     val exportPasswordConfirmation: String = "",
     val exportLockDevice: Boolean = false,
     val exportDeviceId: String = "",
+    /** Expiry of the exported file in epoch milliseconds; 0 = never. */
+    val exportExpiresAt: Long = 0L,
     val exportFileName: String = "",
     val exportNoteHtml: String = "",
     val exportInProgress: Boolean = false,

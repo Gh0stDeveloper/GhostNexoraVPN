@@ -172,7 +172,6 @@ object ProtocolLinkParser {
             ),
             proxy = ProxyConfig(),
             tagsRaw = "vmess,v2ray",
-            notes = "Importado desde vmess://",
             enabled = true
         )
     }
@@ -226,7 +225,6 @@ object ProtocolLinkParser {
             ),
             proxy = ProxyConfig(),
             tagsRaw = "vless,v2ray",
-            notes = "Importado desde vless://",
             enabled = true
         )
     }
@@ -275,7 +273,6 @@ object ProtocolLinkParser {
             ),
             proxy = ProxyConfig(),
             tagsRaw = "trojan",
-            notes = "Importado desde trojan://",
             enabled = true
         )
     }
@@ -312,7 +309,6 @@ object ProtocolLinkParser {
             ),
             proxy = ProxyConfig(),
             tagsRaw = "hysteria2,udp",
-            notes = "Importado desde ${uri.scheme}://",
             enabled = true
         )
     }
@@ -379,7 +375,6 @@ object ProtocolLinkParser {
             udpgw = query["udpgw"].orEmpty().trim(),
             proxy = ProxyConfig(proxyHost, proxyPort, proxyType),
             tagsRaw = "ssh,imported",
-            notes = "Importado desde ssh://",
             enabled = true
         )
     }
@@ -489,7 +484,6 @@ object ProtocolLinkParser {
                 *streamOptions.entries.map { it.key to it.value }.toTypedArray()
             ),
             tagsRaw = "$protocol,v2ray,xray-json",
-            notes = "Importado desde configuración JSON Xray",
             enabled = true
         )
     }
@@ -518,7 +512,6 @@ object ProtocolLinkParser {
             sni = options["sni"].orEmpty().ifBlank { host },
             payload = optionsString(*options.entries.map { it.key to it.value }.toTypedArray()),
             tagsRaw = "trojan,xray-json",
-            notes = "Importado desde configuración JSON Xray",
             enabled = true
         )
     }
@@ -576,7 +569,6 @@ object ProtocolLinkParser {
             sni = options["sni"].orEmpty().ifBlank { host },
             payload = optionsString(*options.entries.map { it.key to it.value }.toTypedArray()),
             tagsRaw = "hysteria2,udp,xray-json",
-            notes = "Importado desde configuración JSON Xray",
             enabled = true
         )
     }

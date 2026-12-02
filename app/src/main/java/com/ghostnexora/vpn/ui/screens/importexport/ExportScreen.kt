@@ -286,6 +286,11 @@ fun ExportScreen(
                                 Text(stringResource(R.string.export_device_use_this), color = BrandCyan)
                             }
                         }
+                        com.ghostnexora.vpn.ui.components.ExpirySelector(
+                            expiresAt = state.expiresAt,
+                            onChange = viewModel::setExportExpiry,
+                            enabled = !state.isLoading
+                        )
                     }
                 }
 

@@ -75,7 +75,8 @@ class CreateEditViewModel @Inject constructor(
                     name = profile.name,
                     tags = profile.tagsRaw,
                     noteHtml = profile.displayNoteHtml,
-                    enabled = profile.enabled
+                    enabled = profile.enabled,
+                    expiresAt = profile.expiresAt
                 )
             }
         }
@@ -340,6 +341,8 @@ class CreateEditViewModel @Inject constructor(
                 payload = payload,
                 udpgw = if (mode.isSsh) s.udpgw.trim() else "",
                 transportPayload = if (mode == ConnectionMode.OPENVPN) s.transportPayload.trim() else "",
+                // Editing never removes the expiry inherited from an imported file.
+                expiresAt = s.expiresAt,
                 proxy = ProxyConfig(
                     host = s.proxyHost.trim(),
                     port = s.proxyPort.toIntOrNull() ?: 0,
@@ -454,6 +457,7 @@ data class CreateEditUiState(
     val wireGuard: WireGuardOptions = WireGuardOptions(),
     val udpgw: String = "",
     val transportPayload: String = "",
+    val expiresAt: Long = 0L,
     val tags: String = "",
     val noteHtml: String = "",
     val enabled: Boolean = true,

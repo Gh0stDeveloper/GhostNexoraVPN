@@ -191,6 +191,7 @@ fun ProfileListScreen(
             onLockDeviceChange = viewModel::setExportLockDevice,
             onDeviceIdChange = viewModel::setExportDeviceId,
             onUseThisDevice = viewModel::useThisDeviceForExport,
+            onExpiryChange = viewModel::setExportExpiry,
             onNoteChange = viewModel::setExportNoteHtml,
             onSave = { viewModel.exportIndividual(share = false) },
             onShare = { viewModel.exportIndividual(share = true) }
@@ -428,6 +429,15 @@ private fun ProfileItem(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (profile.isLocked) ProfileBadge(stringResource(R.string.profiles_badge_locked), NeonAmber)
+            if (profile.expiresAt > 0) {
+                val expired = System.currentTimeMillis() >= profile.expiresAt
+                ProfileBadge(
+                    if (expired) stringResource(R.string.profiles_badge_expired)
+                    else stringResource(R.string.profiles_badge_expires,
+                        com.ghostnexora.vpn.ui.components.formatExpiry(profile.expiresAt)),
+                    if (expired) com.ghostnexora.vpn.ui.theme.Danger else NeonAmber
+                )
+            }
             ProfileBadge(summary.protocol, if (isActive) OnPrimaryContainer else OnSecondaryContainer)
             summary.transport.takeIf(String::isNotBlank)?.let { ProfileBadge(it, BrandViolet) }
             summary.security.takeIf(String::isNotBlank)?.let { ProfileBadge(it, NeonGreen) }
@@ -498,6 +508,7 @@ private fun IndividualExportDialog(
     onLockDeviceChange: (Boolean) -> Unit,
     onDeviceIdChange: (String) -> Unit,
     onUseThisDevice: () -> Unit,
+    onExpiryChange: (Long) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit
@@ -621,6 +632,11 @@ private fun IndividualExportDialog(
                         Text(stringResource(R.string.export_device_use_this), color = BrandCyan)
                     }
                 }
+                com.ghostnexora.vpn.ui.components.ExpirySelector(
+                    expiresAt = state.exportExpiresAt,
+                    onChange = onExpiryChange,
+                    enabled = !state.exportInProgress
+                )
 
                 OutlinedTextField(
                     value = state.exportNoteHtml,

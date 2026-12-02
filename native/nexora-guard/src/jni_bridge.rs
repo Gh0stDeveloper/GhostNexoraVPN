@@ -6,7 +6,7 @@
 
 use crate::{inspect, open, seal, GuardError};
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jbyteArray, jint};
+use jni::sys::{jbyteArray, jint, jlong};
 use jni::JNIEnv;
 use zeroize::Zeroizing;
 
@@ -46,13 +46,15 @@ pub extern "system" fn Java_com_ghostnexora_vpn_security_NexoraGuard_nativeSeal<
     input: JByteArray<'local>,
     password: JByteArray<'local>,
     device_id: JString<'local>,
+    expires_at: jlong,
 ) -> jbyteArray {
     let Some(plaintext) = read_bytes(&mut env, &input) else {
         return status_result(&mut env, Err(GuardError::InvalidInput));
     };
     let password = read_bytes(&mut env, &password);
     let device = read_string(&mut env, &device_id);
-    let sealed = seal(plaintext.as_slice(), password.as_deref().map(Vec::as_slice), device.as_deref());
+    let expiry = if expires_at > 0 { Some(expires_at as u64) } else { None };
+    let sealed = seal(plaintext.as_slice(), password.as_deref().map(Vec::as_slice), device.as_deref(), expiry);
     match sealed {
         Ok(bytes) => status_result(&mut env, Ok(&bytes)),
         Err(error) => status_result(&mut env, Err(error)),
@@ -66,13 +68,15 @@ pub extern "system" fn Java_com_ghostnexora_vpn_security_NexoraGuard_nativeOpen<
     input: JByteArray<'local>,
     password: JByteArray<'local>,
     device_id: JString<'local>,
+    now: jlong,
 ) -> jbyteArray {
     let Some(data) = read_bytes(&mut env, &input) else {
         return status_result(&mut env, Err(GuardError::Format));
     };
     let password = read_bytes(&mut env, &password);
     let device = read_string(&mut env, &device_id);
-    match open(data.as_slice(), password.as_deref().map(Vec::as_slice), device.as_deref()) {
+    let now = if now > 0 { now as u64 } else { 0 };
+    match open(data.as_slice(), password.as_deref().map(Vec::as_slice), device.as_deref(), now) {
         Ok(plaintext) => status_result(&mut env, Ok(plaintext.as_slice())),
         Err(error) => status_result(&mut env, Err(error)),
     }
@@ -89,4 +93,21 @@ pub extern "system" fn Java_com_ghostnexora_vpn_security_NexoraGuard_nativeInspe
         return -1;
     };
     inspect(data.as_slice()).map(|header| jint::from(header.flags)).unwrap_or(-1)
+}
+
+/// Returns the expiry of an NXT1 file in Unix seconds, 0 when it has none and
+/// -1 when it is not an NXT1 file.
+#[no_mangle]
+pub extern "system" fn Java_com_ghostnexora_vpn_security_NexoraGuard_nativeExpiry<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    input: JByteArray<'local>,
+) -> jlong {
+    let Some(data) = read_bytes(&mut env, &input) else {
+        return -1;
+    };
+    match inspect(data.as_slice()) {
+        Ok(header) => header.expires_at.map_or(0, |value| value.min(i64::MAX as u64) as jlong),
+        Err(_) => -1,
+    }
 }

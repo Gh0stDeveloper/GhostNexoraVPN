@@ -29,6 +29,8 @@ import androidx.core.content.ContextCompat;
 import com.ghostnexora.vpn.util.PhysicalNetworkLabel;
 import com.ghostnexora.vpn.BuildConfig;
 import com.ghostnexora.vpn.GhostNexoraApp;
+import com.ghostnexora.vpn.R;
+import com.ghostnexora.vpn.security.TrustedClock;
 import com.ghostnexora.vpn.core.VpnRuntimeStateStore;
 import com.ghostnexora.vpn.data.model.AppRoutingMode;
 import com.ghostnexora.vpn.data.model.AppRoutingPreferences;
@@ -336,6 +338,7 @@ public final class GhostVpnService extends VpnService {
 
         try {
             validateProfile(profile);
+            requireNotExpired(profile);
             ensurePhysicalNetwork();
             NetworkPreferences preferences = repositoryBridge.networkPreferences();
             AppRoutingPreferences appRouting = repositoryBridge.appRoutingPreferences();
@@ -795,6 +798,19 @@ public final class GhostVpnService extends VpnService {
                     instanceof VpnConnectionState.Connected)) {
                 return;
             }
+            long expiresAt = profile.getExpiresAt();
+            if (expiresAt > 0L) {
+                long now = TrustedClock.INSTANCE.nowMillis();
+                if (now > 0L && now >= expiresAt) {
+                    String message = expiredMessage(expiresAt);
+                    log(LogLevel.ERROR, message, profile.getId(), "VPN");
+                    submit(() -> {
+                        handleDisconnect();
+                        publishState(new VpnConnectionState.Error(message, profile.getName()));
+                    });
+                    return;
+                }
+            }
             if (!tunnelManager.isAlive(tunnelRuntime)) {
                 log(LogLevel.WARNING, "El transporte dejó de responder [HEALTH-TRANSPORT]",
                         profile.getId(), "CORE");
@@ -903,6 +919,28 @@ public final class GhostVpnService extends VpnService {
                 throw new IllegalArgumentException("El método seleccionado requiere un proxy válido");
             }
         }
+    }
+
+    /**
+     * Profiles imported from an expiring file stop working at their expiry,
+     * measured with the trusted network time, not the phone clock.
+     */
+    private void requireNotExpired(VpnProfile profile) {
+        long expiresAt = profile.getExpiresAt();
+        if (expiresAt <= 0L) return;
+        long now = TrustedClock.INSTANCE.nowMillis();
+        if (now <= 0L) {
+            throw new IllegalStateException(getString(R.string.vpn_expiry_time_unavailable));
+        }
+        if (now >= expiresAt) {
+            throw new IllegalStateException(expiredMessage(expiresAt));
+        }
+    }
+
+    private String expiredMessage(long expiresAt) {
+        return getString(R.string.vpn_profile_expired,
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                        .format(new java.util.Date(expiresAt)));
     }
 
     private void ensurePhysicalNetwork() {

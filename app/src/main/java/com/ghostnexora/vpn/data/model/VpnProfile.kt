@@ -65,6 +65,14 @@ data class VpnProfile(
     @ColumnInfo(name = "transport_payload", defaultValue = "''")
     val transportPayload: String = "",
 
+    /**
+     * Fecha de caducidad (epoch ms) heredada del archivo .nxt importado; 0 si
+     * no caduca. Se verifica con [com.ghostnexora.vpn.security.TrustedClock]
+     * antes de conectar.
+     */
+    @ColumnInfo(name = "expires_at", defaultValue = "0")
+    val expiresAt: Long = 0L,
+
     // Proxy embebido (proxy_host, proxy_port, proxy_type)
     @Embedded
     val proxy: ProxyConfig = ProxyConfig(),
@@ -149,7 +157,8 @@ data class VpnProfile(
     /** Nota enriquecida nueva, con compatibilidad para notas de texto antiguas. */
     val displayNoteHtml: String
         get() = noteHtml.ifBlank {
-            notes
+            // Older versions stored an automatic "imported from" text as the note.
+            notes.takeUnless { it.startsWith(LEGACY_IMPORT_NOTE) }.orEmpty()
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
@@ -160,6 +169,8 @@ data class VpnProfile(
         }
 
     companion object {
+        private const val LEGACY_IMPORT_NOTE = "Importado desde "
+
         /** Crea un perfil vacío listo para edición */
         fun empty() = VpnProfile(
             id = UUID.randomUUID().toString(),

@@ -280,6 +280,10 @@ class ImportExportViewModel @Inject constructor(
         _exportState.update { it.copy(deviceId = DeviceIdentity.id(context), error = null) }
     }
 
+    fun setExportExpiry(epochMillis: Long) {
+        _exportState.update { it.copy(expiresAt = epochMillis, error = null) }
+    }
+
     fun exportSelected(allProfiles: List<VpnProfile>) = export(
         allProfiles,
         savedPath = "$exportLocation/${exportFileName()}"
@@ -307,10 +311,15 @@ class ImportExportViewModel @Inject constructor(
             _exportState.update { it.copy(error = context.getString(R.string.nxt_invalid_device)) }
             return
         }
+        if (state.expiresAt in 1..System.currentTimeMillis() + 60_000L) {
+            _exportState.update { it.copy(error = context.getString(R.string.export_expiry_past)) }
+            return
+        }
         val password = state.password.takeIf { state.usePassword }?.toCharArray()
         val options = BundleExportOptions(
             password = password,
-            deviceId = state.deviceId.takeIf { state.lockDevice }
+            deviceId = state.deviceId.takeIf { state.lockDevice },
+            expiresAtMillis = state.expiresAt
         )
         _exportState.update { it.copy(isLoading = true, error = null, savedPath = savedPath) }
         viewModelScope.launch {
@@ -393,6 +402,8 @@ data class ExportUiState(
     val usePassword: Boolean = false,
     val lockDevice: Boolean = false,
     val deviceId: String = "",
+    /** Expiry of the exported file in epoch milliseconds; 0 = never. */
+    val expiresAt: Long = 0L,
     val fileName: String = JsonManager.DEFAULT_FILE_NAME,
     val password: String = "",
     val passwordConfirmation: String = "",

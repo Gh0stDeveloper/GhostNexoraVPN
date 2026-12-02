@@ -79,8 +79,6 @@ class DataStoreManager @Inject constructor(
         val SHOW_FLOATING_HINT = booleanPreferencesKey("show_floating_hint")
         val LOGS_MAX_ENTRIES = intPreferencesKey("logs_max_entries")
         val FIRST_LAUNCH = booleanPreferencesKey("first_launch")
-        val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
-        val DISMISSED_UPDATE_IDENTITY = stringPreferencesKey("dismissed_update_identity")
         val IP_MODE = stringPreferencesKey("network_ip_mode")
         val TUN_MTU = intPreferencesKey("network_tun_mtu")
         val VPN_DNS_ENABLED = booleanPreferencesKey("vpn_dns_enabled")
@@ -101,8 +99,6 @@ class DataStoreManager @Inject constructor(
     val showFloatingHint: Flow<Boolean> = dataStore.data.safeCatch().map { it[SHOW_FLOATING_HINT] ?: true }
     val logsMaxEntries: Flow<Int> = dataStore.data.safeCatch().map { it[LOGS_MAX_ENTRIES] ?: 500 }
     val isFirstLaunch: Flow<Boolean> = dataStore.data.safeCatch().map { it[FIRST_LAUNCH] ?: true }
-    val lastUpdateCheckAt: Flow<Long> = dataStore.data.safeCatch().map { it[LAST_UPDATE_CHECK_AT] ?: 0L }
-    val dismissedUpdateIdentity: Flow<String> = dataStore.data.safeCatch().map { it[DISMISSED_UPDATE_IDENTITY].orEmpty() }
     val networkPreferences: Flow<NetworkPreferences> = dataStore.data.safeCatch().map { values ->
         NetworkPreferences(
             ipMode = IpMode.fromId(values[IP_MODE]),
@@ -132,10 +128,6 @@ class DataStoreManager @Inject constructor(
     suspend fun setShowFloatingHint(show: Boolean) = edit { it[SHOW_FLOATING_HINT] = show }
     suspend fun setLogsMaxEntries(max: Int) = edit { it[LOGS_MAX_ENTRIES] = max }
     suspend fun setFirstLaunchDone() = edit { it[FIRST_LAUNCH] = false }
-    suspend fun setLastUpdateCheckAt(value: Long) = edit { it[LAST_UPDATE_CHECK_AT] = value }
-    suspend fun setDismissedUpdateIdentity(value: String) = edit {
-        if (value.isBlank()) it.remove(DISMISSED_UPDATE_IDENTITY) else it[DISMISSED_UPDATE_IDENTITY] = value
-    }
     suspend fun setIpMode(value: IpMode) = edit { it[IP_MODE] = value.id }
     suspend fun setTunMtu(value: Int) = edit {
         it[TUN_MTU] = value.coerceIn(NetworkPreferences.MIN_MTU, NetworkPreferences.MAX_MTU)

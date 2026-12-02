@@ -859,4 +859,54 @@
     <string name="openvpn_transport_section_hint">Opcional. Para servidores OpenVPN por TCP.</string>
     <string name="openvpn_transport_switch">Conectar a través de proxy o payload</string>
     <string name="openvpn_transport_switch_hint">Reemplaza el proxy del archivo .ovpn si lo tiene.</string>
+
+    <!-- Caducidad de archivos -->
+    <string name="nxt_time_unavailable">Este archivo caduca y no se pudo verificar la fecha actual. Conéctate a Internet e inténtalo de nuevo.</string>
+    <string name="nxt_expired">El archivo caducó el %1$s y ya no se puede importar.</string>
+    <string name="vpn_expiry_time_unavailable">El perfil caduca y no se pudo verificar la fecha actual. Comprueba tu conexión a Internet.</string>
+    <string name="vpn_profile_expired">El perfil caducó el %1$s.</string>
+    <string name="export_expiry">Fecha de caducidad</string>
+    <string name="export_expiry_desc">El archivo deja de importarse y de conectar después de la fecha elegida.</string>
+    <string name="export_expiry_at">Caduca el %1$s</string>
+    <string name="export_expiry_custom">Personalizada</string>
+    <string name="export_expiry_pick">Elegir fecha y hora</string>
+    <string name="export_expiry_time">Hora de caducidad</string>
+    <string name="export_expiry_note">La fecha se verifica con la hora real de Internet, no con el reloj del teléfono.</string>
+    <string name="export_expiry_past">La fecha de caducidad debe ser posterior a la hora actual.</string>
+    <string name="profiles_badge_expired">Caducado</string>
+    <string name="profiles_badge_expires">Caduca %1$s</string>
+    <string name="btn_next">Siguiente</string>
+    <string name="btn_accept">Aceptar</string>
+    <plurals name="export_expiry_days">
+        <item quantity="one">%d día</item>
+        <item quantity="many">%d días</item>
+        <item quantity="other">%d días</item>
+    </plurals>
+
+    <!-- Generador de payload -->
+    <string name="payload_generator_open">Generar payload</string>
+    <string name="payload_generator_title">Generar payload</string>
+    <string name="payload_generator_hint">Elige el método, el tipo de inyección y las cabeceras. El resultado se puede editar después.</string>
+    <string name="payload_generator_method">Método</string>
+    <string name="payload_generator_injection">Tipo de inyección</string>
+    <string name="payload_generator_bug_host">Host permitido (bug host)</string>
+    <string name="payload_generator_bug_host_hint">Dominio que tu operador deja pasar. Vacío usa el host del servidor.</string>
+    <string name="payload_generator_version">Versión HTTP</string>
+    <string name="payload_generator_headers">Cabeceras</string>
+    <string name="payload_generator_apply">Usar payload</string>
+    <string name="payload_injection_normal">Normal</string>
+    <string name="payload_injection_front_query">Front query</string>
+    <string name="payload_injection_back_query">Back query</string>
+    <string name="payload_injection_front_inject">Front inject</string>
+    <string name="payload_injection_back_inject">Back inject</string>
+    <string name="payload_injection_split">Split</string>
+    <string name="payload_injection_normal_hint">Una sola petición; el host permitido va en las cabeceras.</string>
+    <string name="payload_injection_front_query_hint">El host permitido va antes del servidor: bug@servidor.</string>
+    <string name="payload_injection_back_query_hint">El host permitido va después del servidor: servidor@bug.</string>
+    <string name="payload_injection_front_inject_hint">Primero una petición al host permitido y luego la del túnel.</string>
+    <string name="payload_injection_back_inject_hint">Primero la petición del túnel y luego la del host permitido.</string>
+    <string name="payload_injection_split_hint">Como front inject, pero enviado en dos partes separadas.</string>
+
+    <!-- Menú lateral -->
+    <string name="drawer_version">Versión %1$s</string>
 </resources>

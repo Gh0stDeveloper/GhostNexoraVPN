@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Widgets
@@ -129,7 +128,6 @@ import com.ghostnexora.vpn.util.PermissionHelper
 fun SettingsScreen(
     onOpenMenu: () -> Unit = {},
     onOpenLanguage: () -> Unit = {},
-    onCheckUpdates: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -414,21 +412,6 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_logs_clear),
                     icon = Icons.Outlined.DeleteSweep,
                     onClick = { showClearLogs = true }
-                )
-            }
-
-            SettingsSection(stringResource(R.string.settings_section_updates), Icons.Outlined.SystemUpdate) {
-                InfoRow(stringResource(R.string.settings_installed_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                Text(
-                    stringResource(R.string.settings_updates_note),
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
-                )
-                GhostButton(
-                    text = stringResource(R.string.settings_check_updates),
-                    onClick = onCheckUpdates,
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
 

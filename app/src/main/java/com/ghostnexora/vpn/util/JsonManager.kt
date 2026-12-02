@@ -23,6 +23,7 @@ import com.ghostnexora.vpn.security.HtmlNoteSanitizer
 import com.ghostnexora.vpn.security.LockedProfileVault
 import com.ghostnexora.vpn.security.NativeGuard
 import com.ghostnexora.vpn.security.NexoraGuard
+import com.ghostnexora.vpn.security.TrustedClock
 import com.ghostnexora.vpn.security.NexoraGuardException
 import com.ghostnexora.vpn.security.SecureConfigCodec
 import com.ghostnexora.vpn.security.SecureConfigException
@@ -172,8 +173,19 @@ class JsonManager @Inject constructor(
         if (flags >= 0 && flags and NexoraGuard.FLAG_PASSWORD != 0 && (passphrase == null || passphrase.isEmpty())) {
             return ImportResult.PasswordRequired(context.getString(R.string.nxt_password_required))
         }
+        // The expiry is read from the authenticated header and checked against the
+        // trusted time before anything is decrypted.
+        val expiresAt = NexoraGuard.expiryMillis(bytes)
+        var trustedNow = 0L
+        if (expiresAt > 0) {
+            trustedNow = TrustedClock.nowMillis()
+            if (trustedNow <= 0) return ImportResult.Error(context.getString(R.string.nxt_time_unavailable))
+            if (trustedNow >= expiresAt) {
+                return ImportResult.Error(context.getString(R.string.nxt_expired, formatDateTime(expiresAt)))
+            }
+        }
         val plaintext = try {
-            NexoraGuard.open(bytes, passphrase, DeviceIdentity.id(context))
+            NexoraGuard.open(bytes, passphrase, DeviceIdentity.id(context), trustedNow)
         } catch (error: NexoraGuardException) {
             return when (error.code) {
                 NexoraGuardException.PASSWORD_REQUIRED ->
@@ -184,11 +196,19 @@ class JsonManager @Inject constructor(
                     ImportResult.Error(context.getString(R.string.nxt_device_mismatch))
                 NexoraGuardException.UNAVAILABLE ->
                     ImportResult.Error(context.getString(R.string.nxt_unavailable))
+                NexoraGuardException.EXPIRED ->
+                    ImportResult.Error(context.getString(R.string.nxt_expired, formatDateTime(expiresAt)))
+                NexoraGuardException.TIME_UNAVAILABLE ->
+                    ImportResult.Error(context.getString(R.string.nxt_time_unavailable))
                 else -> ImportResult.Error(context.getString(R.string.nxt_corrupted))
             }
         }
         return try {
-            importDocument(plaintext.toString(Charsets.UTF_8), sourceName = context.getString(R.string.nxt_source))
+            importDocument(
+                plaintext.toString(Charsets.UTF_8),
+                sourceName = context.getString(R.string.nxt_source),
+                expiresAt = expiresAt.coerceAtLeast(0L)
+            )
         } catch (error: Throwable) {
             ImportResult.Error(safeError(error))
         } finally {
@@ -200,9 +220,9 @@ class JsonManager @Inject constructor(
      * Imports a decoded document: a bundle (`profiles`) or one profile
      * document with its creator lock policy.
      */
-    private fun importDocument(json: String, sourceName: String): ImportResult {
+    private fun importDocument(json: String, sourceName: String, expiresAt: Long = 0L): ImportResult {
         if (com.google.gson.JsonParser.parseString(json).asJsonObject.has("profiles")) {
-            return parseGnx3Bundle(json, sourceName)
+            return parseGnx3Bundle(json, sourceName, expiresAt)
         }
         val document = gson.fromJson(json, Gnx3ProfileDocument::class.java)
             ?: return ImportResult.Error("El paquete está vacío")
@@ -221,7 +241,8 @@ class JsonManager @Inject constructor(
             protectionVersion = 3,
             createdAt = System.currentTimeMillis(),
             lastUsed = "",
-            isFavorite = false
+            isFavorite = false,
+            expiresAt = expiresAt
         )
         val ready = if (document.locked) lockedProfileVault.seal(imported, document.packageId) else imported
         return ImportResult.Success(
@@ -427,13 +448,14 @@ class JsonManager @Inject constructor(
         }
     }
 
-    private fun parseGnx3Bundle(json: String, sourceName: String): ImportResult {
+    private fun parseGnx3Bundle(json: String, sourceName: String, expiresAt: Long = 0L): ImportResult {
         val bundle = gson.fromJson(json, VpnProfileDocument::class.java)
         val profiles = bundle?.profiles.orEmpty().map { entry ->
             val profile = requireNotNull(entry.toVpnProfile()) { "Perfil inválido en el paquete GNX" }
             profile.copy(
                 id = UUID.randomUUID().toString(),
-                noteHtml = HtmlNoteSanitizer.sanitize(profile.displayNoteHtml)
+                noteHtml = HtmlNoteSanitizer.sanitize(profile.displayNoteHtml),
+                expiresAt = expiresAt
             )
         }
         require(profiles.isNotEmpty()) { "El paquete GNX no contiene perfiles" }
@@ -444,7 +466,7 @@ class JsonManager @Inject constructor(
         require(profiles.isNotEmpty() && profiles.none(VpnProfile::isLocked))
         val json = exportPlainJson(profiles).toByteArray(Charsets.UTF_8)
         return try {
-            sealNxt(json, options.password, options.deviceId)
+            sealNxt(json, options.password, options.deviceId, effectiveExpiry(options.expiresAtMillis, profiles))
         } finally {
             NativeGuard.wipe(json)
         }
@@ -479,18 +501,30 @@ class JsonManager @Inject constructor(
         )
         val jsonBytes = gson.toJson(document).toByteArray(Charsets.UTF_8)
         return try {
-            sealNxt(jsonBytes, options.password, options.deviceId)
+            sealNxt(jsonBytes, options.password, options.deviceId,
+                effectiveExpiry(options.expiresAtMillis, listOf(profile)))
         } finally {
             NativeGuard.wipe(jsonBytes)
         }
     }
 
-    private fun sealNxt(plaintext: ByteArray, password: CharArray?, deviceId: String?): ByteArray {
+    /**
+     * Expiry of the exported file: the date chosen by the user, never later than
+     * the expiry of a profile that was itself imported from an expiring file.
+     */
+    private fun effectiveExpiry(requested: Long, profiles: List<VpnProfile>): Long =
+        (profiles.map(VpnProfile::expiresAt) + requested).filter { it > 0 }.minOrNull() ?: 0L
+
+    fun formatDateTime(epochMillis: Long): String =
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(epochMillis))
+
+    private fun sealNxt(plaintext: ByteArray, password: CharArray?, deviceId: String?, expiresAt: Long): ByteArray {
         val device = deviceId?.takeIf(String::isNotBlank)?.let {
             requireNotNull(DeviceIdentity.normalize(it)) { context.getString(R.string.nxt_invalid_device) }
         }
         return try {
-            NexoraGuard.seal(plaintext, password, device)
+            NexoraGuard.seal(plaintext, password, device, expiresAt)
         } catch (error: NexoraGuardException) {
             throw IllegalStateException(
                 context.getString(
@@ -627,14 +661,18 @@ class JsonManager @Inject constructor(
  */
 data class BundleExportOptions(
     val password: CharArray? = null,
-    val deviceId: String? = null
+    val deviceId: String? = null,
+    /** Expiry of the file in epoch milliseconds; 0 = never. */
+    val expiresAtMillis: Long = 0L
 )
 
 data class IndividualExportOptions(
     val locked: Boolean,
     val noteHtml: String,
     val password: CharArray? = null,
-    val deviceId: String? = null
+    val deviceId: String? = null,
+    /** Expiry of the file in epoch milliseconds; 0 = never. */
+    val expiresAtMillis: Long = 0L
 )
 
 data class Gnx3ProfileDocument(

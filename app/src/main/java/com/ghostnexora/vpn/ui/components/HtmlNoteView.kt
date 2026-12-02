@@ -25,7 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
@@ -37,18 +41,34 @@ import androidx.core.view.ViewCompat
 import com.ghostnexora.vpn.security.HtmlNoteSanitizer
 import java.io.ByteArrayInputStream
 
+/**
+ * Creator note of a profile.
+ *
+ * With [fitContent] the note takes exactly the height of its content and has
+ * no scroll of its own: vertical drags scroll the screen that contains it and
+ * taps still open links. Otherwise it uses a fixed viewport (dialogs).
+ */
 @Composable
 fun ProfileNoteContent(
     note: String,
     modifier: Modifier = Modifier,
     htmlViewportHeight: Dp = 224.dp,
-    textMaxHeight: Dp = Dp.Unspecified
+    textMaxHeight: Dp = Dp.Unspecified,
+    fitContent: Boolean = false
 ) {
     val safeNote = remember(note) { HtmlNoteSanitizer.sanitize(note) }
     if (safeNote.isBlank()) return
 
     val hasMarkup = remember(safeNote) { HtmlNoteSanitizer.hasPresentationMarkup(safeNote) }
-    if (hasMarkup) {
+    if (hasMarkup && fitContent) {
+        var contentHeight by remember(safeNote) { mutableIntStateOf(0) }
+        HtmlNoteView(
+            safeHtml = safeNote,
+            modifier = modifier.height(if (contentHeight > 0) contentHeight.dp else 1.dp),
+            fitContent = true,
+            onContentHeight = { height -> if (height > 0) contentHeight = height }
+        )
+    } else if (hasMarkup) {
         HtmlNoteView(safeNote, modifier.height(htmlViewportHeight))
     } else {
         val textModifier = if (textMaxHeight == Dp.Unspecified) {
@@ -66,22 +86,41 @@ fun ProfileNoteContent(
 @Composable
 private fun HtmlNoteView(
     safeHtml: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fitContent: Boolean = false,
+    onContentHeight: (Int) -> Unit = {}
 ) {
-    val document = remember(safeHtml) { noteDocument(safeHtml) }
+    val document = remember(safeHtml, fitContent) { noteDocument(safeHtml, fitContent) }
     val nestedScrollInteropConnection = rememberNestedScrollInteropConnection()
+    val latestOnContentHeight by rememberUpdatedState(onContentHeight)
+    val viewModifier = if (fitContent) {
+        modifier.testTag("profile-note-html")
+    } else {
+        modifier.testTag("profile-note-html").nestedScroll(nestedScrollInteropConnection)
+    }
     AndroidView(
-        modifier = modifier.testTag("profile-note-html").nestedScroll(nestedScrollInteropConnection),
+        modifier = viewModifier,
         factory = { context ->
-            ScrollableNoteWebView(context).apply {
+            // A fitted note is a plain WebView: it never requests to keep the
+            // gesture, so the screen scroll takes vertical drags.
+            val view = if (fitContent) WebView(context) else ScrollableNoteWebView(context)
+            view.apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 setNetworkAvailable(false)
-                isVerticalScrollBarEnabled = true
+                isVerticalScrollBarEnabled = !fitContent
                 isHorizontalScrollBarEnabled = false
                 isScrollbarFadingEnabled = false
                 scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
-                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-                ViewCompat.setNestedScrollingEnabled(this, true)
+                overScrollMode = if (fitContent) View.OVER_SCROLL_NEVER else View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                ViewCompat.setNestedScrollingEnabled(this, !fitContent)
+                if (fitContent) {
+                    // Re-measure when the width changes (rotation, window size).
+                    addOnLayoutChangeListener { changed, left, _, right, _, oldLeft, _, oldRight, _ ->
+                        if (right - left != oldRight - oldLeft) {
+                            (changed as WebView).postDelayed({ latestOnContentHeight(changed.contentHeight) }, 120)
+                        }
+                    }
+                }
                 settings.apply {
                     javaScriptEnabled = false
                     javaScriptCanOpenWindowsAutomatically = false
@@ -96,6 +135,16 @@ private fun HtmlNoteView(
                     safeBrowsingEnabled = true
                 }
                 webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        if (!fitContent || view == null) return
+                        // contentHeight is in CSS pixels, which match dp with
+                        // the device-width viewport. Late layout (images) is
+                        // picked up by the delayed reads.
+                        for (delay in longArrayOf(0L, 150L, 600L, 1500L)) {
+                            view.postDelayed({ latestOnContentHeight(view.contentHeight) }, delay)
+                        }
+                    }
+
                     override fun shouldInterceptRequest(
                         view: WebView?,
                         request: WebResourceRequest?
@@ -189,7 +238,7 @@ fun HtmlNoteDialog(
     )
 }
 
-private fun noteDocument(body: String): String = """
+private fun noteDocument(body: String, fitContent: Boolean): String = """
     <!doctype html>
     <html>
     <head>
@@ -200,8 +249,8 @@ private fun noteDocument(body: String): String = """
       <style>
         :root { color-scheme: dark; }
         html, body {
-          max-width: 100%; min-height: 100%; overflow-x: hidden; overflow-y: auto;
-          -webkit-overflow-scrolling: touch;
+          max-width: 100%; overflow-x: hidden;
+          ${if (fitContent) "overflow-y: hidden; height: auto;" else "min-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;"}
         }
         body {
           margin: 0; padding: 12px; background: transparent; color: #E8F2F5;
