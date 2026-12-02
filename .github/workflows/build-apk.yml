@@ -274,6 +274,21 @@ jobs:
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace --warning-mode all 2>&1 | tee gradle-test.log
 
+      - name: Require the OpenVPN interoperability test to run
+        shell: bash
+        run: |
+          report=app/build/test-results/testDebugUnitTest/TEST-com.ghostnexora.vpn.tunnel.openvpn.OpenVpnInteropTest.xml
+          test -f "$report"
+          python3 - "$report" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          suite = ET.parse(sys.argv[1]).getroot()
+          tests, skipped = int(suite.get("tests")), int(suite.get("skipped", 0))
+          failures = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+          print(f"OpenVPN interop: {tests} tests, {skipped} skipped, {failures} failed")
+          if tests < 3 or skipped or failures:
+              raise SystemExit("OpenVPN interoperability test did not run completely")
+          PY
+
       - name: Generate dependency inventory
         shell: bash
         run: |
