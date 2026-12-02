@@ -60,6 +60,7 @@ import com.ghostnexora.vpn.data.model.DnsMode
 import com.ghostnexora.vpn.data.model.IpMode
 import com.ghostnexora.vpn.data.model.NetworkPreferences
 import com.ghostnexora.vpn.diagnostics.DiagnosticStatus
+import com.ghostnexora.vpn.ui.theme.NeonRed
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.Dimens
 import com.ghostnexora.vpn.ui.theme.GhostButton
@@ -121,7 +122,7 @@ fun SettingsScreen(
                     Column {
                         Text(stringResource(R.string.settings_title), fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Security, permissions and maintenance",
+                            stringResource(R.string.settings_subtitle),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -129,7 +130,7 @@ fun SettingsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.settings_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)
@@ -157,7 +158,7 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_language_device))
                 }
             }
-            SettingsSection("Protection") {
+            SettingsSection(stringResource(R.string.settings_section_protection)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -167,9 +168,9 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Filled.Security, null, tint = NeonGreen)
                     Column(Modifier.weight(1f)) {
-                        Text("Secure storage", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.settings_secure_storage), color = TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Profile credentials are encrypted with Android Keystore and AES-GCM",
+                            stringResource(R.string.settings_secure_storage_desc),
                             color = TextSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -177,28 +178,28 @@ fun SettingsScreen(
                 }
                 SwitchSetting(
                     "Kill Switch",
-                    "Blocks direct traffic if a previously verified transport fails",
+                    stringResource(R.string.settings_kill_switch_desc),
                     state.killSwitch
                 ) { viewModel.toggleKillSwitch() }
                 SwitchSetting(
-                    "Automatic reconnection",
-                    "Recovers the transport with protected exponential backoff",
+                    stringResource(R.string.settings_auto_reconnect),
+                    stringResource(R.string.settings_auto_reconnect_desc),
                     state.autoReconnect
                 ) { viewModel.toggleAutoReconnect() }
-                InfoRow("Trusted SSH servers", state.knownHostCount.toString())
+                InfoRow(stringResource(R.string.settings_trusted_ssh), state.knownHostCount.toString())
                 GhostButton(
-                    text = "Reset SSH fingerprints",
+                    text = stringResource(R.string.settings_reset_ssh),
                     onClick = { showClearHosts = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = Color.Red.copy(alpha = 0.75f),
+                    containerColor = NeonRed.copy(alpha = 0.75f),
                     contentColor = Color.White
                 )
             }
 
-            SettingsSection("Connection engine") {
-                ListSetting("IP mode", state.networkPreferences.ipMode.label) { showIpMode = true }
+            SettingsSection(stringResource(R.string.settings_section_engine)) {
+                ListSetting(stringResource(R.string.settings_ip_mode), state.networkPreferences.ipMode.label) { showIpMode = true }
                 ListSetting("TUN MTU", state.networkPreferences.validatedMtu.toString()) { showMtu = true }
                 SwitchSetting(
                     stringResource(R.string.vpn_dns_enabled),
@@ -210,21 +211,21 @@ fun SettingsScreen(
                     ListSetting("DNS", state.networkPreferences.dnsMode.label) { showDnsMode = true }
                 }
                 if (state.networkPreferences.vpnDnsEnabled && state.networkPreferences.dnsMode == DnsMode.CUSTOM) {
-                    InfoRow("Primary DNS", state.networkPreferences.customDnsPrimary)
-                    InfoRow("Secondary DNS", state.networkPreferences.customDnsSecondary.ifBlank { "Not set" })
+                    InfoRow(stringResource(R.string.settings_dns_primary), state.networkPreferences.customDnsPrimary)
+                    InfoRow(stringResource(R.string.settings_dns_secondary), state.networkPreferences.customDnsSecondary.ifBlank { stringResource(R.string.settings_not_set) })
                 }
                 ListSetting(
-                    "Reconnect attempts",
+                    stringResource(R.string.settings_reconnect_attempts),
                     state.networkPreferences.validatedReconnectAttempts.toString()
                 ) { showReconnectLimit = true }
                 Text(
-                    "IPv6 routes are created only when the selected IP mode enables them. Android and Xray always share the same MTU and DNS configuration.",
+                    stringResource(R.string.settings_engine_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
                 )
                 GhostButton(
-                    text = if (state.diagnosticRunning) "Running diagnostics…" else "Run connection diagnostics",
+                    text = if (state.diagnosticRunning) stringResource(R.string.settings_diagnostics_running) else stringResource(R.string.settings_diagnostics_run),
                     onClick = viewModel::runDiagnostics,
                     enabled = !state.diagnosticRunning,
                     modifier = Modifier
@@ -242,32 +243,32 @@ fun SettingsScreen(
                 state.diagnosticSteps.forEach { step ->
                     val color = when (step.status) {
                         DiagnosticStatus.PASSED -> NeonGreen
-                        DiagnosticStatus.FAILED -> Color.Red
+                        DiagnosticStatus.FAILED -> NeonRed
                         DiagnosticStatus.SKIPPED -> TextSecondary
                         DiagnosticStatus.RUNNING -> NeonCyan
                     }
                     Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.SpaceMD, vertical = 6.dp)) {
                         Text("${step.id} · ${step.label}", color = color, fontWeight = FontWeight.SemiBold)
                         Text(step.detail, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        step.errorCode?.let { Text("Code: $it", color = color, style = MaterialTheme.typography.labelSmall) }
+                        step.errorCode?.let { Text(stringResource(R.string.settings_code, it), color = color, style = MaterialTheme.typography.labelSmall) }
                         step.solution?.let { Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 state.diagnosticReport?.let { report ->
                     Text(
-                        if (report.successful) "Diagnostic result: PASSED" else "Diagnostic result: FAILED",
-                        color = if (report.successful) NeonGreen else Color.Red,
+                        if (report.successful) stringResource(R.string.settings_diagnostics_passed) else stringResource(R.string.settings_diagnostics_failed),
+                        color = if (report.successful) NeonGreen else NeonRed,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(Dimens.SpaceMD)
                     )
-                    TextButton(onClick = viewModel::clearDiagnosticReport) { Text("Clear diagnostic result") }
+                    TextButton(onClick = viewModel::clearDiagnosticReport) { Text(stringResource(R.string.settings_diagnostics_clear)) }
                 }
             }
 
-            SettingsSection("Permissions and special access") {
+            SettingsSection(stringResource(R.string.settings_section_permissions)) {
                 PermissionAccessRow(
-                    title = "Notifications",
-                    description = "Required for the persistent VPN status on Android 13+",
+                    title = stringResource(R.string.settings_notifications),
+                    description = stringResource(R.string.settings_notifications_desc),
                     granted = state.permissionStatus.notification,
                     onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -278,24 +279,24 @@ fun SettingsScreen(
                     }
                 )
                 PermissionAccessRow(
-                    title = "Battery optimization exemption",
-                    description = "Helps Android keep an active VPN service alive",
+                    title = stringResource(R.string.settings_battery),
+                    description = stringResource(R.string.settings_battery_desc),
                     granted = state.permissionStatus.battery,
                     onClick = {
                         batteryLauncher.launch(PermissionHelper.batteryOptimizationIntent(context))
                     }
                 )
                 PermissionAccessRow(
-                    title = "Display over other apps",
-                    description = "Optional access used only by the floating connection control",
+                    title = stringResource(R.string.settings_overlay),
+                    description = stringResource(R.string.settings_overlay_desc),
                     granted = state.permissionStatus.overlay,
                     onClick = {
                         overlayLauncher.launch(PermissionHelper.overlayPermissionIntent(context))
                     }
                 )
                 PermissionAccessRow(
-                    title = "Install app updates",
-                    description = "Requested only when installing an APK from GitHub Releases",
+                    title = stringResource(R.string.settings_install_updates),
+                    description = stringResource(R.string.settings_install_updates_desc),
                     granted = state.permissionStatus.unknownSources,
                     onClick = {
                         installLauncher.launch(PermissionHelper.installUnknownAppsIntent(context))
@@ -303,61 +304,61 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection("General") {
+            SettingsSection(stringResource(R.string.settings_section_general)) {
                 SwitchSetting(
-                    "Floating control",
-                    "Show the optional connection overlay",
+                    stringResource(R.string.settings_floating),
+                    stringResource(R.string.settings_floating_desc),
                     state.floatingWindow
                 ) { viewModel.toggleFloatingWindow() }
                 SwitchSetting(
-                    "Notifications",
-                    "Show persistent VPN connection status",
+                    stringResource(R.string.settings_notifications),
+                    stringResource(R.string.settings_notifications_toggle_desc),
                     state.notifications
                 ) { viewModel.toggleNotifications() }
             }
 
-            SettingsSection("Logs") {
-                ListSetting("Maximum entries", state.logsMaxEntries.toString()) { showLogsLimit = true }
+            SettingsSection(stringResource(R.string.settings_section_logs)) {
+                ListSetting(stringResource(R.string.settings_logs_max), state.logsMaxEntries.toString()) { showLogsLimit = true }
                 Text(
-                    "Entries are sanitized before storage and copying to redact passwords, tokens and authorization headers.",
+                    stringResource(R.string.settings_logs_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
                 )
                 GhostButton(
-                    text = "Clear logs",
+                    text = stringResource(R.string.settings_logs_clear),
                     onClick = { showClearLogs = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = Color.Red.copy(alpha = 0.75f),
+                    containerColor = NeonRed.copy(alpha = 0.75f),
                     contentColor = Color.White
                 )
             }
 
-            SettingsSection("Encrypted configurations") {
-                InfoRow("Individual format", "GNX4")
-                InfoRow("Backup format", "GNX4")
-                InfoRow("Content encryption", "XChaCha20-Poly1305 + AES-256-GCM")
-                InfoRow("Password derivation", "PBKDF2-HMAC-SHA256")
+            SettingsSection(stringResource(R.string.settings_section_encrypted)) {
+                InfoRow(stringResource(R.string.settings_format_individual), "GNX4")
+                InfoRow(stringResource(R.string.settings_format_backup), "GNX4")
+                InfoRow(stringResource(R.string.settings_content_encryption), "XChaCha20-Poly1305 + AES-256-GCM")
+                InfoRow(stringResource(R.string.settings_password_derivation), "PBKDF2-HMAC-SHA256")
                 Text(
-                    "Every GNX4 export uses app encryption. A creator password can add protection, and individual profiles can be locked. Earlier formats remain importable.",
+                    stringResource(R.string.settings_encrypted_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
                 )
             }
 
-            SettingsSection("Updates") {
-                InfoRow("Installed version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            SettingsSection(stringResource(R.string.settings_section_updates)) {
+                InfoRow(stringResource(R.string.settings_installed_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 Text(
-                    "Automatic checks are rate-limited and dismissed releases are remembered. Manual checks always contact GitHub.",
+                    stringResource(R.string.settings_updates_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
                 )
                 GhostButton(
-                    text = "Check for updates",
+                    text = stringResource(R.string.settings_check_updates),
                     onClick = onCheckUpdates,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -367,9 +368,9 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection("About") {
-                InfoRow("Version", BuildConfig.VERSION_NAME)
-                InfoRow("Developed by", "Ghost Developer")
+            SettingsSection(stringResource(R.string.settings_section_about)) {
+                InfoRow(stringResource(R.string.settings_version), BuildConfig.VERSION_NAME)
+                InfoRow(stringResource(R.string.settings_developed_by), "Ghost Developer")
                 InfoRow("GitHub", "@Gh0stDeveloper")
                 InfoRow("Telegram", "@Gh0stDeveloper")
             }
@@ -380,7 +381,7 @@ fun SettingsScreen(
     if (showLogsLimit) {
         AlertDialog(
             onDismissRequest = { showLogsLimit = false },
-            title = { Text("Maximum log entries") },
+            title = { Text(stringResource(R.string.settings_logs_max_title)) },
             text = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(250, 500, 1000).forEach { value ->
@@ -400,22 +401,22 @@ fun SettingsScreen(
                     showLogsLimit = false
                 }) { Text("2000") }
             },
-            dismissButton = { TextButton(onClick = { showLogsLimit = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showLogsLimit = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
     if (showClearLogs) {
         AlertDialog(
             onDismissRequest = { showClearLogs = false },
-            title = { Text("Clear logs") },
-            text = { Text("The local event history will be deleted.") },
+            title = { Text(stringResource(R.string.settings_logs_clear)) },
+            text = { Text(stringResource(R.string.settings_logs_clear_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearLogs()
                     showClearLogs = false
-                }) { Text("Clear", color = Color.Red) }
+                }) { Text(stringResource(R.string.settings_clear), color = NeonRed) }
             },
-            dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
 
@@ -423,24 +424,24 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showClearHosts = false },
             icon = { Icon(Icons.Filled.DeleteSweep, null) },
-            title = { Text("Reset SSH trust") },
-            text = { Text("Known host fingerprints will be removed and verified again on the next connection.") },
+            title = { Text(stringResource(R.string.settings_reset_ssh_title)) },
+            text = { Text(stringResource(R.string.settings_reset_ssh_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearKnownHosts()
                     showClearHosts = false
-                }) { Text("Reset", color = Color.Red) }
+                }) { Text(stringResource(R.string.settings_reset), color = NeonRed) }
             },
-            dismissButton = { TextButton(onClick = { showClearHosts = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showClearHosts = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
     if (showIpMode) {
         AlertDialog(
             onDismissRequest = { showIpMode = false },
-            title = { Text("IP mode") },
+            title = { Text(stringResource(R.string.settings_ip_mode)) },
             text = { Column { IpMode.entries.forEach { mode -> TextButton(onClick = { viewModel.setIpMode(mode); showIpMode = false }) { Text(mode.label) } } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showIpMode = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showIpMode = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
@@ -450,43 +451,43 @@ fun SettingsScreen(
             title = { Text("TUN MTU") },
             text = { Column { NetworkPreferences.MTU_PRESETS.forEach { value -> TextButton(onClick = { viewModel.setTunMtu(value); showMtu = false }) { Text(value.toString()) } } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showMtu = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showMtu = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
     if (showDnsMode) {
         AlertDialog(
             onDismissRequest = { showDnsMode = false },
-            title = { Text("DNS mode") },
+            title = { Text(stringResource(R.string.settings_dns_mode)) },
             text = { Column { DnsMode.entries.forEach { mode -> TextButton(onClick = { if (mode == DnsMode.CUSTOM) { customDnsPrimary = state.networkPreferences.customDnsPrimary; customDnsSecondary = state.networkPreferences.customDnsSecondary; showCustomDns = true } else viewModel.setDnsMode(mode); showDnsMode = false }) { Text(mode.label) } } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showDnsMode = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showDnsMode = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
     if (showCustomDns) {
         AlertDialog(
             onDismissRequest = { showCustomDns = false },
-            title = { Text("Custom DNS") },
+            title = { Text(stringResource(R.string.settings_dns_custom)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = customDnsPrimary, onValueChange = { customDnsPrimary = it }, label = { Text("Primary resolver") }, singleLine = true)
-                    OutlinedTextField(value = customDnsSecondary, onValueChange = { customDnsSecondary = it }, label = { Text("Secondary resolver") }, singleLine = true)
-                    Text("Use literal IPv4 or IPv6 resolver addresses.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = customDnsPrimary, onValueChange = { customDnsPrimary = it }, label = { Text(stringResource(R.string.settings_resolver_primary)) }, singleLine = true)
+                    OutlinedTextField(value = customDnsSecondary, onValueChange = { customDnsSecondary = it }, label = { Text(stringResource(R.string.settings_resolver_secondary)) }, singleLine = true)
+                    Text(stringResource(R.string.settings_resolver_hint), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.setCustomDns(customDnsPrimary, customDnsSecondary); showCustomDns = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { showCustomDns = false }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { viewModel.setCustomDns(customDnsPrimary, customDnsSecondary); showCustomDns = false }) { Text(stringResource(R.string.settings_save)) } },
+            dismissButton = { TextButton(onClick = { showCustomDns = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
 
     if (showReconnectLimit) {
         AlertDialog(
             onDismissRequest = { showReconnectLimit = false },
-            title = { Text("Reconnect attempts") },
+            title = { Text(stringResource(R.string.settings_reconnect_attempts)) },
             text = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(3, 5, 8, 12).forEach { value -> AssistChip(onClick = { viewModel.setReconnectMaxAttempts(value); showReconnectLimit = false }, label = { Text(value.toString()) }) } } },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showReconnectLimit = false }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { showReconnectLimit = false }) { Text(stringResource(R.string.settings_close)) } }
         )
     }
 
@@ -518,7 +519,7 @@ private fun PermissionAccessRow(
                 Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = onClick, enabled = !granted) {
-                Text(if (granted) "Granted" else "Open")
+                Text(if (granted) stringResource(R.string.settings_granted) else stringResource(R.string.settings_open))
             }
         }
     }

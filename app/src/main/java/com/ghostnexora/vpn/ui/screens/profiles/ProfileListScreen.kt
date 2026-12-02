@@ -1,8 +1,25 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.ghostnexora.vpn.ui.screens.profiles
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Brush
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.BrandViolet
+import com.ghostnexora.vpn.ui.theme.ChipSelector
+import com.ghostnexora.vpn.ui.theme.ControlShape
+import com.ghostnexora.vpn.ui.theme.NeonGreen
+import com.ghostnexora.vpn.ui.theme.SurfaceElevated
+import com.ghostnexora.vpn.ui.theme.TextDisabled
+import com.ghostnexora.vpn.ui.theme.ghostFieldColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.ui.components.HtmlNoteDialog
+import com.ghostnexora.vpn.ui.theme.NeonRed
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.BorderSubtle
 import com.ghostnexora.vpn.ui.theme.Dimens
@@ -156,7 +174,7 @@ fun ProfileListScreen(
             confirmButton = {
                 TextButton(
                     onClick = viewModel::confirmDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)
+                    colors = ButtonDefaults.textButtonColors(contentColor = NeonRed)
                 ) { Text("Eliminar") }
             },
             dismissButton = {
@@ -213,33 +231,19 @@ fun ProfileListScreen(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Host, nombre, protocolo o etiqueta") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true
+                    singleLine = true,
+                    shape = ControlShape,
+                    colors = ghostFieldColors()
                 )
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
-                ) {
-                    ProfileFilter.entries.forEach { option ->
-                        AssistChip(
-                            onClick = { viewModel.setFilter(option) },
-                            label = { Text(option.label) },
-                            leadingIcon = if (filter == option) {
-                                {
-                                    Icon(
-                                        Icons.Filled.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                }
+                ChipSelector(
+                    options = ProfileFilter.entries,
+                    selected = filter,
+                    label = { it.label },
+                    onSelect = viewModel::setFilter
+                )
             }
 
             if (profiles.isEmpty()) {
@@ -286,140 +290,170 @@ private fun ProfileItem(
     onDelete: () -> Unit
 ) {
     val summary = remember(profile) { ProfileTechnicalSummaries.from(profile) }
-    GhostCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
-        backgroundColor = if (isActive) NeonCyan.copy(alpha = 0.08f) else SurfaceVariant,
-        borderColor = if (isActive) NeonCyan else BorderSubtle,
-        contentPadding = PaddingValues(Dimens.SpaceMD)
+    var menuOpen by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (isActive) BrandCyan.copy(alpha = 0.07f) else SurfaceVariant)
+            .border(1.dp, if (isActive) BrandCyan.copy(alpha = 0.6f) else BorderSubtle, shape)
+            .clickable(onClick = onSelect)
+            .padding(start = Dimens.SpaceLG, top = Dimens.SpaceMD, bottom = Dimens.SpaceSM, end = Dimens.SpaceXS),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(NeonCyan.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        when {
-                            profile.isLocked -> Icons.Filled.Lock
-                            isActive -> Icons.Filled.CheckCircle
-                            else -> Icons.Filled.VpnKey
-                        },
-                        contentDescription = null,
-                        tint = NeonCyan,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXS),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = profile.name.ifEmpty { "Perfil sin nombre" },
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
                         if (isActive) {
-                            Text("ACTIVO", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                            Brush.linearGradient(listOf(BrandCyan, BrandViolet))
+                        } else {
+                            Brush.linearGradient(listOf(SurfaceElevated, SurfaceElevated))
                         }
-                        if (profile.isLocked) {
-                            Text("BLOQUEADO", style = MaterialTheme.typography.labelSmall, color = NeonAmber)
-                        }
-                    }
-                    Text(
-                        text = "${summary.server} · ${summary.protocol} · ${summary.transport}",
-                        style = MonoStyle.copy(color = TextSecondary),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${summary.security}${summary.sni.takeIf(String::isNotBlank)?.let { " · SNI $it" }.orEmpty()}",
-                        color = TextTertiary,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (profile.tags.isNotEmpty()) {
-                        Text(
-                            profile.tags.take(4).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextTertiary
-                        )
-                    }
-                    Text(
-                        text = "Creado: ${profile.createdAt.toReadableDate()}${profile.lastUsed.takeIf(String::isNotBlank)?.let { " · Usado: $it" }.orEmpty()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextTertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    summary.warnings.firstOrNull()?.let {
-                        Text(it, color = NeonAmber, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    when {
+                        profile.isLocked -> Icons.Filled.Lock
+                        isActive -> Icons.Filled.CheckCircle
+                        else -> Icons.Filled.VpnKey
+                    },
+                    contentDescription = null,
+                    tint = if (isActive) TextOnAccent else BrandCyan,
+                    modifier = Modifier.size(22.dp)
+                )
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = onFavorite) {
-                    Icon(
-                        if (profile.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = "Favorito",
-                        tint = if (profile.isFavorite) NeonAmber else TextTertiary
-                    )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = profile.name.ifEmpty { "Perfil sin nombre" },
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = summary.server,
+                    style = MonoStyle.copy(color = TextSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(onClick = onFavorite) {
+                Icon(
+                    if (profile.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = "Favorito",
+                    tint = if (profile.isFavorite) NeonAmber else TextTertiary
+                )
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Más acciones", tint = TextSecondary)
                 }
-                if (profile.displayNoteHtml.isNotBlank()) {
-                    IconButton(onClick = onViewNote) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Notes,
-                            contentDescription = "Ver nota del creador",
-                            tint = NeonAmber
-                        )
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    modifier = Modifier.background(SurfaceElevated)
+                ) {
+                    ProfileMenuItem("Editar", Icons.Filled.Edit, enabled = !profile.isLocked) {
+                        menuOpen = false
+                        onEdit()
                     }
-                }
-                IconButton(onClick = onExport, enabled = !profile.isLocked) {
-                    Icon(
-                        Icons.Filled.Share,
-                        contentDescription = "Exportar configuración individual",
-                        tint = if (profile.isLocked) TextTertiary else NeonCyan
-                    )
-                }
-                IconButton(onClick = onDuplicate, enabled = !profile.isLocked) {
-                    Icon(
-                        Icons.Filled.ContentCopy,
-                        contentDescription = "Duplicar",
-                        tint = if (profile.isLocked) TextTertiary else TextSecondary
-                    )
-                }
-                IconButton(onClick = onEdit, enabled = !profile.isLocked) {
-                    Icon(
-                        Icons.Filled.Edit,
-                        contentDescription = "Editar",
-                        tint = if (profile.isLocked) TextTertiary else NeonCyan
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = "Eliminar",
-                        tint = Color.Red.copy(alpha = 0.7f)
-                    )
+                    ProfileMenuItem("Duplicar", Icons.Filled.ContentCopy, enabled = !profile.isLocked) {
+                        menuOpen = false
+                        onDuplicate()
+                    }
+                    ProfileMenuItem("Exportar configuración individual", Icons.Filled.Share, enabled = !profile.isLocked) {
+                        menuOpen = false
+                        onExport()
+                    }
+                    if (profile.displayNoteHtml.isNotBlank()) {
+                        ProfileMenuItem("Ver nota del creador", Icons.AutoMirrored.Filled.Notes) {
+                            menuOpen = false
+                            onViewNote()
+                        }
+                    }
+                    HorizontalDivider(color = BorderSubtle)
+                    ProfileMenuItem("Eliminar", Icons.Filled.Delete, tint = NeonRed) {
+                        menuOpen = false
+                        onDelete()
+                    }
                 }
             }
         }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(end = Dimens.SpaceMD),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (isActive) ProfileBadge("ACTIVO", BrandCyan)
+            if (profile.isLocked) ProfileBadge("BLOQUEADO", NeonAmber)
+            ProfileBadge(summary.protocol, BrandViolet)
+            summary.transport.takeIf(String::isNotBlank)?.let { ProfileBadge(it, TextSecondary) }
+            summary.security.takeIf(String::isNotBlank)?.let { ProfileBadge(it, NeonGreen) }
+            profile.tags.take(3).forEach { ProfileBadge("#$it", TextTertiary) }
+        }
+
+        summary.warnings.firstOrNull()?.let {
+            Text(
+                it,
+                color = NeonAmber,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(end = Dimens.SpaceMD)
+            )
+        }
+        Text(
+            text = "Creado: ${profile.createdAt.toReadableDate()}${profile.lastUsed.takeIf(String::isNotBlank)?.let { " · Usado: $it" }.orEmpty()}",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
+}
+
+@Composable
+private fun ProfileBadge(text: String, color: Color) {
+    Text(
+        text,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(color.copy(alpha = 0.1f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun ProfileMenuItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    enabled: Boolean = true,
+    tint: Color = TextPrimary,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text(label, color = if (enabled) tint else TextDisabled) },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = if (enabled) tint else TextDisabled) },
+        enabled = enabled,
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -558,7 +592,7 @@ private fun IndividualExportDialog(
                     color = TextTertiary
                 )
                 state.exportError?.let {
-                    Text(it, color = Color.Red, style = MaterialTheme.typography.bodySmall)
+                    Text(it, color = NeonRed, style = MaterialTheme.typography.bodySmall)
                 }
                 if (state.exportInProgress) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
