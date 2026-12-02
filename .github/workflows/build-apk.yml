@@ -91,6 +91,11 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           chmod +x ./gradlew
+          # gradle.properties keeps a 1.5 GB heap for on-device (Termux) builds.
+          # GitHub runners have more memory; Release packaging of three ABIs
+          # can exceed the small heap, so raise it for CI only.
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.jvmargs=-Xmx4g -Xms512m -XX:+UseParallelGC" >> "$HOME/.gradle/gradle.properties"
 
       - name: Verify Android manifest policy
         shell: bash
