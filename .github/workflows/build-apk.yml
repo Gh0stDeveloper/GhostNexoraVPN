@@ -334,6 +334,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [ -z "${GNX4_EXPORT_KEY:-}" ]; then
+            echo "GNX4_EXPORT_KEY is not configured; legacy GNX4 reading uses the development shares."
+            exit 0
+          fi
           GNX4_PRIVATE_SOURCES="$RUNNER_TEMP/gnx4-key-sources"
           python3 scripts/generate-gnx4-key-shares.py "$GNX4_PRIVATE_SOURCES"
           echo "GNX4_KEY_SOURCE_DIR=$GNX4_PRIVATE_SOURCES" >> "$GITHUB_ENV"
