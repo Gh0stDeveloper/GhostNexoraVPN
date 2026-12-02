@@ -192,6 +192,13 @@ class CreateEditViewModel @Inject constructor(
         )
     }
 
+    fun onTransportPayloadChange(v: String) = _uiState.update { it.copy(transportPayload = v, error = null) }
+
+    /** Removes the optional proxy and payload of an OpenVPN profile. */
+    fun clearOpenVpnTransport() = _uiState.update {
+        it.copy(proxyHost = "", proxyPort = "", proxyType = "", transportPayload = "", error = null)
+    }
+
     fun onUdpgwChange(v: String) = _uiState.update { it.copy(udpgw = v.trim(), error = null) }
 
     fun resetWebSocketPayload() = _uiState.update {
@@ -220,7 +227,16 @@ class CreateEditViewModel @Inject constructor(
         var error: String? = when {
             mode == ConnectionMode.OPENVPN -> try {
                 val config = OvpnConfig.parse(s.payload)
-                if (config.authUserPass && s.username.isBlank()) context.getString(R.string.openvpn_err_credentials) else null
+                val usesTransport = s.proxyHost.isNotBlank() || s.transportPayload.isNotBlank()
+                when {
+                    config.authUserPass && s.username.isBlank() -> context.getString(R.string.openvpn_err_credentials)
+                    usesTransport && config.remotes.none { it.tcp } -> context.getString(R.string.openvpn_err_proxy_udp)
+                    s.proxyHost.isNotBlank() && !s.proxyPort.isValidPort() ->
+                        context.getString(R.string.editor_err_proxy_port_invalid)
+                    s.transportPayload.isNotBlank() && !PayloadEngine.validate(s.transportPayload).isValid ->
+                        PayloadEngine.validate(s.transportPayload).errors.joinToString(" · ")
+                    else -> null
+                }
             } catch (failure: OvpnException) {
                 failure.message
             }
@@ -323,6 +339,7 @@ class CreateEditViewModel @Inject constructor(
                 tlsVerificationMode = TlsVerificationMode.fromStored(s.tlsVerificationMode).id,
                 payload = payload,
                 udpgw = if (mode.isSsh) s.udpgw.trim() else "",
+                transportPayload = if (mode == ConnectionMode.OPENVPN) s.transportPayload.trim() else "",
                 proxy = ProxyConfig(
                     host = s.proxyHost.trim(),
                     port = s.proxyPort.toIntOrNull() ?: 0,
@@ -403,7 +420,8 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
         hysteria = if (mode == ConnectionMode.UDP) Hysteria2Options.parse(profile.payload) else hysteria,
         slowDns = if (mode == ConnectionMode.SSH_SLOWDNS) SlowDnsOptions.parse(profile.payload) else slowDns,
         wireGuard = if (mode == ConnectionMode.WIREGUARD) WireGuardOptions.parse(profile.payload) else wireGuard,
-        udpgw = profile.udpgw
+        udpgw = profile.udpgw,
+        transportPayload = profile.transportPayload
     )
 }
 
@@ -435,6 +453,7 @@ data class CreateEditUiState(
     val slowDns: SlowDnsOptions = SlowDnsOptions(),
     val wireGuard: WireGuardOptions = WireGuardOptions(),
     val udpgw: String = "",
+    val transportPayload: String = "",
     val tags: String = "",
     val noteHtml: String = "",
     val enabled: Boolean = true,

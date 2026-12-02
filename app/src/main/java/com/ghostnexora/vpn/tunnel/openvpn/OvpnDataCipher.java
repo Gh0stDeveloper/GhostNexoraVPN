@@ -1,100 +1,162 @@
 package com.ghostnexora.vpn.tunnel.openvpn;
 
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.security.spec.AlgorithmParameterSpec;
 import java.util.Arrays;
 import java.util.Locale;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * AEAD data channel for one key id.
+ * Data channel protection for one key id. The client encrypts with slot 0 of
+ * the key block and decrypts with slot 1 (the server uses the inverse).
  *
- * <p>Packet layout: {@code head packet_id(4) tag(16) ciphertext}, where head is
- * the opcode byte (P_DATA_V1) or the opcode plus 3-byte peer id (P_DATA_V2).
- * The nonce is {@code packet_id || implicit IV(8)}; the implicit IV comes from
- * the HMAC part of the key slot. The additional data is the packet id for
- * P_DATA_V1, and head + packet id for P_DATA_V2.</p>
+ * <p>AEAD (AES-GCM, ChaCha20-Poly1305): {@code head packet_id(4) tag(16)
+ * ciphertext}; nonce = {@code packet_id || implicit IV(8)} taken from the HMAC
+ * part of the slot; additional data = packet id (P_DATA_V1) or head + packet id
+ * (P_DATA_V2).</p>
+ *
+ * <p>CBC (legacy): {@code head hmac IV ciphertext}; the plaintext is
+ * {@code packet_id(4) || payload} padded with PKCS#7, and the HMAC (the
+ * {@code auth} digest) covers IV and ciphertext.</p>
  */
 final class OvpnDataCipher {
     static final int TAG = 16;
 
     private final String name;
+    private final boolean aead;
     private final boolean chacha;
     private final SecretKeySpec encryptKey;
     private final SecretKeySpec decryptKey;
     private final byte[] encryptIv;
     private final byte[] decryptIv;
     private final String transformation;
+    private final int blockSize;
+    private final String macAlgorithm;
+    private final SecretKeySpec encryptMac;
+    private final SecretKeySpec decryptMac;
+    private final int macLength;
+    private final SecureRandom random = new SecureRandom();
     private long sendPacketId = 1;
     private final OvpnControlWrapper.ReplayCounter replay = new OvpnControlWrapper.ReplayCounter();
 
-    /**
-     * @param keyBlock 256 bytes of key material; the client encrypts with slot 0
-     *                 and decrypts with slot 1 (the server uses the inverse).
-     */
-    OvpnDataCipher(String cipherName, byte[] keyBlock) throws OvpnException {
+    OvpnDataCipher(String cipherName, byte[] keyBlock, String authDigest) throws OvpnException {
         name = OvpnConfig.normalizeCipher(cipherName);
-        int keyLength = keyLength(name);
-        if (keyLength <= 0) throw new OvpnException("Cifrado de datos no compatible todavía: " + cipherName);
+        Spec spec = spec(name);
+        if (spec == null) throw new OvpnException("Cifrado de datos no compatible: " + cipherName);
+        aead = spec.aead;
         chacha = name.equals("CHACHA20-POLY1305");
-        String algorithm = chacha ? "ChaCha20" : "AES";
-        encryptKey = new SecretKeySpec(OvpnStaticKey.cipherKey(keyBlock, 0, keyLength), algorithm);
-        decryptKey = new SecretKeySpec(OvpnStaticKey.cipherKey(keyBlock, 1, keyLength), algorithm);
-        encryptIv = OvpnStaticKey.hmacKey(keyBlock, 0, 8);
-        decryptIv = OvpnStaticKey.hmacKey(keyBlock, 1, 8);
-        String found = chacha ? chachaTransformation() : "AES/GCM/NoPadding";
-        if (found == null) throw new OvpnException("Este dispositivo no admite " + name);
-        transformation = found;
+        blockSize = spec.blockSize;
+        transformation = spec.transformation();
+        if (transformation == null) throw new OvpnException("Este dispositivo no admite " + name);
+        encryptKey = new SecretKeySpec(OvpnStaticKey.cipherKey(keyBlock, 0, spec.keyLength), spec.keyAlgorithm);
+        decryptKey = new SecretKeySpec(OvpnStaticKey.cipherKey(keyBlock, 1, spec.keyLength), spec.keyAlgorithm);
+        if (aead) {
+            encryptIv = OvpnStaticKey.hmacKey(keyBlock, 0, 8);
+            decryptIv = OvpnStaticKey.hmacKey(keyBlock, 1, 8);
+            macAlgorithm = null;
+            encryptMac = null;
+            decryptMac = null;
+            macLength = 0;
+        } else {
+            encryptIv = null;
+            decryptIv = null;
+            macLength = OvpnControlWrapper.hmacLength(authDigest);
+            if (macLength <= 0) throw new OvpnException("Algoritmo auth no compatible: " + authDigest);
+            macAlgorithm = OvpnControlWrapper.macAlgorithm(authDigest);
+            encryptMac = new SecretKeySpec(OvpnStaticKey.hmacKey(keyBlock, 0, macLength), macAlgorithm);
+            decryptMac = new SecretKeySpec(OvpnStaticKey.hmacKey(keyBlock, 1, macLength), macAlgorithm);
+        }
     }
 
     String name() { return name; }
 
-    static boolean isSupported(String cipherName) {
-        String normalized = OvpnConfig.normalizeCipher(cipherName);
-        if (keyLength(normalized) <= 0) return false;
-        return !normalized.equals("CHACHA20-POLY1305") || chachaTransformation() != null;
-    }
+    boolean isAead() { return aead; }
 
-    private static int keyLength(String name) {
-        switch (name.toUpperCase(Locale.US)) {
-            case "AES-128-GCM": return 16;
-            case "AES-192-GCM": return 24;
-            case "AES-256-GCM": return 32;
-            case "CHACHA20-POLY1305": return 32;
-            default: return -1;
+    private static final class Spec {
+        final boolean aead;
+        final int keyLength;
+        final int blockSize;
+        final String keyAlgorithm;
+        final String[] transformations;
+
+        Spec(boolean aead, int keyLength, int blockSize, String keyAlgorithm, String... transformations) {
+            this.aead = aead;
+            this.keyLength = keyLength;
+            this.blockSize = blockSize;
+            this.keyAlgorithm = keyAlgorithm;
+            this.transformations = transformations;
         }
-    }
 
-    private static volatile String chachaName;
-    private static volatile boolean chachaProbed;
-
-    private static String chachaTransformation() {
-        if (chachaProbed) return chachaName;
-        for (String candidate : new String[]{"ChaCha20/Poly1305/NoPadding", "ChaCha20-Poly1305"}) {
-            try {
-                Cipher.getInstance(candidate);
-                chachaName = candidate;
-                break;
-            } catch (GeneralSecurityException ignored) {
-                // try the next name
+        String transformation() {
+            for (String candidate : transformations) {
+                if (available(candidate)) return candidate;
             }
+            return null;
         }
-        chachaProbed = true;
-        return chachaName;
+    }
+
+    private static Spec spec(String name) {
+        switch (name.toUpperCase(Locale.US)) {
+            case "AES-128-GCM": return new Spec(true, 16, 16, "AES", "AES/GCM/NoPadding");
+            case "AES-192-GCM": return new Spec(true, 24, 16, "AES", "AES/GCM/NoPadding");
+            case "AES-256-GCM": return new Spec(true, 32, 16, "AES", "AES/GCM/NoPadding");
+            case "CHACHA20-POLY1305":
+                return new Spec(true, 32, 1, "ChaCha20", "ChaCha20/Poly1305/NoPadding", "ChaCha20-Poly1305");
+            case "AES-128-CBC": return new Spec(false, 16, 16, "AES", "AES/CBC/PKCS5Padding");
+            case "AES-192-CBC": return new Spec(false, 24, 16, "AES", "AES/CBC/PKCS5Padding");
+            case "AES-256-CBC": return new Spec(false, 32, 16, "AES", "AES/CBC/PKCS5Padding");
+            case "BF-CBC": return new Spec(false, 16, 8, "Blowfish", "Blowfish/CBC/PKCS5Padding");
+            default: return null;
+        }
+    }
+
+    private static final java.util.Map<String, Boolean> AVAILABLE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean available(String transformation) {
+        Boolean known = AVAILABLE.get(transformation);
+        if (known != null) return known;
+        boolean found;
+        try {
+            Cipher.getInstance(transformation);
+            found = true;
+        } catch (GeneralSecurityException error) {
+            found = false;
+        }
+        AVAILABLE.put(transformation, found);
+        return found;
+    }
+
+    static boolean isSupported(String cipherName) {
+        Spec spec = spec(OvpnConfig.normalizeCipher(cipherName));
+        return spec != null && spec.transformation() != null;
+    }
+
+    static boolean isAead(String cipherName) {
+        Spec spec = spec(OvpnConfig.normalizeCipher(cipherName));
+        return spec != null && spec.aead;
     }
 
     /** Encrypts {@code plaintext}; {@code head} is the 1- or 4-byte opcode prefix. */
     synchronized byte[] encrypt(byte[] head, byte[] plaintext, int offset, int length) throws GeneralSecurityException {
         long packetId = sendPacketId++;
+        return aead ? encryptAead(head, packetId, plaintext, offset, length)
+                : encryptCbc(head, packetId, plaintext, offset, length);
+    }
+
+    private byte[] encryptAead(byte[] head, long packetId, byte[] plaintext, int offset, int length)
+            throws GeneralSecurityException {
         byte[] out = new byte[head.length + 4 + TAG + length];
         System.arraycopy(head, 0, out, 0, head.length);
         OvpnControlWrapper.putInt(out, head.length, packetId);
         Cipher cipher = Cipher.getInstance(transformation);
-        cipher.init(Cipher.ENCRYPT_MODE, encryptKey, spec(nonce(packetId, encryptIv)));
+        cipher.init(Cipher.ENCRYPT_MODE, encryptKey, aeadSpec(nonce(packetId, encryptIv)));
         if (head.length == 4) {
             cipher.updateAAD(out, 0, 8);
         } else {
@@ -108,34 +170,82 @@ final class OvpnDataCipher {
         return out;
     }
 
+    private byte[] encryptCbc(byte[] head, long packetId, byte[] plaintext, int offset, int length)
+            throws GeneralSecurityException {
+        byte[] iv = new byte[blockSize];
+        random.nextBytes(iv);
+        byte[] inner = new byte[4 + length];
+        OvpnControlWrapper.putInt(inner, 0, packetId);
+        System.arraycopy(plaintext, offset, inner, 4, length);
+        Cipher cipher = Cipher.getInstance(transformation);
+        cipher.init(Cipher.ENCRYPT_MODE, encryptKey, new IvParameterSpec(iv));
+        byte[] ciphertext = cipher.doFinal(inner);
+        Mac mac = Mac.getInstance(macAlgorithm);
+        mac.init(encryptMac);
+        mac.update(iv);
+        mac.update(ciphertext);
+        byte[] tag = mac.doFinal();
+        byte[] out = new byte[head.length + macLength + iv.length + ciphertext.length];
+        System.arraycopy(head, 0, out, 0, head.length);
+        System.arraycopy(tag, 0, out, head.length, macLength);
+        System.arraycopy(iv, 0, out, head.length + macLength, iv.length);
+        System.arraycopy(ciphertext, 0, out, head.length + macLength + iv.length, ciphertext.length);
+        return out;
+    }
+
     /** Decrypts a data packet whose head is {@code headLength} bytes; returns null when it is invalid or replayed. */
     byte[] decrypt(byte[] packet, int length, int headLength) {
-        if (length < headLength + 4 + TAG) return null;
-        long packetId = OvpnControlWrapper.getInt(packet, headLength);
         try {
-            Cipher cipher = Cipher.getInstance(transformation);
-            cipher.init(Cipher.DECRYPT_MODE, decryptKey, spec(nonce(packetId, decryptIv)));
-            if (headLength == 4) {
-                cipher.updateAAD(packet, 0, 8);
-            } else {
-                cipher.updateAAD(packet, headLength, 4);
-            }
-            int ctOffset = headLength + 4 + TAG;
-            int ctLength = length - ctOffset;
-            byte[] joined = new byte[ctLength + TAG];
-            System.arraycopy(packet, ctOffset, joined, 0, ctLength);
-            System.arraycopy(packet, headLength + 4, joined, ctLength, TAG);
-            byte[] plaintext = cipher.doFinal(joined);
-            synchronized (replay) {
-                if (!replay.accept(packetId)) return null;
-            }
-            return plaintext;
+            return aead ? decryptAead(packet, length, headLength) : decryptCbc(packet, length, headLength);
         } catch (GeneralSecurityException error) {
             return null;
         }
     }
 
-    private AlgorithmParameterSpec spec(byte[] nonce) {
+    private byte[] decryptAead(byte[] packet, int length, int headLength) throws GeneralSecurityException {
+        if (length < headLength + 4 + TAG) return null;
+        long packetId = OvpnControlWrapper.getInt(packet, headLength);
+        Cipher cipher = Cipher.getInstance(transformation);
+        cipher.init(Cipher.DECRYPT_MODE, decryptKey, aeadSpec(nonce(packetId, decryptIv)));
+        if (headLength == 4) {
+            cipher.updateAAD(packet, 0, 8);
+        } else {
+            cipher.updateAAD(packet, headLength, 4);
+        }
+        int ctOffset = headLength + 4 + TAG;
+        int ctLength = length - ctOffset;
+        byte[] joined = new byte[ctLength + TAG];
+        System.arraycopy(packet, ctOffset, joined, 0, ctLength);
+        System.arraycopy(packet, headLength + 4, joined, ctLength, TAG);
+        byte[] plaintext = cipher.doFinal(joined);
+        synchronized (replay) {
+            if (!replay.accept(packetId)) return null;
+        }
+        return plaintext;
+    }
+
+    private byte[] decryptCbc(byte[] packet, int length, int headLength) throws GeneralSecurityException {
+        int ivOffset = headLength + macLength;
+        int ctOffset = ivOffset + blockSize;
+        if (length < ctOffset + blockSize) return null;
+        Mac mac = Mac.getInstance(macAlgorithm);
+        mac.init(decryptMac);
+        mac.update(packet, ivOffset, length - ivOffset);
+        byte[] expected = mac.doFinal();
+        if (!MessageDigest.isEqual(expected, Arrays.copyOfRange(packet, headLength, ivOffset))) return null;
+        Cipher cipher = Cipher.getInstance(transformation);
+        cipher.init(Cipher.DECRYPT_MODE, decryptKey,
+                new IvParameterSpec(Arrays.copyOfRange(packet, ivOffset, ctOffset)));
+        byte[] inner = cipher.doFinal(packet, ctOffset, length - ctOffset);
+        if (inner.length < 4) return null;
+        long packetId = OvpnControlWrapper.getInt(inner, 0);
+        synchronized (replay) {
+            if (!replay.accept(packetId)) return null;
+        }
+        return Arrays.copyOfRange(inner, 4, inner.length);
+    }
+
+    private AlgorithmParameterSpec aeadSpec(byte[] nonce) {
         return chacha ? new IvParameterSpec(nonce) : new GCMParameterSpec(TAG * 8, nonce);
     }
 
@@ -146,9 +256,9 @@ final class OvpnDataCipher {
         return nonce;
     }
 
-    /** Wipes key references that are no longer needed (best effort). */
+    /** Wipes key material that is no longer needed (best effort). */
     void destroy() {
-        Arrays.fill(encryptIv, (byte) 0);
-        Arrays.fill(decryptIv, (byte) 0);
+        if (encryptIv != null) Arrays.fill(encryptIv, (byte) 0);
+        if (decryptIv != null) Arrays.fill(decryptIv, (byte) 0);
     }
 }

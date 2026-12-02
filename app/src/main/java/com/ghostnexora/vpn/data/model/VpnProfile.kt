@@ -58,6 +58,13 @@ data class VpnProfile(
     @ColumnInfo(name = "udpgw", defaultValue = "''")
     val udpgw: String = "",
 
+    /**
+     * Payload HTTP enviado antes del transporte en los modos que lo admiten
+     * fuera del campo payload (OpenVPN por TCP, cuyo payload es el perfil .ovpn).
+     */
+    @ColumnInfo(name = "transport_payload", defaultValue = "''")
+    val transportPayload: String = "",
+
     // Proxy embebido (proxy_host, proxy_port, proxy_type)
     @Embedded
     val proxy: ProxyConfig = ProxyConfig(),

@@ -34,7 +34,8 @@ abstract class OvpnControlWrapper {
 
     static OvpnControlWrapper create(OvpnConfig config) throws OvpnException {
         try {
-            if (config.tlsCryptKey != null) return new TlsCrypt(config.tlsCryptKey);
+            if (config.tlsCryptV2Key != null) return new TlsCrypt(config.tlsCryptV2Key, config.tlsCryptV2Wkc);
+            if (config.tlsCryptKey != null) return new TlsCrypt(config.tlsCryptKey, null);
             if (config.tlsAuthKey != null) return new TlsAuth(config.tlsAuthKey, config.keyDirection, config.authDigest);
             return new Plain();
         } catch (GeneralSecurityException error) {
@@ -52,6 +53,10 @@ abstract class OvpnControlWrapper {
             case "SHA512": return 64;
             default: return -1;
         }
+    }
+
+    boolean usesTlsCryptV2() {
+        return this instanceof TlsCrypt && ((TlsCrypt) this).wrappedClientKey != null;
     }
 
     static String macAlgorithm(String digest) {
@@ -182,8 +187,11 @@ abstract class OvpnControlWrapper {
         private final SecretKeySpec inCipher;
         private final SecretKeySpec inMac;
         private final ReplayCounter replay = new ReplayCounter();
+        private final byte[] wrappedClientKey;
 
-        TlsCrypt(byte[] staticKey) throws GeneralSecurityException {
+        /** @param wrappedClientKey tls-crypt-v2 WKc appended to the initial reset, or null for tls-crypt. */
+        TlsCrypt(byte[] staticKey, byte[] wrappedClientKey) throws GeneralSecurityException {
+            this.wrappedClientKey = wrappedClientKey;
             // The client always uses the inverse key direction for tls-crypt.
             outCipher = new SecretKeySpec(OvpnStaticKey.cipherKey(staticKey, 1, 32), "AES");
             outMac = new SecretKeySpec(OvpnStaticKey.hmacKey(staticKey, 1, 32), "HmacSHA256");
@@ -209,6 +217,11 @@ abstract class OvpnControlWrapper {
             cipher.init(Cipher.ENCRYPT_MODE, outCipher, new IvParameterSpec(Arrays.copyOf(tag, 16)));
             byte[] encrypted = cipher.doFinal(body);
             System.arraycopy(encrypted, 0, out, PREFIX + TAG, encrypted.length);
+            if (wrappedClientKey != null && ((op & 0xFF) >>> 3) == OvpnSession.P_CONTROL_HARD_RESET_CLIENT_V3) {
+                byte[] withKey = Arrays.copyOf(out, out.length + wrappedClientKey.length);
+                System.arraycopy(wrappedClientKey, 0, withKey, out.length, wrappedClientKey.length);
+                return withKey;
+            }
             return out;
         }
 

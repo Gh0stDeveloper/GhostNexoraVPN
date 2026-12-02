@@ -15,8 +15,8 @@ public final class NativeRuntimeArchitecture {
     public static NativeRuntimePlan plan(ConnectionMode mode) {
         if (mode == null) throw new IllegalArgumentException("mode == null");
         if (mode == ConnectionMode.OPENVPN) {
-            return new NativeRuntimePlan("TUN Android · NAT IPv4 propio", "Cliente OpenVPN propio (Java)", null, true, true,
-                    "Compatible con servidores OpenVPN 2.4+ · IPv4 en esta fase");
+            return new NativeRuntimePlan("TUN Android · NAT IPv4/IPv6 propio", "Cliente OpenVPN propio (Java)", null, true, true,
+                    "Compatible con servidores OpenVPN 2.3+ · UDP/TCP · proxy y payload por TCP · IPv4/IPv6");
         }
         if (mode == ConnectionMode.SSH_SLOWDNS) {
             return new NativeRuntimePlan(XRAY_TUN, "JSch SSH + SlowDNS", "DNSTT local → SSH → SOCKS5", true, true,

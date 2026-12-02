@@ -667,6 +667,7 @@ data class VpnProfileJson(
     val tlsVerificationMode: String? = TlsVerificationMode.STRICT.id,
     val payload: String? = "",
     val udpgw: String? = "",
+    val transportPayload: String? = "",
     val proxy: ProxyJson? = null,
     val tags: List<String>? = emptyList(),
     val notes: String? = "",
@@ -691,6 +692,7 @@ data class VpnProfileJson(
             tlsVerificationMode = TlsVerificationMode.fromStored(tlsVerificationMode).id,
             payload = payload.orEmpty(),
             udpgw = udpgw.orEmpty().trim(),
+            transportPayload = transportPayload.orEmpty(),
             proxy = ProxyConfig(
                 host = proxy?.host.orEmpty(),
                 port = proxy?.port ?: 0,
@@ -726,6 +728,7 @@ fun VpnProfile.toJson() = VpnProfileJson(
     tlsVerificationMode = selectedTlsVerificationMode.id,
     payload = payload,
     udpgw = udpgw,
+    transportPayload = transportPayload,
     proxy = ProxyJson(proxy.host, proxy.port, proxy.type),
     tags = tags,
     notes = notes,

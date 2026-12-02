@@ -11,7 +11,12 @@ import com.ghostnexora.vpn.data.model.VpnProfile;
 import com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig;
 import com.ghostnexora.vpn.tunnel.openvpn.OvpnException;
 import com.ghostnexora.vpn.tunnel.openvpn.OvpnNat;
+import com.ghostnexora.vpn.tunnel.openvpn.OvpnProxy;
 import com.ghostnexora.vpn.tunnel.openvpn.OvpnPushReply;
+import com.ghostnexora.vpn.util.PayloadAction;
+import com.ghostnexora.vpn.util.PayloadContext;
+import com.ghostnexora.vpn.util.PayloadEngine;
+import com.ghostnexora.vpn.util.PayloadPlan;
 import com.ghostnexora.vpn.tunnel.openvpn.OvpnSession;
 
 import java.io.Closeable;
@@ -43,6 +48,7 @@ import kotlin.jvm.functions.Function1;
  */
 public final class OpenVpnTunnel implements Closeable {
     public static final String TUN_ADDRESS = "10.20.0.2";
+    public static final String TUN_ADDRESS6 = "fd00:20::2";
     private static final int MSS_LIMIT = 1360;
     private static final int MAX_PACKET = 32_767;
 
@@ -90,6 +96,7 @@ public final class OpenVpnTunnel implements Closeable {
                 deliver(packet, offset, length);
             }
         });
+        session.setTransportOptions(proxyOverride(), payloadSource());
         OvpnPushReply reply;
         try {
             reply = session.connect(45_000L);
@@ -99,16 +106,48 @@ public final class OpenVpnTunnel implements Closeable {
         }
         tunnelAddress = reply.localAddress;
         pushedDns = new ArrayList<>(reply.dnsServers);
-        if (reply.ipv6Address != null) status("[OPENVPN] IPv6 asignado; esta versión solo reenvía IPv4");
+        boolean ipv6 = reply.ipv6Address != null && preferences.getIpMode().getCapturesIpv6();
+        if (reply.ipv6Address != null && !ipv6) {
+            status("[OPENVPN] El servidor asignó IPv6, pero el modo de red actual solo enruta IPv4");
+        }
         try {
             nat = new OvpnNat(TUN_ADDRESS, tunnelAddress, pushedDns.isEmpty() ? null : pushedDns.get(0),
-                    preferences.dnsServers(), MSS_LIMIT);
+                    preferences.dnsServers(), MSS_LIMIT, ipv6 ? TUN_ADDRESS6 : null, ipv6 ? reply.ipv6Address : null);
         } catch (IOException error) {
             session.close();
             throw new IllegalStateException("Dirección asignada por el servidor no válida: " + tunnelAddress, error);
         }
         if (!pushedDns.isEmpty()) status("[DNS] DNS del servidor OpenVPN · " + String.join(", ", pushedDns));
         if (tunFd >= 0) startReader(tunFd);
+    }
+
+    /** Proxy configured in the app for this profile; it replaces the one in the .ovpn file. */
+    private OvpnConfig.Proxy proxyOverride() {
+        String host = profile.getProxy().getHost().trim();
+        int port = profile.getProxy().getPort();
+        if (host.isEmpty() || port < 1 || port > 65_535) return null;
+        boolean socks = profile.getProxy().getType().toLowerCase(java.util.Locale.US).startsWith("socks");
+        return new OvpnConfig.Proxy(!socks, host, port, null, "1.1", null, null, null);
+    }
+
+    /** Custom HTTP payload rendered with the app payload engine. */
+    private OvpnProxy.PayloadSource payloadSource() {
+        String raw = profile.getTransportPayload();
+        if (raw == null || raw.trim().isEmpty()) return null;
+        return (host, port) -> {
+            PayloadPlan plan = PayloadEngine.INSTANCE.compile(raw, new PayloadContext(
+                    host, port, host, profile.getProxy().getHost(), profile.getProxy().getPort()), null);
+            List<OvpnProxy.Step> steps = new ArrayList<>();
+            for (PayloadAction action : plan.getActions()) {
+                if (action instanceof PayloadAction.Send) {
+                    steps.add(new OvpnProxy.Step(((PayloadAction.Send) action).getText()
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8), 0));
+                } else if (action instanceof PayloadAction.Delay) {
+                    steps.add(new OvpnProxy.Step(null, ((PayloadAction.Delay) action).getMillis()));
+                }
+            }
+            return steps;
+        };
     }
 
     private OvpnSession.SocketFactory sockets() {
@@ -140,7 +179,8 @@ public final class OpenVpnTunnel implements Closeable {
         reader = new Thread(this::readLoop, "openvpn-tun");
         reader.setDaemon(true);
         reader.start();
-        status("[TUN] Reenvío IPv4 activo · " + TUN_ADDRESS + " ⇄ " + tunnelAddress);
+        status("[TUN] Reenvío activo · " + TUN_ADDRESS + " ⇄ " + tunnelAddress
+                + (nat.routesIpv6() ? " · IPv6 incluido" : " · solo IPv4"));
     }
 
     private void readLoop() {

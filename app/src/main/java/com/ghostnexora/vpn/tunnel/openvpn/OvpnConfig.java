@@ -19,6 +19,30 @@ public final class OvpnConfig {
     /** Data packet compression framing negotiated with the server. */
     public enum Compression { NONE, LZO, V1, V2 }
 
+    /** HTTP CONNECT or SOCKS5 proxy used to reach a TCP remote. */
+    public static final class Proxy {
+        public final boolean http;
+        public final String host;
+        public final int port;
+        public final List<String> headers;
+        public final String httpVersion;
+        public final String userAgent;
+        public final String username;
+        public final String password;
+
+        public Proxy(boolean http, String host, int port, List<String> headers, String httpVersion,
+                     String userAgent, String username, String password) {
+            this.http = http;
+            this.host = host;
+            this.port = port;
+            this.headers = headers == null ? Collections.<String>emptyList() : Collections.unmodifiableList(headers);
+            this.httpVersion = httpVersion == null ? "1.0" : httpVersion;
+            this.userAgent = userAgent;
+            this.username = username;
+            this.password = password;
+        }
+    }
+
     public static final class Remote {
         public final String host;
         public final int port;
@@ -47,6 +71,11 @@ public final class OvpnConfig {
     /** -1 = bidirectional, 0 or 1 = key-direction. */
     public final int keyDirection;
     public final byte[] tlsCryptKey;
+    /** tls-crypt-v2 client key (Kc, 256 bytes) and its wrapped copy (WKc) sent to the server. */
+    public final byte[] tlsCryptV2Key;
+    public final byte[] tlsCryptV2Wkc;
+    /** Upstream proxy declared in the profile (http-proxy / socks-proxy), or null. */
+    public final Proxy proxy;
     public final String authDigest;
     public final List<String> dataCiphers;
     public final String cipher;
@@ -73,6 +102,10 @@ public final class OvpnConfig {
         tlsAuthKey = b.tlsAuthKey;
         keyDirection = b.keyDirection;
         tlsCryptKey = b.tlsCryptKey;
+        tlsCryptV2Key = b.tlsCryptV2Key;
+        tlsCryptV2Wkc = b.tlsCryptV2Wkc;
+        proxy = b.proxyHost == null ? null : new Proxy(b.proxyHttp, b.proxyHost, b.proxyPort,
+                b.proxyHeaders, b.proxyVersion, b.proxyAgent, b.proxyUser, b.proxyPassword);
         authDigest = b.authDigest;
         dataCiphers = Collections.unmodifiableList(b.dataCiphers);
         cipher = b.cipher;
@@ -100,6 +133,7 @@ public final class OvpnConfig {
         List<String> source = dataCiphers.isEmpty()
                 ? java.util.Arrays.asList("AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305")
                 : dataCiphers;
+        // Legacy CBC ciphers are only offered when the profile names them.
         for (String name : source) {
             if (OvpnDataCipher.isSupported(name) && !result.contains(name)) result.add(name);
         }
@@ -109,8 +143,10 @@ public final class OvpnConfig {
 
     public String transportSummary() {
         Remote first = remotes.get(0);
-        String wrap = tlsCryptKey != null ? "tls-crypt" : tlsAuthKey != null ? "tls-auth" : "sin tls-auth";
-        return (first.tcp ? "TCP" : "UDP") + " · " + wrap;
+        String wrap = tlsCryptV2Key != null ? "tls-crypt-v2" : tlsCryptKey != null ? "tls-crypt"
+                : tlsAuthKey != null ? "tls-auth" : "sin tls-auth";
+        String via = proxy == null ? "" : proxy.http ? " · proxy HTTP" : " · proxy SOCKS5";
+        return (first.tcp ? "TCP" : "UDP") + " · " + wrap + via;
     }
 
     // ── Parsing ─────────────────────────────────────────────────────────
@@ -247,6 +283,17 @@ public final class OvpnConfig {
         byte[] tlsAuthKey;
         int keyDirection = -1;
         byte[] tlsCryptKey;
+        byte[] tlsCryptV2Key;
+        byte[] tlsCryptV2Wkc;
+        boolean tlsCryptV2Referenced;
+        boolean proxyHttp;
+        String proxyHost;
+        int proxyPort;
+        final List<String> proxyHeaders = new ArrayList<>();
+        String proxyVersion;
+        String proxyAgent;
+        String proxyUser;
+        String proxyPassword;
         String authDigest = "SHA1";
         String cipher;
         boolean authUserPass;
@@ -299,8 +346,18 @@ public final class OvpnConfig {
                     if (values.size() > 1) inlinePassword = values.get(1);
                     break;
                 }
-                case "tls-crypt-v2":
-                    throw new OvpnException("tls-crypt-v2 todavía no es compatible (fase 2)");
+                case "tls-crypt-v2": {
+                    byte[] decoded = OvpnStaticKey.parseTlsCryptV2Client(content);
+                    tlsCryptV2Key = java.util.Arrays.copyOf(decoded, OvpnStaticKey.LENGTH);
+                    tlsCryptV2Wkc = java.util.Arrays.copyOfRange(decoded, OvpnStaticKey.LENGTH, decoded.length);
+                    break;
+                }
+                case "http-proxy-user-pass": {
+                    String[] parts = content.replace("\r", "").trim().split("\n");
+                    proxyUser = parts.length > 0 ? parts[0].trim() : null;
+                    proxyPassword = parts.length > 1 ? parts[1].trim() : "";
+                    break;
+                }
                 case "secret":
                     throw new OvpnException("El modo de clave estática (secret) no es compatible");
                 case "dh":
@@ -408,10 +465,32 @@ public final class OvpnConfig {
                 case "secret":
                     throw new OvpnException("El modo de clave estática (secret) no es compatible");
                 case "tls-crypt-v2":
-                    throw new OvpnException("tls-crypt-v2 todavía no es compatible (fase 2)");
+                    requireInline(name, args);
+                    tlsCryptV2Referenced = true;
+                    break;
                 case "http-proxy":
                 case "socks-proxy":
-                    throw new OvpnException("OpenVPN a través de proxy llegará en la fase 2");
+                    proxyHttp = name.equals("http-proxy");
+                    proxyHost = arg(args, 1, name);
+                    proxyPort = args.size() > 2 ? parsePort(args.get(2)) : (proxyHttp ? 8080 : 1080);
+                    if (args.size() > 3 && !args.get(3).equalsIgnoreCase("[inline]")
+                            && !args.get(3).equalsIgnoreCase("none")) {
+                        warnings.add("La autenticación del proxy debe ir en <http-proxy-user-pass>");
+                    }
+                    break;
+                case "http-proxy-option": {
+                    String option = arg(args, 1, name).toUpperCase(Locale.US);
+                    if (option.equals("VERSION")) {
+                        proxyVersion = arg(args, 2, name);
+                    } else if (option.equals("AGENT")) {
+                        proxyAgent = joinFrom(args, 2);
+                    } else if (option.equals("CUSTOM-HEADER")) {
+                        String header = arg(args, 2, name);
+                        String value = joinFrom(args, 3);
+                        proxyHeaders.add(value.isEmpty() ? header : header + ": " + value);
+                    }
+                    break;
+                }
                 case "fragment":
                     throw new OvpnException("La opción fragment no es compatible");
                 case "tls-server":
@@ -429,6 +508,11 @@ public final class OvpnConfig {
                 throw new OvpnException("La opción " + name + " apunta al archivo \"" + args.get(1)
                         + "\". Usa un .ovpn con los certificados incrustados (<" + name + ">)");
             }
+        }
+
+        static String joinFrom(List<String> args, int index) {
+            if (args.size() <= index) return "";
+            return String.join(" ", args.subList(index, args.size()));
         }
 
         static int parseDirection(String value) throws OvpnException {
@@ -462,6 +546,9 @@ public final class OvpnConfig {
                 throw new OvpnException("El perfil no tiene certificado de cliente ni auth-user-pass");
             }
             if (tlsAuthReferenced && tlsAuthKey == null) throw new OvpnException("Falta el bloque <tls-auth>");
+            if (tlsCryptV2Referenced && tlsCryptV2Key == null) throw new OvpnException("Falta el bloque <tls-crypt-v2>");
+            int wrappers = (tlsAuthKey != null ? 1 : 0) + (tlsCryptKey != null ? 1 : 0) + (tlsCryptV2Key != null ? 1 : 0);
+            if (wrappers > 1) throw new OvpnException("Solo puede usarse uno de tls-auth, tls-crypt o tls-crypt-v2");
             if (tlsCryptReferenced && tlsCryptKey == null) throw new OvpnException("Falta el bloque <tls-crypt>");
             if (tlsAuthKey != null && tlsCryptKey != null) {
                 throw new OvpnException("tls-auth y tls-crypt no pueden usarse a la vez");

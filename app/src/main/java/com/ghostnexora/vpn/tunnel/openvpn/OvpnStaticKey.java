@@ -37,6 +37,27 @@ final class OvpnStaticKey {
         return key;
     }
 
+    /**
+     * tls-crypt-v2 client key: base64 of Kc (256 bytes) followed by the
+     * server-wrapped key WKc, which the client sends to the server verbatim.
+     */
+    static byte[] parseTlsCryptV2Client(String text) throws OvpnException {
+        StringBuilder base64 = new StringBuilder();
+        for (String raw : text.replace("\r", "").split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("-----") || line.startsWith("#")) continue;
+            base64.append(line);
+        }
+        byte[] decoded;
+        try {
+            decoded = java.util.Base64.getDecoder().decode(base64.toString());
+        } catch (IllegalArgumentException error) {
+            throw new OvpnException("La clave tls-crypt-v2 no es base64 válida");
+        }
+        if (decoded.length <= LENGTH + 2) throw new OvpnException("La clave tls-crypt-v2 del cliente no es válida");
+        return decoded;
+    }
+
     static byte[] cipherKey(byte[] key, int slot, int length) {
         int offset = slot * 128;
         return Arrays.copyOfRange(key, offset, offset + length);

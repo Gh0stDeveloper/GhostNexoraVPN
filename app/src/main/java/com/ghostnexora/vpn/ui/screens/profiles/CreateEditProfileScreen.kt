@@ -257,7 +257,7 @@ fun CreateEditProfileScreen(
                     ConnectionMode.UDP -> HysteriaSection(state, viewModel)
                     ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
                     ConnectionMode.WIREGUARD -> WireGuardSection(state, viewModel)
-                    ConnectionMode.OPENVPN -> Unit
+                    ConnectionMode.OPENVPN -> OpenVpnTransportSection(state, viewModel)
                     ConnectionMode.SSH_SLOWDNS -> {
                         SlowDnsSection(state, viewModel)
                         SshTransportSection(state, viewModel)
@@ -996,6 +996,68 @@ private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewMo
             minLines = 5,
             monospace = true
         )
+    }
+}
+
+@Composable
+private fun OpenVpnTransportSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    var enabled by rememberSaveable {
+        mutableStateOf(state.proxyHost.isNotBlank() || state.transportPayload.isNotBlank())
+    }
+    val remote = remember(state.payload) {
+        runCatching { com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(state.payload).remotes.first() }.getOrNull()
+    }
+    SectionCard(
+        title = stringResource(R.string.openvpn_transport_section),
+        subtitle = stringResource(R.string.openvpn_transport_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.openvpn_transport_switch),
+            subtitle = stringResource(R.string.openvpn_transport_switch_hint),
+            checked = enabled,
+            onCheckedChange = { checked ->
+                enabled = checked
+                if (!checked) viewModel.clearOpenVpnTransport()
+            }
+        )
+        if (enabled) {
+            if (remote != null && !remote.tcp) {
+                InfoBanner(stringResource(R.string.openvpn_err_proxy_udp), tone = BannerTone.WARNING)
+            }
+            FieldCaption(stringResource(R.string.editor_caption_proxy))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                FormField(
+                    value = state.proxyHost,
+                    onValueChange = viewModel::onProxyHostChange,
+                    label = stringResource(R.string.editor_proxy_host),
+                    keyboardType = KeyboardType.Uri,
+                    modifier = Modifier.weight(0.68f)
+                )
+                FormField(
+                    value = state.proxyPort,
+                    onValueChange = viewModel::onProxyPortChange,
+                    label = stringResource(R.string.editor_port),
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(0.32f)
+                )
+            }
+            SegmentedSelector(
+                options = listOf("http", "socks5"),
+                selected = state.proxyType.ifBlank { "http" },
+                label = { if (it == "http") "HTTP CONNECT" else "SOCKS5" },
+                onSelect = viewModel::onProxyTypeChange
+            )
+            AdvancedPayloadEditor(
+                payload = state.transportPayload,
+                host = remote?.host ?: "",
+                port = remote?.port ?: 443,
+                sni = remote?.host ?: "",
+                proxyHost = state.proxyHost,
+                proxyPort = state.proxyPort.toIntOrNull() ?: 0,
+                onPayloadChange = viewModel::onTransportPayloadChange
+            )
+        }
     }
 }
 

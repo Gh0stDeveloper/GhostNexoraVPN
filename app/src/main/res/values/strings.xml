@@ -852,4 +852,11 @@
     <string name="openvpn_alternatives">Servidores alternativos</string>
     <string name="openvpn_profile_text">Contenido del perfil</string>
     <string name="openvpn_profile_text_hint">También puedes pegar aquí el texto del .ovpn.</string>
+
+    <!-- OpenVPN proxy y payload -->
+    <string name="openvpn_err_proxy_udp">El proxy y el payload solo funcionan con servidores OpenVPN por TCP.</string>
+    <string name="openvpn_transport_section">Proxy y payload</string>
+    <string name="openvpn_transport_section_hint">Opcional. Para servidores OpenVPN por TCP.</string>
+    <string name="openvpn_transport_switch">Conectar a través de proxy o payload</string>
+    <string name="openvpn_transport_switch_hint">Reemplaza el proxy del archivo .ovpn si lo tiene.</string>
 </resources>

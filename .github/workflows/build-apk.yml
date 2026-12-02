@@ -221,10 +221,11 @@ jobs:
           database = Path("app/src/main/java/com/ghostnexora/vpn/data/local/AppDatabase.kt").read_text()
           profile = Path("app/src/main/java/com/ghostnexora/vpn/data/model/VpnProfile.kt").read_text()
           required_database = (
-              "version = 5",
+              "version = 6",
               "Migration(2, 3)",
               "Migration(3, 4)",
               "Migration(4, 5)",
+              "Migration(5, 6)",
               "ADD COLUMN tls_verification_mode TEXT NOT NULL DEFAULT 'strict'",
               "ADD COLUMN note_html TEXT NOT NULL DEFAULT ''",
               "ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0",
@@ -232,7 +233,8 @@ jobs:
               "ADD COLUMN locked_package_id TEXT NOT NULL DEFAULT ''",
               "ADD COLUMN protection_version INTEGER NOT NULL DEFAULT 0",
               "ADD COLUMN udpgw TEXT NOT NULL DEFAULT ''",
-              ".addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)",
+              "ADD COLUMN transport_payload TEXT NOT NULL DEFAULT ''",
+              ".addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)",
           )
           required_profile = (
               'name = "tls_verification_mode"',
@@ -243,6 +245,7 @@ jobs:
               'name = "locked_package_id"',
               'name = "protection_version"',
               'name = "udpgw"',
+              'name = "transport_payload"',
           )
           missing = [
               token
@@ -255,7 +258,7 @@ jobs:
           ]
           if missing:
               raise SystemExit(f"Profile migration chain is incomplete: {missing}")
-          print("Profile migrations 2 -> 3 -> 4 -> 5 verified")
+          print("Profile migrations 2 -> 3 -> 4 -> 5 -> 6 verified")
           PY
 
       - name: Start reference OpenVPN servers
@@ -285,7 +288,7 @@ jobs:
           tests, skipped = int(suite.get("tests")), int(suite.get("skipped", 0))
           failures = int(suite.get("failures", 0)) + int(suite.get("errors", 0))
           print(f"OpenVPN interop: {tests} tests, {skipped} skipped, {failures} failed")
-          if tests < 3 or skipped or failures:
+          if tests < 6 or skipped or failures:
               raise SystemExit("OpenVPN interoperability test did not run completely")
           PY
 

@@ -60,6 +60,7 @@ public final class OvpnSession implements Closeable {
     static final int P_CONTROL_HARD_RESET_CLIENT_V2 = 7;
     static final int P_CONTROL_HARD_RESET_SERVER_V2 = 8;
     static final int P_DATA_V2 = 9;
+    static final int P_CONTROL_HARD_RESET_CLIENT_V3 = 10;
 
     static final byte[] PING = {
             0x2a, 0x18, 0x7b, (byte) 0xf3, 0x64, 0x1e, (byte) 0xb4, (byte) 0xcb,
@@ -85,6 +86,7 @@ public final class OvpnSession implements Closeable {
     private final Map<Integer, KeyState> keys = new ConcurrentHashMap<>();
     private final AtomicLong bytesIn = new AtomicLong();
     private final AtomicLong bytesOut = new AtomicLong();
+    private final AtomicLong decompressedPackets = new AtomicLong();
 
     private SSLContext sslContext;
     private OvpnControlWrapper wrapper;
@@ -111,6 +113,8 @@ public final class OvpnSession implements Closeable {
     private int pingRestartSeconds;
     private boolean compressedWarning;
     private int authFailures;
+    private OvpnConfig.Proxy proxyOverride;
+    private OvpnProxy.PayloadSource payloadSource;
 
     public OvpnSession(OvpnConfig config, String username, String password, SocketFactory sockets, Listener listener) {
         this.config = config;
@@ -125,6 +129,15 @@ public final class OvpnSession implements Closeable {
     }
 
     // ── Public API ──────────────────────────────────────────────────────
+
+    /**
+     * Optional proxy that replaces the one in the profile, and optional custom
+     * payload sent before OpenVPN. Both require a TCP remote.
+     */
+    public void setTransportOptions(OvpnConfig.Proxy proxy, OvpnProxy.PayloadSource payload) {
+        this.proxyOverride = proxy;
+        this.payloadSource = payload;
+    }
 
     /** Connects to the first reachable remote and waits for the pushed configuration. */
     public OvpnPushReply connect(long timeoutMs) throws OvpnException {
@@ -168,6 +181,9 @@ public final class OvpnSession implements Closeable {
     public long bytesIn() { return bytesIn.get(); }
 
     public long bytesOut() { return bytesOut.get(); }
+
+    /** Packets the server sent compressed (LZO or LZ4) that were decompressed. */
+    public long decompressedPackets() { return decompressedPackets.get(); }
 
     /** Encrypts and sends one IP packet. Packets are dropped while no data key is ready. */
     public void sendPacket(byte[] packet, int offset, int length) {
@@ -214,8 +230,14 @@ public final class OvpnSession implements Closeable {
         resetState();
         status("[OPENVPN] Conectando a " + remote.host + ":" + remote.port + " · " + (remote.tcp ? "TCP" : "UDP")
                 + " · " + config.transportSummary().split(" · ")[1]);
+        OvpnConfig.Proxy proxy = proxyOverride != null ? proxyOverride : config.proxy;
+        if ((proxy != null || payloadSource != null) && !remote.tcp) {
+            throw new OvpnException("El proxy y el payload solo funcionan con servidores OpenVPN por TCP");
+        }
         try {
-            transport = remote.tcp ? TcpTransport.open(sockets, remote, (int) Math.min(timeoutMs, 15_000L))
+            transport = remote.tcp
+                    ? TcpTransport.open(OvpnProxy.open(sockets, remote, proxy, payloadSource,
+                            (int) Math.min(timeoutMs, 15_000L), this::status))
                     : UdpTransport.open(sockets, remote);
         } catch (IOException error) {
             throw new OvpnException("No se pudo abrir el transporte: " + error.getMessage(), error);
@@ -478,8 +500,8 @@ public final class OvpnSession implements Closeable {
     private void applyPushReply(KeyState key, OvpnPushReply reply) throws OvpnException {
         String negotiated = reply.cipher != null ? reply.cipher : config.cipher;
         if (negotiated == null || !OvpnDataCipher.isSupported(negotiated)) {
-            throw new OvpnException("El servidor usa un cifrado de datos que todavía no es compatible ("
-                    + (negotiated != null ? negotiated : "BF-CBC") + "). Se requiere AES-GCM o ChaCha20-Poly1305");
+            throw new OvpnException("El servidor usa un cifrado de datos no compatible ("
+                    + (negotiated != null ? negotiated : "BF-CBC") + ")");
         }
         if (reply.localAddress == null) throw new OvpnException("El servidor no asignó una dirección IP (ifconfig)");
         cipherName = negotiated;
@@ -576,24 +598,33 @@ public final class OvpnSession implements Closeable {
                     System.arraycopy(data, 1, out, 1, out.length - 1);
                     return out;
                 }
-                warnCompressed();
+                if (first == 0x66) return decompressed(OvpnCompression.lzo(data, 1, data.length - 1));
+                if (first == 0x69) return decompressed(OvpnCompression.lz4(data, 1, data.length - 1));
                 return null;
             case V2:
-                if (first == 0x50) {
-                    if (data.length > 1 && data[1] == 0x00) return Arrays.copyOfRange(data, 2, data.length);
-                    warnCompressed();
-                    return null;
+                if (first != 0x50) return data;
+                if (data.length < 2) return null;
+                switch (data[1]) {
+                    case 0x00: return Arrays.copyOfRange(data, 2, data.length);
+                    case 0x01: return decompressed(OvpnCompression.lz4(data, 2, data.length - 2));
+                    case 0x02: return decompressed(OvpnCompression.lzo(data, 2, data.length - 2));
+                    default: return null;
                 }
-                return data;
             default:
                 return data;
         }
     }
 
+    private byte[] decompressed(byte[] data) {
+        if (data == null) warnCompressed();
+        else decompressedPackets.incrementAndGet();
+        return data;
+    }
+
     private void warnCompressed() {
         if (compressedWarning) return;
         compressedWarning = true;
-        status("[OPENVPN] El servidor envía datos comprimidos; la descompresión llegará en la fase 2");
+        status("[OPENVPN] Se descartó un paquete comprimido dañado o con un formato desconocido");
     }
 
     private void status(String message) {
@@ -637,7 +668,8 @@ public final class OvpnSession implements Closeable {
 
         void sendReset() throws IOException {
             int opcode = id == 0 && primary == null && pushReply == null
-                    ? P_CONTROL_HARD_RESET_CLIENT_V2 : P_CONTROL_SOFT_RESET_V1;
+                    ? (wrapper.usesTlsCryptV2() ? P_CONTROL_HARD_RESET_CLIENT_V3 : P_CONTROL_HARD_RESET_CLIENT_V2)
+                    : P_CONTROL_SOFT_RESET_V1;
             enqueue(opcode, new byte[0]);
             resetSent = true;
             flush();
@@ -737,7 +769,7 @@ public final class OvpnSession implements Closeable {
 
         void installData(String cipher) throws OvpnException {
             if (data != null) return;
-            data = new OvpnDataCipher(cipher, keyBlock);
+            data = new OvpnDataCipher(cipher, keyBlock, config.authDigest);
             Arrays.fill(keyBlock, (byte) 0);
         }
 
@@ -848,6 +880,9 @@ public final class OvpnSession implements Closeable {
                 + "IV_PROTO=6\n"
                 + "IV_NCP=2\n"
                 + "IV_CIPHERS=" + String.join(":", config.offeredCiphers()) + "\n"
+                + "IV_LZO=1\n"
+                + "IV_LZ4=1\n"
+                + "IV_LZ4v2=1\n"
                 + "IV_COMP_STUB=1\n"
                 + "IV_COMP_STUBv2=1\n"
                 + "IV_TCPNL=1\n"
@@ -950,8 +985,7 @@ public final class OvpnSession implements Closeable {
             this.output = socket.getOutputStream();
         }
 
-        static TcpTransport open(SocketFactory sockets, OvpnConfig.Remote remote, int timeoutMs) throws IOException {
-            Socket socket = sockets.tcp(remote.host, remote.port, timeoutMs);
+        static TcpTransport open(Socket socket) throws IOException {
             socket.setTcpNoDelay(true);
             socket.setSoTimeout(0);
             TcpTransport transport = new TcpTransport(socket);

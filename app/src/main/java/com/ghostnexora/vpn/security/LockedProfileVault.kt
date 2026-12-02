@@ -150,6 +150,7 @@ class LockedProfileVault @Inject constructor() {
         tlsVerificationMode = TlsVerificationMode.STRICT.id,
         payload = "",
         udpgw = "",
+        transportPayload = "",
         proxy = ProxyConfig(),
         tagsRaw = "",
         notes = "",

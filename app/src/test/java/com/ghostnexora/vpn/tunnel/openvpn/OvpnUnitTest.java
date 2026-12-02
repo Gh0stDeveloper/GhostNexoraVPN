@@ -41,8 +41,9 @@ public class OvpnUnitTest {
         assertEquals("SHA256", config.authDigest);
         assertEquals(OvpnConfig.Compression.LZO, config.compression);
         assertEquals("user1", config.inlineUsername);
-        assertTrue(config.offeredCiphers().contains("AES-256-GCM"));
-        assertFalse(config.offeredCiphers().contains("BF-CBC"));
+        assertEquals("AES-256-GCM", config.offeredCiphers().get(0));
+        assertTrue("the legacy cipher of the profile is offered last",
+                config.offeredCiphers().get(config.offeredCiphers().size() - 1).equals("AES-256-CBC"));
         assertTrue(OvpnConfig.looksLikeOvpn(text));
     }
 
@@ -52,7 +53,7 @@ public class OvpnUnitTest {
         expectError("client\nremote a 1194\nca ca.crt\nauth-user-pass\n");
         expectError("client\nremote a 1194\n<ca>\n" + CA + "\n</ca>\n");
         expectError("client\n<ca>\n" + CA + "\n</ca>\nauth-user-pass\n");
-        expectError("client\nremote a 1194\n<ca>\n" + CA + "\n</ca>\nauth-user-pass\nhttp-proxy 1.2.3.4 8080\n");
+        expectError("client\nremote a 1194\n<ca>\n" + CA + "\n</ca>\nauth-user-pass\nsecret static.key\n");
     }
 
     private static void expectError(String text) {
@@ -105,6 +106,39 @@ public class OvpnUnitTest {
         byte[] ipv6 = new byte[40];
         ipv6[0] = 0x60;
         assertFalse(nat.outbound(ipv6, 0, ipv6.length));
+    }
+
+    @Test
+    public void natTranslatesIpv6WhenTheServerPushesAnAddress() throws Exception {
+        OvpnNat nat = new OvpnNat("10.20.0.2", "10.8.0.6", null, null, 1360, "fd00:20::2", "fd84::1000/64");
+        assertTrue(nat.routesIpv6());
+        byte[] echo = icmp6("fd00:20::2", "fd84::1", 128);
+        assertEquals(0, OpenVpnInteropTest.icmp6Checksum(echo));
+        assertTrue(nat.outbound(echo, 0, echo.length));
+        assertArrayEquals(java.net.InetAddress.getByName("fd84::1000").getAddress(), Arrays.copyOfRange(echo, 8, 24));
+        assertEquals(0, OpenVpnInteropTest.icmp6Checksum(echo));
+
+        byte[] reply = icmp6("fd84::1", "fd84::1000", 129);
+        assertTrue(nat.inbound(reply, 0, reply.length));
+        assertArrayEquals(java.net.InetAddress.getByName("fd00:20::2").getAddress(), Arrays.copyOfRange(reply, 24, 40));
+        assertEquals(0, OpenVpnInteropTest.icmp6Checksum(reply));
+
+        OvpnNat ipv4Only = new OvpnNat("10.20.0.2", "10.8.0.6", null, null, 1360);
+        assertFalse(ipv4Only.outbound(icmp6("fd00:20::2", "fd84::1", 128), 0, 56));
+    }
+
+    private static byte[] icmp6(String source, String destination, int type) throws Exception {
+        byte[] p = new byte[40 + 16];
+        p[0] = 0x60;
+        p[5] = 16;
+        p[6] = 58;
+        p[7] = 64;
+        System.arraycopy(java.net.InetAddress.getByName(source).getAddress(), 0, p, 8, 16);
+        System.arraycopy(java.net.InetAddress.getByName(destination).getAddress(), 0, p, 24, 16);
+        p[40] = (byte) type;
+        for (int i = 44; i < p.length; i++) p[i] = (byte) i;
+        OvpnNat.putShort(p, 42, OpenVpnInteropTest.icmp6Checksum(p));
+        return p;
     }
 
     private static byte[] tcpSyn(byte[] source, byte[] destination, int mss) {
