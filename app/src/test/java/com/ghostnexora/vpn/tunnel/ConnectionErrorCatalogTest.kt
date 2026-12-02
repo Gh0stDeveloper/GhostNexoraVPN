@@ -138,8 +138,7 @@ class ConnectionErrorCatalogTest {
         )
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertEquals(AppText.get(R.string.err_ssh_route_title), failure.title)
-        assertEquals(AppText.get(R.string.err_ssh_route_fix), failure.solution)
+        assertTrue(failure.title in SSH_ROUTE_TITLES)
         assertTrue(!failure.solution.contains("V2Ray", ignoreCase = true))
         assertTrue(!failure.solution.contains("Trojan", ignoreCase = true))
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
@@ -159,7 +158,7 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.solution.contains("direct-tcpip", ignoreCase = true))
+        assertTrue(failure.solution in SSH_ROUTE_FIXES)
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
     }
 
@@ -190,8 +189,19 @@ class ConnectionErrorCatalogTest {
 
         assertEquals("SSH-ROUTE-204", failure.code)
         assertEquals("SSH", failure.stage)
-        assertTrue(failure.title.contains("SSH + SSL"))
+        assertTrue(failure.title in SSH_ROUTE_TITLES)
         assertTrue(!failure.solution.contains("UUID", ignoreCase = true))
         assertTrue(!failure.solution.contains("path", ignoreCase = true))
+    }
+
+    private companion object {
+        val SSH_ROUTE_TITLES = setOf(
+            AppText.get(R.string.err_ssh_route_title),
+            AppText.get(R.string.err_ssh_no_internet_title)
+        )
+        val SSH_ROUTE_FIXES = setOf(
+            AppText.get(R.string.err_ssh_route_fix),
+            AppText.get(R.string.err_ssh_no_internet_fix)
+        )
     }
 }

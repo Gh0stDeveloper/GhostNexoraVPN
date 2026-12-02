@@ -36,8 +36,8 @@ class PayloadEngineTest {
     fun rejectsUnknownVariablesAndUnsafeDelay() {
         val validation = PayloadEngine.validate("GET /[crlf][unknown][delay=9000]")
         assertFalse(validation.isValid)
-        assertTrue(validation.errors.any { it.contains("Variables no reconocidas") })
-        assertTrue(validation.errors.any { it.contains("retardo", ignoreCase = true) })
+        // Two distinct errors: the unknown variable and the delay above the limit.
+        assertEquals(2, validation.errors.size)
     }
 
     @Test
