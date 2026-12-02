@@ -7,6 +7,50 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ghostnexora.vpn.ui.theme.AccentColor
+import com.ghostnexora.vpn.ui.theme.BannerTone
+import com.ghostnexora.vpn.ui.theme.ControlShape
+import com.ghostnexora.vpn.ui.theme.HeaderChip
+import com.ghostnexora.vpn.ui.theme.HeaderAction
+import com.ghostnexora.vpn.ui.theme.SurfaceVariant
+import androidx.compose.material.icons.filled.Menu
+import com.ghostnexora.vpn.ui.theme.InfoBanner
+import com.ghostnexora.vpn.ui.theme.NavRow
+import com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+import com.ghostnexora.vpn.ui.theme.PrimaryContainer
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.SuccessDim
+import com.ghostnexora.vpn.ui.theme.SurfaceDim
+import com.ghostnexora.vpn.ui.theme.UiPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,6 +120,7 @@ import com.ghostnexora.vpn.util.PermissionHelper
 
 @Composable
 fun SettingsScreen(
+    onOpenMenu: () -> Unit = {},
     onCheckUpdates: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -116,60 +161,65 @@ fun SettingsScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.settings_title), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.settings_subtitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)
+            ScreenHeader(
+                title = stringResource(R.string.settings_title),
+                icon = Icons.Filled.Settings,
+                actions = {
+                    HeaderAction(
+                        icon = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.nav_open),
+                        onClick = onOpenMenu,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                }
             )
         },
-        containerColor = BackgroundDark
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundDark)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(Dimens.ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXL)
+                .padding(horizontal = Dimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
         ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                TextButton(onClick = {
-                    val intent = android.content.Intent(
-                        android.provider.Settings.ACTION_APP_LOCALE_SETTINGS,
-                        android.net.Uri.fromParts("package", context.packageName, null)
+            SettingsSection(stringResource(R.string.settings_section_personalization), Icons.Outlined.Palette) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    NavRow(
+                        title = stringResource(R.string.settings_language),
+                        subtitle = stringResource(R.string.settings_language_device),
+                        icon = Icons.Outlined.Translate,
+                        onClick = {
+                            val intent = android.content.Intent(
+                                android.provider.Settings.ACTION_APP_LOCALE_SETTINGS,
+                                android.net.Uri.fromParts("package", context.packageName, null)
+                            )
+                            runCatching { context.startActivity(intent) }
+                        }
                     )
-                    context.startActivity(intent)
-                }) {
-                    Text(stringResource(R.string.settings_language_device))
                 }
+                SwitchSetting(
+                    stringResource(R.string.settings_amoled),
+                    stringResource(R.string.settings_amoled_desc),
+                    UiPreferences.amoled
+                ) { UiPreferences.updateAmoled(it) }
+                AccentPicker()
+                SwitchSetting(
+                    stringResource(R.string.settings_animations),
+                    stringResource(R.string.settings_animations_desc),
+                    UiPreferences.animations
+                ) { UiPreferences.updateAnimations(it) }
             }
-            SettingsSection(stringResource(R.string.settings_section_protection)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
-                ) {
-                    Icon(Icons.Filled.Security, null, tint = NeonGreen)
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.settings_secure_storage), color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.settings_secure_storage_desc),
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
+
+            SettingsSection(stringResource(R.string.settings_section_protection), Icons.Outlined.Shield) {
+                InfoBanner(
+                    title = stringResource(R.string.settings_secure_storage),
+                    text = stringResource(R.string.settings_secure_storage_desc),
+                    tone = BannerTone.SUCCESS
+                )
                 SwitchSetting(
                     "Kill Switch",
                     stringResource(R.string.settings_kill_switch_desc),
@@ -181,28 +231,23 @@ fun SettingsScreen(
                     state.autoReconnect
                 ) { viewModel.toggleAutoReconnect() }
                 InfoRow(stringResource(R.string.settings_trusted_ssh), state.knownHostCount.toString())
-                GhostButton(
-                    text = stringResource(R.string.settings_reset_ssh),
-                    onClick = { showClearHosts = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = NeonRed.copy(alpha = 0.75f),
-                    contentColor = Color.White
+                NavRow(
+                    title = stringResource(R.string.settings_reset_ssh),
+                    icon = Icons.Outlined.DeleteSweep,
+                    onClick = { showClearHosts = true }
                 )
             }
 
-            SettingsSection(stringResource(R.string.settings_section_engine)) {
-                ListSetting(stringResource(R.string.settings_ip_mode), state.networkPreferences.ipMode.label) { showIpMode = true }
-                ListSetting("TUN MTU", state.networkPreferences.validatedMtu.toString()) { showMtu = true }
+            SettingsSection(stringResource(R.string.settings_section_engine), Icons.Outlined.Tune) {
+                ListSetting(stringResource(R.string.settings_ip_mode), state.networkPreferences.ipMode.label, Icons.Outlined.Language) { showIpMode = true }
+                ListSetting("MTU", state.networkPreferences.validatedMtu.toString(), Icons.Outlined.Straighten) { showMtu = true }
                 SwitchSetting(
                     stringResource(R.string.vpn_dns_enabled),
                     stringResource(R.string.vpn_dns_next_session),
-                    state.networkPreferences.vpnDnsEnabled,
-                    { viewModel.setVpnDnsEnabled(it) }
-                )
+                    state.networkPreferences.vpnDnsEnabled
+                ) { viewModel.setVpnDnsEnabled(it) }
                 if (state.networkPreferences.vpnDnsEnabled) {
-                    ListSetting("DNS", state.networkPreferences.dnsMode.label) { showDnsMode = true }
+                    ListSetting("DNS", state.networkPreferences.dnsMode.label, Icons.Outlined.Dns) { showDnsMode = true }
                 }
                 if (state.networkPreferences.vpnDnsEnabled && state.networkPreferences.dnsMode == DnsMode.CUSTOM) {
                     InfoRow(stringResource(R.string.settings_dns_primary), state.networkPreferences.customDnsPrimary)
@@ -210,23 +255,20 @@ fun SettingsScreen(
                 }
                 ListSetting(
                     stringResource(R.string.settings_reconnect_attempts),
-                    state.networkPreferences.validatedReconnectAttempts.toString()
+                    state.networkPreferences.validatedReconnectAttempts.toString(),
+                    Icons.Outlined.Sync
                 ) { showReconnectLimit = true }
                 Text(
                     stringResource(R.string.settings_engine_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
                 GhostButton(
                     text = if (state.diagnosticRunning) stringResource(R.string.settings_diagnostics_running) else stringResource(R.string.settings_diagnostics_run),
                     onClick = viewModel::runDiagnostics,
                     enabled = !state.diagnosticRunning,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = NeonCyan,
-                    contentColor = TextOnAccent
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (state.diagnosticRunning) {
                     Row(
@@ -241,7 +283,13 @@ fun SettingsScreen(
                         DiagnosticStatus.SKIPPED -> TextSecondary
                         DiagnosticStatus.RUNNING -> NeonCyan
                     }
-                    Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.SpaceMD, vertical = 6.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(ControlShape)
+                            .background(SurfaceDim)
+                            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD)
+                    ) {
                         Text("${step.id} · ${step.label}", color = color, fontWeight = FontWeight.SemiBold)
                         Text(step.detail, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         step.errorCode?.let { Text(stringResource(R.string.settings_code, it), color = color, style = MaterialTheme.typography.labelSmall) }
@@ -249,17 +297,15 @@ fun SettingsScreen(
                     }
                 }
                 state.diagnosticReport?.let { report ->
-                    Text(
-                        if (report.successful) stringResource(R.string.settings_diagnostics_passed) else stringResource(R.string.settings_diagnostics_failed),
-                        color = if (report.successful) NeonGreen else NeonRed,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(Dimens.SpaceMD)
+                    InfoBanner(
+                        text = stringResource(if (report.successful) R.string.settings_diagnostics_passed else R.string.settings_diagnostics_failed),
+                        tone = if (report.successful) BannerTone.SUCCESS else BannerTone.ERROR
                     )
                     TextButton(onClick = viewModel::clearDiagnosticReport) { Text(stringResource(R.string.settings_diagnostics_clear)) }
                 }
             }
 
-            SettingsSection(stringResource(R.string.settings_section_permissions)) {
+            SettingsSection(stringResource(R.string.settings_section_permissions), Icons.Outlined.AdminPanelSettings) {
                 PermissionAccessRow(
                     title = stringResource(R.string.settings_notifications),
                     description = stringResource(R.string.settings_notifications_desc),
@@ -298,7 +344,7 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection(stringResource(R.string.settings_section_general)) {
+            SettingsSection(stringResource(R.string.settings_section_general), Icons.Outlined.Widgets) {
                 SwitchSetting(
                     stringResource(R.string.settings_floating),
                     stringResource(R.string.settings_floating_desc),
@@ -311,58 +357,37 @@ fun SettingsScreen(
                 ) { viewModel.toggleNotifications() }
             }
 
-            SettingsSection(stringResource(R.string.settings_section_logs)) {
-                ListSetting(stringResource(R.string.settings_logs_max), state.logsMaxEntries.toString()) { showLogsLimit = true }
+            SettingsSection(stringResource(R.string.settings_section_logs), Icons.Outlined.Description) {
+                ListSetting(stringResource(R.string.settings_logs_max), state.logsMaxEntries.toString(), Icons.Outlined.FormatListNumbered) { showLogsLimit = true }
                 Text(
                     stringResource(R.string.settings_logs_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
-                GhostButton(
-                    text = stringResource(R.string.settings_logs_clear),
-                    onClick = { showClearLogs = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = NeonRed.copy(alpha = 0.75f),
-                    contentColor = Color.White
+                NavRow(
+                    title = stringResource(R.string.settings_logs_clear),
+                    icon = Icons.Outlined.DeleteSweep,
+                    onClick = { showClearLogs = true }
                 )
             }
 
-            SettingsSection(stringResource(R.string.settings_section_encrypted)) {
-                InfoRow(stringResource(R.string.settings_format_individual), "GNX4")
-                InfoRow(stringResource(R.string.settings_format_backup), "GNX4")
-                InfoRow(stringResource(R.string.settings_content_encryption), "XChaCha20-Poly1305 + AES-256-GCM")
-                InfoRow(stringResource(R.string.settings_password_derivation), "PBKDF2-HMAC-SHA256")
-                Text(
-                    stringResource(R.string.settings_encrypted_note),
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
-                )
-            }
-
-            SettingsSection(stringResource(R.string.settings_section_updates)) {
+            SettingsSection(stringResource(R.string.settings_section_updates), Icons.Outlined.SystemUpdate) {
                 InfoRow(stringResource(R.string.settings_installed_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 Text(
                     stringResource(R.string.settings_updates_note),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM)
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceXS)
                 )
                 GhostButton(
                     text = stringResource(R.string.settings_check_updates),
                     onClick = onCheckUpdates,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpaceMD, vertical = Dimens.SpaceSM),
-                    containerColor = NeonCyan,
-                    contentColor = TextOnAccent
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            SettingsSection(stringResource(R.string.settings_section_about)) {
+            SettingsSection(stringResource(R.string.settings_section_about), Icons.Outlined.Info) {
                 InfoRow(stringResource(R.string.settings_version), BuildConfig.VERSION_NAME)
                 InfoRow(stringResource(R.string.settings_developed_by), "Ghost Developer")
                 InfoRow("GitHub", "@Gh0stDeveloper")
@@ -494,26 +519,74 @@ private fun PermissionAccessRow(
     granted: Boolean,
     onClick: () -> Unit
 ) {
-    GhostCard(
-        modifier = Modifier.padding(horizontal = Dimens.SpaceSM, vertical = 4.dp),
-        borderColor = if (granted) NeonGreen.copy(alpha = 0.35f) else NeonAmber.copy(alpha = 0.35f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .clickable(enabled = !granted, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
+        Icon(
+            imageVector = if (granted) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
+            contentDescription = null,
+            tint = if (granted) NeonGreen else NeonAmber
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        HeaderChip(
+            text = stringResource(if (granted) R.string.settings_granted else R.string.settings_open),
+            container = if (granted) SuccessDim else PrimaryContainer,
+            content = if (granted) TextPrimary else OnPrimaryContainer
+        )
+    }
+}
+
+@Composable
+private fun AccentPicker() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Text(
+            stringResource(R.string.settings_accent),
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
-            Icon(
-                imageVector = if (granted) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
-                contentDescription = null,
-                tint = if (granted) NeonGreen else NeonAmber
-            )
-            Column(Modifier.weight(1f)) {
-                Text(title, color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            OutlinedButton(onClick = onClick, enabled = !granted) {
-                Text(if (granted) stringResource(R.string.settings_granted) else stringResource(R.string.settings_open))
+            AccentColor.entries.forEach { accent ->
+                val selected = UiPreferences.accent == accent
+                val label = stringResource(accent.labelRes)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(accent.swatch)
+                        .then(if (selected) Modifier.border(3.dp, TextPrimary, CircleShape) else Modifier)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { UiPreferences.updateAccent(accent) }
+                        )
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
+                    }
+                }
             }
         }
     }

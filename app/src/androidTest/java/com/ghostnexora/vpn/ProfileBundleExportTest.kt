@@ -74,7 +74,7 @@ class ProfileBundleExportTest {
                 val deviceBound = manager.importFromUri(uri) as ImportResult.Success
                 assertEquals(profiles.map { it.host }, deviceBound.profiles.map { it.host })
             } else {
-                assertEquals("Android Keystore hardware is required for this backup", deviceBoundError.message)
+                assertEquals("This device cannot create installation-bound backups", deviceBoundError.message)
             }
 
             val single = manager.exportIndividualToCache(

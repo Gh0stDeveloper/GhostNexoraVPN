@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.ui.IncomingImport
+import com.ghostnexora.vpn.ui.IncomingImportBus
 import com.ghostnexora.vpn.ui.components.HtmlNoteDialog
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.BannerTone
@@ -115,6 +117,16 @@ fun ImportScreen(
         state.skippedDuplicateCount
     )
 
+    val sharedSource = stringResource(R.string.import_source_shared)
+    val incoming by IncomingImportBus.pending.collectAsState()
+    LaunchedEffect(incoming) {
+        when (val item = IncomingImportBus.consume()) {
+            is IncomingImport.File -> viewModel.onFilePicked(item.uri)
+            is IncomingImport.Text -> viewModel.onTextProvided(item.text, sharedSource)
+            null -> Unit
+        }
+    }
+
     notePreview?.let { (title, html) ->
         HtmlNoteDialog(title = title, html = html, onDismiss = { notePreview = null })
     }
@@ -134,7 +146,7 @@ fun ImportScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = BackgroundDark,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.import_title)) },
@@ -143,7 +155,7 @@ fun ImportScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundDark)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { padding ->

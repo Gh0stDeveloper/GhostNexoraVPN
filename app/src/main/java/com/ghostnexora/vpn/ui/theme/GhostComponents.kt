@@ -58,7 +58,7 @@ fun GhostCard(
         modifier = decorated
             .clip(ProfileCardShape)
             .background(backgroundColor)
-            .border(1.dp, borderColor, ProfileCardShape)
+            .border(1.dp, if (borderColor == BorderNormal) BorderSubtle else borderColor, ProfileCardShape)
             .padding(contentPadding),
         content = content
     )
@@ -141,16 +141,16 @@ fun GhostButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(52.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
             disabledContainerColor = SurfaceElevated,
             disabledContentColor = TextDisabled
         ),
-        shape = InputFieldShape
+        shape = PillShape
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
     }
 }
 
@@ -166,13 +166,13 @@ fun GhostOutlineButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(52.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = contentColor,
             disabledContentColor = TextDisabled
         ),
         border = BorderStroke(Dimens.BorderNormal, if (enabled) borderColor else BorderNormal),
-        shape = InputFieldShape
+        shape = PillShape
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge)
     }

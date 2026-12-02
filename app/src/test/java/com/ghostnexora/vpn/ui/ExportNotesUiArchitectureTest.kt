@@ -82,14 +82,11 @@ class ExportNotesUiArchitectureTest {
 
     @Test
     fun logPageUsesOneFullHeightConsoleInsteadOfOneCardPerEvent() {
-        val dashboard = sourceFile(
-            "src/main/java/com/ghostnexora/vpn/ui/screens/dashboard/DashboardScreen.kt"
+        val logs = sourceFile(
+            "src/main/java/com/ghostnexora/vpn/ui/screens/logs/LogsScreen.kt"
         )
-        val logSection = dashboard
-            .substringAfter("private fun LogPage")
-            .substringBefore("private fun stateColor")
-        assertFalse(logSection.contains("GhostCard("))
-        assertTrue(logSection.contains("maxHeight = null"))
+        assertFalse(logs.contains("GhostCard("))
+        assertTrue(logs.contains("maxHeight = null"))
 
         val console = sourceFile(
             "src/main/java/com/ghostnexora/vpn/ui/components/VpnLogConsole.kt"

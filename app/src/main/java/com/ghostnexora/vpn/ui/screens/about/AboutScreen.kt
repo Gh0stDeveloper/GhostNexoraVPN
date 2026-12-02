@@ -58,6 +58,7 @@ import com.ghostnexora.vpn.ui.theme.BrandViolet
 import com.ghostnexora.vpn.ui.theme.ControlShape
 import com.ghostnexora.vpn.ui.theme.Dimens
 import com.ghostnexora.vpn.ui.theme.SectionCard
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
 import com.ghostnexora.vpn.ui.theme.Success
 import com.ghostnexora.vpn.ui.theme.SurfaceDim
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
@@ -71,7 +72,7 @@ private const val TELEGRAM_URL = "https://t.me/Gh0stDeveloper"
 private const val EMAIL        = "ghostnexora@gmail.com"
 
 @Composable
-fun AboutScreen() {
+fun AboutScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val emailSubject = stringResource(R.string.about_email_subject)
 
@@ -79,10 +80,15 @@ fun AboutScreen() {
         runCatching { context.startActivity(intent) }
     }
 
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(
+        title = stringResource(R.string.nav_about),
+        icon = Icons.Outlined.Info,
+        onBack = onBack
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundDark)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceSM),
         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLG)
@@ -140,12 +146,13 @@ fun AboutScreen() {
             TechChips(
                 listOf(
                     "Kotlin", "Jetpack Compose", "Material 3", "Hilt", "Room", "DataStore",
-                    "Android Keystore", "JSch", "Xray Core", "NDK/CMake"
+                    "JSch", "Xray Core", "NDK/CMake"
                 )
             )
         }
 
         Spacer(Modifier.height(Dimens.SpaceXXL))
+    }
     }
 }
 

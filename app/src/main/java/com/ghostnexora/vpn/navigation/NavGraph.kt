@@ -29,6 +29,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.ghostnexora.vpn.BuildConfig
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.ui.screens.about.AboutScreen
 import com.ghostnexora.vpn.ui.screens.approuting.AppRoutingScreen
@@ -50,39 +55,38 @@ fun GhostNavHost(
     navController: NavHostController,
     onCheckUpdates: () -> Unit,
     modifier: Modifier = Modifier,
-    dashboardLogsExpanded: Boolean = false,
-    onDashboardLogsExpanded: (Boolean) -> Unit = {}
+    onOpenMenu: () -> Unit = {}
 ) {
+    // A short cross-fade only: sliding whole screens sideways was reported as
+    // disorienting. With animations disabled screens switch instantly.
+    val animate = UiPreferences.animations
     NavHost(
         navController = navController,
         startDestination = Screen.Dashboard.route,
         modifier = modifier,
-        enterTransition = {
-            fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 }
-        },
-        exitTransition = {
-            fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 10 }
-        },
-        popEnterTransition = {
-            fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 10 }
-        },
-        popExitTransition = {
-            fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { it / 10 }
-        }
+        enterTransition = { if (animate) fadeIn(tween(160)) else EnterTransition.None },
+        exitTransition = { if (animate) fadeOut(tween(120)) else ExitTransition.None },
+        popEnterTransition = { if (animate) fadeIn(tween(160)) else EnterTransition.None },
+        popExitTransition = { if (animate) fadeOut(tween(120)) else ExitTransition.None }
     ) {
         composable(Screen.Dashboard.route) { entry ->
             DashboardScreen(
                 lifecycleOwner = entry,
-                logsExpanded = dashboardLogsExpanded,
-                onLogsExpanded = onDashboardLogsExpanded,
+                onOpenMenu = onOpenMenu,
                 onNavigateToProfiles = {
-                    navController.navigate(Screen.Profiles.route)
+                    navController.navigate(Screen.Profiles.route) {
+                        popUpTo(Screen.Dashboard.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 }
             )
         }
 
         composable(Screen.Profiles.route) {
             ProfileListScreen(
+                onOpenMenu = onOpenMenu,
+                onImport = { navController.navigate(Screen.Import.route) { launchSingleTop = true } },
                 onCreateNew = { navController.navigate(Screen.CreateProfile.route) },
                 onEditProfile = { profileId ->
                     navController.navigate(Screen.EditProfile.createRoute(profileId))
@@ -134,11 +138,12 @@ fun GhostNavHost(
         }
 
         composable(Screen.Logs.route) {
-            LogsScreen()
+            LogsScreen(onOpenMenu = onOpenMenu)
         }
 
         composable(Screen.Settings.route) {
             SettingsScreen(
+                onOpenMenu = onOpenMenu,
                 onCheckUpdates = onCheckUpdates
             )
         }
@@ -148,45 +153,68 @@ fun GhostNavHost(
         }
 
         composable(Screen.About.route) {
-            AboutScreen()
+            AboutScreen(onBack = { navController.popBackStack() })
         }
     }
 }
 
+/** Floating pill-shaped navigation bar for the four main sections. */
 @Composable
 fun GhostBottomBar(navController: NavHostController, currentRoute: String?) {
-    NavigationBar(
-        containerColor = SurfaceDark,
-        tonalElevation = 0.dp,
-        modifier = Modifier.drawBehind {
-            drawLine(BorderSubtle, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding, bottom = Dimens.SpaceSM)
     ) {
-        Screen.bottomItems.forEach { screen ->
-            val selected = currentRoute == screen.route
-            NavigationBarItem(
-                selected = selected,
-                onClick = { navController.navigateToTopLevel(screen, currentRoute) },
-                icon = {
-                    Icon(
-                        if (selected) screen.iconSelected else screen.icon,
-                        contentDescription = null
-                    )
-                },
-                label = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(12.dp, RoundedCornerShape(32.dp), clip = false)
+                .clip(RoundedCornerShape(32.dp))
+                .background(SurfaceVariant)
+                .padding(horizontal = Dimens.SpaceXS, vertical = Dimens.SpaceSM)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Screen.bottomItems.forEach { screen ->
+                val selected = currentRoute == screen.route
+                val label = stringResource(screen.title)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
+                            onClick = { navController.navigateToTopLevel(screen, currentRoute) }
+                        )
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 64.dp, height = 32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) PrimaryContainer else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (selected) screen.iconSelected else screen.icon,
+                            contentDescription = null,
+                            tint = if (selected) OnPrimaryContainer else TextSecondary
+                        )
+                    }
                     Text(
-                        stringResource(screen.title),
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) BrandCyan else TextSecondary,
+                        maxLines = 1
                     )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = BrandCyan,
-                    selectedTextColor = BrandCyan,
-                    indicatorColor = BrandCyan.copy(alpha = 0.14f),
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
-                )
-            )
+                }
+            }
         }
     }
 }
@@ -271,11 +299,11 @@ private fun DrawerHeader(onClose: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(BrandCyan, BrandViolet))),
+                .clip(RoundedCornerShape(14.dp))
+                .background(PrimaryContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Shield, null, tint = TextOnAccent, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.Shield, null, tint = OnPrimaryContainer, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f).padding(start = Dimens.SpaceMD)) {
             Text(
@@ -320,14 +348,14 @@ private fun GhostDrawerItem(
         },
         selected = isSelected,
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(28.dp),
         modifier = Modifier.padding(horizontal = Dimens.SpaceMD, vertical = 1.dp),
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = BrandCyan.copy(alpha = 0.12f),
+            selectedContainerColor = PrimaryContainer,
             unselectedContainerColor = Color.Transparent,
-            selectedIconColor = BrandCyan,
+            selectedIconColor = OnPrimaryContainer,
             unselectedIconColor = TextSecondary,
-            selectedTextColor = BrandCyan,
+            selectedTextColor = OnPrimaryContainer,
             unselectedTextColor = TextPrimary
         )
     )

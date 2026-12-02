@@ -29,7 +29,7 @@
     <string name="export_password">With password</string>
     <string name="export_password_detail">The password will be required to open the file.</string>
     <string name="export_device">This installation only · hardware</string>
-    <string name="export_device_detail">Uses hardware-backed Android Keystore. The file depends on this installation’s key.</string>
+    <string name="export_device_detail">The file can only be opened on this installation of the app.</string>
     <string name="export_password_label">Protection password</string>
     <string name="export_password_rules">At least 10 characters.</string>
     <string name="export_repeat">Confirm password</string>
@@ -254,7 +254,7 @@
     <string name="editor_advanced">Advanced options</string>
     <string name="editor_advanced_hint">Only if your provider specifies them.</string>
     <string name="editor_vless_encryption">VLESS encryption</string>
-    <string name="editor_vless_encryption_hint">Usually none. mlkem768x25519plus… values only with compatible servers.</string>
+    <string name="editor_vless_encryption_hint">Usually none. Change it only if your server specifies another value.</string>
     <string name="editor_vmess_cipher">VMess cipher</string>
     <string name="editor_pinned_cert">Pinned certificate SHA-256</string>
     <string name="editor_pinned_cert_hint">Optional. Only accepts a certificate with this fingerprint.</string>
@@ -297,7 +297,7 @@
     <string name="settings_back">Back</string>
     <string name="settings_section_protection">Protection</string>
     <string name="settings_secure_storage">Secure storage</string>
-    <string name="settings_secure_storage_desc">Profile credentials are encrypted with Android Keystore and AES-GCM</string>
+    <string name="settings_secure_storage_desc">Profile credentials are stored protected on this device.</string>
     <string name="settings_kill_switch_desc">Blocks direct traffic if a previously verified transport fails</string>
     <string name="settings_auto_reconnect">Automatic reconnection</string>
     <string name="settings_auto_reconnect_desc">Recovers the transport with protected exponential backoff</string>
@@ -330,12 +330,6 @@
     <string name="settings_logs_max">Maximum entries</string>
     <string name="settings_logs_note">Entries are sanitized before storage and copying to redact passwords, tokens and authorization headers.</string>
     <string name="settings_logs_clear">Clear logs</string>
-    <string name="settings_section_encrypted">Encrypted configurations</string>
-    <string name="settings_format_individual">Individual format</string>
-    <string name="settings_format_backup">Backup format</string>
-    <string name="settings_content_encryption">Content encryption</string>
-    <string name="settings_password_derivation">Password derivation</string>
-    <string name="settings_encrypted_note">Every GNX4 export uses app encryption. A creator password can add protection, and individual profiles can be locked. Earlier formats remain importable.</string>
     <string name="settings_section_updates">Updates</string>
     <string name="settings_installed_version">Installed version</string>
     <string name="settings_updates_note">Automatic checks are rate-limited and dismissed releases are remembered. Manual checks always contact GitHub.</string>
@@ -490,7 +484,7 @@
     <string name="about_feature_routing">Verified VPN routing</string>
     <string name="about_feature_routing_desc">Outbound access is checked before reporting connected</string>
     <string name="about_feature_profiles">Encrypted profiles</string>
-    <string name="about_feature_profiles_desc">Android Keystore and authenticated encryption</string>
+    <string name="about_feature_profiles_desc">Credentials stored protected on the device</string>
     <string name="about_feature_reconnect">Protected reconnection</string>
     <string name="about_feature_reconnect_desc">Kill Switch and controlled recovery</string>
     <string name="about_feature_logs">Secure diagnostics</string>
@@ -543,7 +537,7 @@
     <string name="docs_routing_title">Apps through VPN</string>
     <string name="docs_routing_body">You can route all apps, only a selection or exclude a selection. Include mode fails safely if the list is empty or the apps were uninstalled.</string>
     <string name="docs_privacy_title">Privacy and security</string>
-    <string name="docs_privacy_body">Profiles encrypted with Android Keystore, authenticated GNX4/GNX3/GNX2, sanitized HTML/CSS notes, masked locked parameters, strict TLS or SNI compatibility per profile, SSH fingerprints and sanitized logs. No client APK is invulnerable on a device controlled by someone else.</string>
+    <string name="docs_privacy_body">Profiles protected on the device, .gnx files verified on import, sanitized HTML/CSS notes, hidden locked parameters, strict TLS or SNI compatibility per profile, SSH fingerprints and sanitized logs. No client APK is invulnerable on a device controlled by someone else.</string>
     <string name="docs_test_title">Recommended test</string>
     <string name="docs_test_body">1. Select a profile. 2. Run diagnostics. 3. Review the error code. 4. Connect. 5. Check upload and download. 6. Export the logs if it fails. Start with IPv4, MTU 1400 and automatic DNS.</string>
     <string name="docs_repo_title">Full documentation</string>
@@ -686,4 +680,35 @@
     <!-- Floating control -->
     <string name="floating_notification_title">Floating control active</string>
     <string name="floating_notification_text">Tap to open Ghost Nexora VPN</string>
+
+    <!-- Design v2 -->
+    <string name="import_intent_label">Import into Ghost Nexora</string>
+    <string name="import_source_shared">Shared from another app</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_red">Red</string>
+    <string name="settings_section_personalization">Personalization</string>
+    <string name="settings_amoled">AMOLED theme</string>
+    <string name="settings_amoled_desc">Pure black background for AMOLED screens</string>
+    <string name="settings_accent">Theme color</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_desc">Turn them off for navigation without transitions</string>
+
+    <!-- Dashboard v2 -->
+    <string name="dashboard_traffic">Traffic</string>
+    <string name="dashboard_live_speed">Live speed</string>
+    <string name="dashboard_live_connected">Protected session active</string>
+    <string name="dashboard_live_idle">No active connection</string>
+    <string name="dashboard_live_badge">LIVE</string>
+    <string name="dashboard_paused_badge">PAUSED</string>
+    <string name="dashboard_not_protected">Your connection is not protected</string>
+
+    <!-- Profiles v2 -->
+    <string name="profiles_header">Configurations</string>
+    <string name="profiles_count">%1$d configurations</string>
+
+    <!-- Logs v2 -->
+    <string name="logs_count">%1$d events</string>
 </resources>

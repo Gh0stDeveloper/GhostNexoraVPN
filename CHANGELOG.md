@@ -4,8 +4,23 @@ All notable changes to Ghost Nexora VPN are documented here. The project follows
 
 ## Unreleased
 
+### Added
+
+- Import from other apps: .gnx, JSON and text files can be opened or shared
+  from WhatsApp, Telegram or a file manager, and vless://, vmess://,
+  trojan://, ss:// and hysteria2:// links open the app. The Import screen
+  shows the preview and nothing is saved without confirmation.
+- Personalization settings: AMOLED black theme, five accent colors and an
+  option to turn off animations.
+
 ### Changed
 
+- Tonal Material 3 redesign: layered gray surfaces without outlines, large
+  headers with icon and chip, a floating pill navigation bar, static
+  decorative background shapes, highlighted switch rows and pill buttons.
+- Navigation uses a short cross-fade instead of sliding screens, and no
+  transition at all when animations are off.
+- Removed every mention of the encryption algorithms from the interface.
 - New interface: coherent AMOLED palette with a cyan/violet brand accent,
   shared form components, bottom navigation for Home, Profiles, Logs and
   Settings, and a redesigned Dashboard with an animated connection control,

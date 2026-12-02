@@ -77,6 +77,8 @@ import com.ghostnexora.vpn.ui.components.UpdateDialog
 import com.ghostnexora.vpn.ui.screens.settings.SettingsViewModel
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.GhostNexoraTheme
+import androidx.compose.ui.graphics.Color
+import com.ghostnexora.vpn.ui.theme.DecorativeBackground
 import com.ghostnexora.vpn.ui.theme.BrandCyan
 import com.ghostnexora.vpn.ui.theme.BrandViolet
 import com.ghostnexora.vpn.ui.theme.SurfaceDark
@@ -93,11 +95,20 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            intent?.toIncomingImport()?.let(IncomingImportBus::offer)
+        }
         setContent {
             GhostNexoraTheme {
                 GhostNexoraApp()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.toIncomingImport()?.let(IncomingImportBus::offer)
     }
 }
 
@@ -116,11 +127,21 @@ private fun GhostNexoraApp() {
 
     val currentBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStack?.destination?.route
-    var dashboardLogsExpanded by rememberSaveable { mutableStateOf(false) }
-    val hideTopBar = currentRoute == Screen.Dashboard.route && dashboardLogsExpanded
-    // Screens that draw their own TopAppBar must not get the global one too.
-    val showGlobalTopBar = !hideTopBar && currentRoute in Screen.globalTopBarRoutes
-    val showBottomBar = !hideTopBar && currentRoute in Screen.bottomItems.map(Screen::route)
+    val showBottomBar = currentRoute in Screen.bottomItems.map(Screen::route)
+    val openMenu: () -> Unit = {
+        coroutineScope.launch {
+            if (drawerState.isClosed) drawerState.open() else drawerState.close()
+        }
+    }
+
+    // Files and links shared from other apps open the Import screen, which
+    // shows the preview and waits for the user's confirmation.
+    val incoming by IncomingImportBus.pending.collectAsState()
+    LaunchedEffect(incoming) {
+        if (incoming != null && navController.currentDestination?.route != Screen.Import.route) {
+            navController.navigate(Screen.Import.route) { launchSingleTop = true }
+        }
+    }
 
     SensitiveWindowProtection(currentRoute)
 
@@ -163,43 +184,37 @@ private fun GhostNexoraApp() {
         )
     }
 
-    GhostNavigationDrawer(
-        navController = navController,
-        drawerState = drawerState,
-        gesturesEnabled = !hideTopBar
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(BackgroundDark)
     ) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                if (showGlobalTopBar) GhostTopBar(
-                    route = currentRoute,
-                    onMenuClick = {
-                        coroutineScope.launch {
-                            if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                        }
-                    }
-                )
-            },
-            bottomBar = {
-                if (showBottomBar) GhostBottomBar(navController = navController, currentRoute = currentRoute)
-            },
-            containerColor = BackgroundDark,
-            contentColor = TextPrimary,
-            contentWindowInsets = WindowInsets.navigationBars
-        ) { paddingValues ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(BackgroundDark)
-                    .padding(paddingValues)
-                    .consumeWindowInsets(paddingValues)
-            ) {
-                GhostNavHost(
-                    navController = navController,
-                    onCheckUpdates = { updateViewModel.checkForUpdates(force = true) },
-                    dashboardLogsExpanded = dashboardLogsExpanded,
-                    onDashboardLogsExpanded = { dashboardLogsExpanded = it }
-                )
+        DecorativeBackground()
+        GhostNavigationDrawer(
+            navController = navController,
+            drawerState = drawerState
+        ) {
+            Scaffold(
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                bottomBar = {
+                    if (showBottomBar) GhostBottomBar(navController = navController, currentRoute = currentRoute)
+                },
+                containerColor = Color.Transparent,
+                contentColor = TextPrimary,
+                contentWindowInsets = WindowInsets.navigationBars
+            ) { paddingValues ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .consumeWindowInsets(paddingValues)
+                ) {
+                    GhostNavHost(
+                        navController = navController,
+                        onCheckUpdates = { updateViewModel.checkForUpdates(force = true) },
+                        onOpenMenu = openMenu
+                    )
+                }
             }
         }
     }
@@ -290,63 +305,4 @@ private fun NativePermissionBootstrap(
             else -> settingsViewModel.completeFirstLaunch()
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GhostTopBar(
-    route: String?,
-    onMenuClick: () -> Unit
-) {
-    TopAppBar(
-        title = {
-            if (route == Screen.Dashboard.route) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Brush.linearGradient(listOf(BrandCyan, BrandViolet))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Shield,
-                            contentDescription = null,
-                            tint = TextOnAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else {
-                val title = Screen.drawerItems.firstOrNull { it.route == route }?.title ?: R.string.app_name
-                Text(
-                    text = stringResource(title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
-            }
-        },
-        navigationIcon = {
-            IconButton(onClick = onMenuClick) {
-                Icon(
-                    imageVector = Icons.Filled.Menu,
-                    contentDescription = stringResource(R.string.nav_open),
-                    tint = TextPrimary
-                )
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = BackgroundDark,
-            scrolledContainerColor = SurfaceDark,
-            navigationIconContentColor = TextPrimary,
-            titleContentColor = TextPrimary
-        )
-    )
 }

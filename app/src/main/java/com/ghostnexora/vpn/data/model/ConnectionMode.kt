@@ -101,7 +101,7 @@ enum class ConnectionMode(
         id = "shadowsocks",
         label = "Shadowsocks",
         family = "shadowsocks",
-        description = "Shadowsocks AEAD y AEAD-2022 con Xray para TCP y UDP.",
+        description = "Shadowsocks con Xray para TCP y UDP.",
         requiredFields = listOf("Host/IP", "Puerto", "Cifrado", "Contraseña")
     ),
     HTTPS_PROXY(

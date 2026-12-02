@@ -72,7 +72,7 @@ private val compatibilityEntries = listOf(
     CompatibilityEntry("Xray", "VLESS", "TCP · WS · gRPC · XHTTP · HTTPUpgrade · mKCP", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_6, null),
     CompatibilityEntry("Xray", "VMess", "TCP · WS · gRPC · XHTTP · TLS", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_7, null),
     CompatibilityEntry("Xray", "Trojan", "TCP · WS · gRPC · TLS/REALITY", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_8, null),
-    CompatibilityEntry("Xray", "Shadowsocks", "AEAD · AEAD-2022 · ss://", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_9, null),
+    CompatibilityEntry("Xray", "Shadowsocks", "TCP · UDP · ss://", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_9, null),
     CompatibilityEntry("Xray", "Proxy HTTPS", "HTTP CONNECT / TLS", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_10, null),
     CompatibilityEntry("Xray", "SOCKS5 + TLS", "SOCKS5 / TLS", CompatibilityStatus.DEVICE_PENDING, R.string.compat_note_11, null),
     CompatibilityEntry("Xray", "Hysteria2", "QUIC · UDP · TLS · Salamander", CompatibilityStatus.EXPERIMENTAL, R.string.compat_note_12, null),
@@ -101,10 +101,10 @@ fun CompatibilityScreen(onBack: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundDark)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         },
-        containerColor = BackgroundDark
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         LazyColumn(
             modifier = Modifier

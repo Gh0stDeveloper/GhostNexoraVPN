@@ -73,7 +73,7 @@ fun HistoryScreen(
     val selectedProfileName by viewModel.selectedProfileName.collectAsState()
 
     Scaffold(
-        containerColor = BackgroundDark,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.history_title)) },
@@ -84,7 +84,7 @@ fun HistoryScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundDark)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { padding ->

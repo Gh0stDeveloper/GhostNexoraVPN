@@ -157,7 +157,7 @@ class JsonManager @Inject constructor(
         if (DeviceBoundConfigCodec.matches(bytes)) {
             val plaintext = deviceBoundCodec.decrypt(bytes)
             try {
-                parseGnx3Bundle(plaintext.toString(Charsets.UTF_8), "GNX · Android Keystore")
+                parseGnx3Bundle(plaintext.toString(Charsets.UTF_8), "GNX")
             } finally {
                 NativeGuard.wipe(plaintext)
             }

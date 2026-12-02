@@ -178,7 +178,7 @@ fun CreateEditProfileScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BackgroundDark,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     scrolledContainerColor = SurfaceDark
                 )
             )
@@ -208,7 +208,7 @@ fun CreateEditProfileScreen(
                 )
             }
         },
-        containerColor = BackgroundDark
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { padding ->
         if (state.isLoading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {

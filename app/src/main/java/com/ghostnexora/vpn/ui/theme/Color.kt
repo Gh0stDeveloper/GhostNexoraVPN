@@ -3,103 +3,83 @@ package com.ghostnexora.vpn.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ══════════════════════════════════════════════════════════════════════════
-// GHOST NEXORA VPN — PALETTE
+// GHOST NEXORA VPN — TONAL PALETTE
 //
-// AMOLED black base with cool, slightly blue-tinted surfaces. The brand
-// accent is a cyan; violet is the secondary accent used in gradients. State
-// colors (connected, connecting, error) are reserved for connection status
-// and validation so they keep their meaning across the app.
+// Material 3 tonal dark scheme. Surfaces are layered grays instead of
+// borders; the accent family is chosen by the user (UiPreferences.accent)
+// and the AMOLED option switches the neutral layers to pure black.
 //
-// Contrast on #000000: TextPrimary 19:1, TextSecondary 9.6:1,
-// TextTertiary 5.1:1, Brand 12:1, Success 10:1, Warning 12:1, Danger 7.5:1.
+// Every token is a getter that reads Compose state, so screens recompose
+// with the new palette as soon as a preference changes.
 // ══════════════════════════════════════════════════════════════════════════
 
-// ── Brand ─────────────────────────────────────────────────────────────────
-val BrandCyan         = Color(0xFF3EE6F5)
-val BrandCyanDim      = Color(0xFF1FA9B6)
-val BrandViolet       = Color(0xFF8B7CFF)
-val BrandVioletDim    = Color(0xFF5B4FC7)
+private val amoled: Boolean get() = UiPreferences.amoled
+private val accent: AccentColor get() = UiPreferences.accent
+
+// ── Accent (user selectable) ─────────────────────────────────────────────
+val BrandCyan: Color get() = accent.primary
+val BrandCyanDim: Color get() = accent.container
+val PrimaryContainer: Color get() = accent.container
+val OnPrimaryContainer: Color get() = accent.onContainer
+val TextOnAccent: Color get() = accent.onPrimary
+
+// ── Fixed secondary and tertiary families ────────────────────────────────
+val SecondaryContainer: Color get() = if (amoled) Color(0xFF262B36) else Color(0xFF3B4252)
+val OnSecondaryContainer: Color get() = Color(0xFFDAE2F9)
+val BrandViolet: Color get() = Color(0xFFE4BAE8)
+val BrandVioletDim: Color get() = Color(0xFF5B3E62)
+val TertiaryContainer: Color get() = if (amoled) Color(0xFF3E2944) else Color(0xFF5B3E62)
+val OnTertiaryContainer: Color get() = Color(0xFFFFD6FE)
 
 // ── Semantic states ───────────────────────────────────────────────────────
-val Success           = Color(0xFF34E39A)
-val SuccessDim        = Color(0xFF1E9E6A)
-val Warning           = Color(0xFFFFC548)
-val Danger            = Color(0xFFFF6B6B)
-val DangerDim         = Color(0xFFC7383F)
-val Info              = Color(0xFF6FB6FF)
+val Success: Color get() = Color(0xFF7FD99A)
+val SuccessDim: Color get() = Color(0xFF2E6B45)
+val Warning: Color get() = Color(0xFFF5C26B)
+val Danger: Color get() = Color(0xFFFF8A80)
+val DangerDim: Color get() = Color(0xFF8C1D18)
+val Info: Color get() = Color(0xFF9CCAFF)
 
-// ── Backgrounds and surfaces ──────────────────────────────────────────────
-val BackgroundDeep    = Color(0xFF000000)   // Root background (AMOLED)
-val BackgroundDark    = Color(0xFF000000)   // Main background
-val SurfaceDark       = Color(0xFF0A0D12)   // Sheets, drawer, bars
-val SurfaceVariant    = Color(0xFF10141B)   // Cards and containers
-val SurfaceElevated   = Color(0xFF1A202A)   // Raised elements, selected chips
-val SurfaceDim        = Color(0xFF0D1117)   // Inputs and subtle wells
+// ── Neutral layers ────────────────────────────────────────────────────────
+val BackgroundDeep: Color get() = if (amoled) Color(0xFF000000) else Color(0xFF111318)
+val BackgroundDark: Color get() = BackgroundDeep
+/** Bars, drawer, dialogs and large section containers. */
+val SurfaceDark: Color get() = if (amoled) Color(0xFF0E0F12) else Color(0xFF1B1E23)
+/** Cards and section containers. */
+val SurfaceVariant: Color get() = if (amoled) Color(0xFF111316) else Color(0xFF1E2126)
+/** Rows, inputs and chips inside a section. */
+val SurfaceDim: Color get() = if (amoled) Color(0xFF1B1D21) else Color(0xFF2A2D32)
+/** Raised elements and selected neutral chips. */
+val SurfaceElevated: Color get() = if (amoled) Color(0xFF24262A) else Color(0xFF34373C)
 
-// ── Legacy accent names (kept so every screen inherits the new palette) ──
-val NeonCyan          = BrandCyan
-val NeonCyanDim       = BrandCyanDim
-val NeonCyanGlow      = Color(0x403EE6F5)
-val NeonBlue          = Info
-val NeonBlueDark      = Color(0xFF3A7BC8)
-val NeonGreen         = Success
-val NeonGreenDim      = SuccessDim
-val NeonGreenGlow     = Color(0x4034E39A)
-val NeonAmber         = Warning
-val NeonRed           = Danger
-val NeonRedDim        = DangerDim
-val NeonRedGlow       = Color(0x40FF6B6B)
-val NeonPurple        = BrandViolet
+// ── Legacy accent names ───────────────────────────────────────────────────
+val NeonCyan: Color get() = BrandCyan
+val NeonCyanDim: Color get() = BrandCyanDim
+val NeonCyanGlow: Color get() = BrandCyan.copy(alpha = 0.25f)
+val NeonBlue: Color get() = Info
+val NeonBlueDark: Color get() = Color(0xFF3A6EA5)
+val NeonGreen: Color get() = Success
+val NeonGreenDim: Color get() = SuccessDim
+val NeonGreenGlow: Color get() = Success.copy(alpha = 0.25f)
+val NeonAmber: Color get() = Warning
+val NeonRed: Color get() = Danger
+val NeonRedDim: Color get() = DangerDim
+val NeonRedGlow: Color get() = Danger.copy(alpha = 0.25f)
+val NeonPurple: Color get() = BrandViolet
 
 // ── Text ──────────────────────────────────────────────────────────────────
-val TextPrimary       = Color(0xFFF3F6FA)
-val TextSecondary     = Color(0xFFA6B0BF)
-val TextTertiary      = Color(0xFF768194)
-val TextDisabled      = Color(0xFF3D4552)
-val TextOnAccent      = Color(0xFF00171A)
+val TextPrimary: Color get() = Color(0xFFE3E3EA)
+val TextSecondary: Color get() = Color(0xFFC3C6D0)
+val TextTertiary: Color get() = Color(0xFF8F929B)
+val TextDisabled: Color get() = Color(0xFF5B5E66)
 
-// ── Borders and dividers ──────────────────────────────────────────────────
-val BorderSubtle      = Color(0xFF1C222C)
-val BorderNormal      = Color(0xFF2B3340)
-val BorderAccent      = BrandCyan
+// ── Borders ───────────────────────────────────────────────────────────────
+/** Tonal design: containers are separated by color, not by outlines. */
+val BorderSubtle: Color get() = Color.Transparent
+val BorderNormal: Color get() = Color(0xFF44474F)
+val BorderAccent: Color get() = BrandCyan
 
 // ── Connection states ─────────────────────────────────────────────────────
-val StateConnected    = Success
-val StateConnecting   = Warning
-val StateDisconnected = TextSecondary
-val StateError        = Danger
-
-// ── Material 3 color scheme tokens (dark) ─────────────────────────────────
-val Md3Primary              = BrandCyan
-val Md3OnPrimary            = TextOnAccent
-val Md3PrimaryContainer     = Color(0xFF0B3A40)
-val Md3OnPrimaryContainer   = Color(0xFFB7F6FC)
-
-val Md3Secondary            = BrandViolet
-val Md3OnSecondary          = Color(0xFF140D3D)
-val Md3SecondaryContainer   = Color(0xFF241D55)
-val Md3OnSecondaryContainer = Color(0xFFDCD6FF)
-
-val Md3Tertiary             = Success
-val Md3OnTertiary           = Color(0xFF00261A)
-val Md3TertiaryContainer    = Color(0xFF0D3B2A)
-val Md3OnTertiaryContainer  = Color(0xFFB8F5DA)
-
-val Md3Error                = Danger
-val Md3OnError              = Color(0xFF3B0508)
-val Md3ErrorContainer       = Color(0xFF5A1418)
-val Md3OnErrorContainer     = Color(0xFFFFDAD6)
-
-val Md3Background           = BackgroundDark
-val Md3OnBackground         = TextPrimary
-val Md3Surface              = SurfaceDark
-val Md3OnSurface            = TextPrimary
-val Md3SurfaceVariant       = SurfaceVariant
-val Md3OnSurfaceVariant     = TextSecondary
-val Md3Outline              = BorderNormal
-val Md3OutlineVariant       = BorderSubtle
-val Md3InverseSurface       = Color(0xFFE6EAF0)
-val Md3InverseOnSurface     = Color(0xFF12161C)
-val Md3InversePrimary       = BrandCyanDim
-val Md3SurfaceTint          = BrandCyan
-val Md3Scrim                = Color(0xFF000000)
+val StateConnected: Color get() = Success
+val StateConnecting: Color get() = Warning
+val StateDisconnected: Color get() = TextSecondary
+val StateError: Color get() = Danger

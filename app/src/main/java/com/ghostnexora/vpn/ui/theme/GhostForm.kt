@@ -70,10 +70,14 @@ import androidx.compose.ui.unit.dp
 // Shared building blocks for editors and settings screens.
 // ══════════════════════════════════════════════════════════════════════════
 
-val SectionShape = RoundedCornerShape(20.dp)
-val ControlShape = RoundedCornerShape(12.dp)
+val SectionShape = RoundedCornerShape(28.dp)
+val ControlShape = RoundedCornerShape(20.dp)
+val PillShape = RoundedCornerShape(50)
 
-/** Titled container used to group related fields. */
+/**
+ * Large tonal container with a colored icon and title, used to group related
+ * fields and rows. Inner rows use [SurfaceDim] so they stand out without borders.
+ */
 @Composable
 fun SectionCard(
     title: String,
@@ -88,25 +92,21 @@ fun SectionCard(
             .fillMaxWidth()
             .clip(SectionShape)
             .background(SurfaceVariant)
-            .border(1.dp, BorderSubtle, SectionShape)
             .padding(Dimens.CardPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
-                }
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
                 Box(Modifier.size(Dimens.SpaceMD))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = accent,
+                    fontWeight = FontWeight.SemiBold
+                )
                 if (!subtitle.isNullOrBlank()) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 }
@@ -119,7 +119,8 @@ fun SectionCard(
 @Composable
 fun ghostFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = BrandCyan,
-    unfocusedBorderColor = BorderNormal,
+    unfocusedBorderColor = Color.Transparent,
+    disabledBorderColor = Color.Transparent,
     errorBorderColor = Danger,
     focusedLabelColor = BrandCyan,
     unfocusedLabelColor = TextSecondary,
@@ -130,6 +131,7 @@ fun ghostFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = SurfaceDim,
     unfocusedContainerColor = SurfaceDim,
     disabledContainerColor = SurfaceDark,
+    errorContainerColor = SurfaceDim,
     focusedSupportingTextColor = TextSecondary,
     unfocusedSupportingTextColor = TextTertiary,
     errorSupportingTextColor = Danger
@@ -201,8 +203,8 @@ fun FieldCaption(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Equal-width segmented control. Use it for two to four mutually exclusive
- * options whose labels are short.
+ * Equal-width row of pill buttons for two to four mutually exclusive options
+ * with short labels. The selected pill is outlined with the accent color.
  */
 @Composable
 fun <T> SegmentedSelector(
@@ -216,12 +218,8 @@ fun <T> SegmentedSelector(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(ControlShape)
-            .background(SurfaceDim)
-            .border(1.dp, BorderSubtle, ControlShape)
-            .padding(4.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
     ) {
         options.forEach { option ->
             val isSelected = option == selected
@@ -229,13 +227,13 @@ fun <T> SegmentedSelector(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (isSelected) BrandCyan.copy(alpha = 0.16f) else Color.Transparent)
+                    .heightIn(min = 48.dp)
+                    .clip(PillShape)
+                    .background(if (isSelected) PrimaryContainer.copy(alpha = 0.45f) else Color.Transparent)
                     .border(
-                        1.dp,
-                        if (isSelected) BrandCyan.copy(alpha = 0.55f) else Color.Transparent,
-                        RoundedCornerShape(9.dp)
+                        if (isSelected) 2.dp else 1.dp,
+                        if (isSelected) BrandCyan else BorderNormal,
+                        PillShape
                     )
                     .selectable(
                         selected = isSelected,
@@ -243,7 +241,7 @@ fun <T> SegmentedSelector(
                         role = Role.RadioButton,
                         onClick = { onSelect(option) }
                     )
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -254,9 +252,9 @@ fun <T> SegmentedSelector(
                     color = when {
                         !isEnabled -> TextDisabled
                         isSelected -> BrandCyan
-                        else -> TextSecondary
+                        else -> TextPrimary
                     },
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -288,13 +286,14 @@ fun <T> ChipSelector(
                 } else {
                     null
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = null,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = SurfaceDim,
                     labelColor = TextSecondary,
-                    selectedContainerColor = BrandCyan.copy(alpha = 0.16f),
-                    selectedLabelColor = BrandCyan,
-                    selectedLeadingIconColor = BrandCyan
+                    selectedContainerColor = PrimaryContainer,
+                    selectedLabelColor = OnPrimaryContainer,
+                    selectedLeadingIconColor = OnPrimaryContainer
                 )
             )
         }
@@ -362,7 +361,10 @@ fun <T> DropdownField(
     }
 }
 
-/** Row with a title, optional description and a trailing switch. */
+/**
+ * Tonal row with a title, optional description and a trailing switch. The
+ * whole row is the touch target and turns accent-tinted while enabled.
+ */
 @Composable
 fun SwitchRow(
     title: String,
@@ -376,35 +378,62 @@ fun SwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(ControlShape)
+            .background(if (checked && enabled) PrimaryContainer else SurfaceDim)
             .selectable(
                 selected = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 onClick = { onCheckedChange(!checked) }
             )
-            .padding(vertical = 6.dp),
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) TextPrimary else TextDisabled)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = when {
+                    !enabled -> TextDisabled
+                    checked -> OnPrimaryContainer
+                    else -> TextPrimary
+                },
+                fontWeight = FontWeight.SemiBold
+            )
             if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (checked && enabled) OnPrimaryContainer.copy(alpha = 0.8f) else TextSecondary
+                )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = TextOnAccent,
-                checkedTrackColor = BrandCyan,
-                uncheckedThumbColor = TextSecondary,
-                uncheckedTrackColor = SurfaceElevated,
-                uncheckedBorderColor = BorderNormal
-            )
-        )
+        GhostSwitch(checked = checked, enabled = enabled)
     }
+}
+
+/** Switch with a check mark in the thumb, styled for the tonal palette. */
+@Composable
+fun GhostSwitch(checked: Boolean, enabled: Boolean = true, onCheckedChange: ((Boolean) -> Unit)? = null) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        thumbContent = if (checked) {
+            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+        } else {
+            null
+        },
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = PrimaryContainer,
+            checkedIconColor = OnPrimaryContainer,
+            checkedTrackColor = BrandCyan,
+            checkedBorderColor = BrandCyan,
+            uncheckedThumbColor = TextTertiary,
+            uncheckedTrackColor = SurfaceVariant,
+            uncheckedBorderColor = TextTertiary
+        )
+    )
 }
 
 enum class BannerTone { INFO, WARNING, ERROR, SUCCESS }
@@ -457,7 +486,7 @@ fun ExpandableBlock(
         modifier = modifier
             .fillMaxWidth()
             .clip(ControlShape)
-            .border(1.dp, BorderSubtle, ControlShape)
+            .background(SurfaceDim)
     ) {
         Row(
             modifier = Modifier
@@ -512,8 +541,7 @@ fun OptionCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(ControlShape)
-            .background(if (selected) BrandCyan.copy(alpha = 0.08f) else SurfaceDim)
-            .border(1.dp, if (selected) BrandCyan.copy(alpha = 0.6f) else BorderSubtle, ControlShape)
+            .background(if (selected) PrimaryContainer else SurfaceDim)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(Dimens.SpaceMD),
         verticalAlignment = Alignment.CenterVertically,

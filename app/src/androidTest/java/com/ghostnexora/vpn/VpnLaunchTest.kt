@@ -81,16 +81,6 @@ class VpnLaunchTest {
                     .performScrollTo().performClick()
                 compose.waitUntil(10_000) { runBlocking { !repository.networkPreferences.first().vpnDnsEnabled } }
 
-                val expandLogs = app.getString(R.string.dashboard_logs_expand)
-                compose.onNodeWithTag("dashboard-log-tab").performSemanticsAction(SemanticsActions.OnClick)
-                compose.waitUntil(10_000) {
-                    compose.onAllNodes(hasContentDescription(expandLogs)).fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithContentDescription(expandLogs).performClick()
-                compose.onNodeWithContentDescription(app.getString(R.string.dashboard_logs_shrink)).assertIsDisplayed()
-                compose.onNodeWithContentDescription(app.getString(R.string.dashboard_logs_shrink)).performClick()
-                compose.onNodeWithTag("dashboard-home-tab").performSemanticsAction(SemanticsActions.OnClick)
-
                 val connect = app.getString(R.string.btn_connect)
                 compose.waitUntil(10_000) {
                     compose.onAllNodes(hasText(connect)).fetchSemanticsNodes().isNotEmpty()

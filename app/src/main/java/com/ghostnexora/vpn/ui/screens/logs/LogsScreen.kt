@@ -1,6 +1,10 @@
 package com.ghostnexora.vpn.ui.screens.logs
 
 import com.ghostnexora.vpn.R
+import androidx.compose.material.icons.outlined.Description
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.HeaderAction
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +55,7 @@ import com.ghostnexora.vpn.ui.theme.NeonCyan
 import com.ghostnexora.vpn.ui.theme.NeonRed
 import com.ghostnexora.vpn.ui.theme.SurfaceDark
 import com.ghostnexora.vpn.ui.theme.TextPrimary
+import com.ghostnexora.vpn.ui.theme.SurfaceVariant
 import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.ui.theme.TextTertiary
 import com.ghostnexora.vpn.ui.theme.backgroundGradient
@@ -58,6 +63,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LogsScreen(
+    onOpenMenu: () -> Unit = {},
     viewModel: LogsViewModel = hiltViewModel()
 ) {
     val logs by viewModel.logs.collectAsState()
@@ -101,14 +107,30 @@ fun LogsScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = BackgroundDark
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            ScreenHeader(
+                title = stringResource(R.string.nav_logs),
+                icon = Icons.Outlined.Description,
+                chip = stringResource(R.string.logs_count, logs.size),
+                actions = {
+                    HeaderAction(
+                        icon = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.nav_open),
+                        onClick = onOpenMenu,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                }
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundGradient())
                 .padding(padding)
-                .padding(horizontal = Dimens.ScreenPadding),
+                .padding(horizontal = Dimens.SpaceMD),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
             Row(
@@ -151,16 +173,8 @@ fun LogsScreen(
                     }
                 } else null,
                 placeholder = { Text(stringResource(R.string.logs_search)) },
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NeonCyan,
-                    unfocusedBorderColor = BorderNormal,
-                    focusedContainerColor = SurfaceDark,
-                    unfocusedContainerColor = SurfaceDark,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = NeonCyan
-                )
+                shape = com.ghostnexora.vpn.ui.theme.ControlShape,
+                colors = com.ghostnexora.vpn.ui.theme.ghostFieldColors()
             )
 
             VpnLogConsole(

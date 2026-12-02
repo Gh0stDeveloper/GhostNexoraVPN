@@ -14,7 +14,18 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FileDownload
 import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.HeaderAction
+import androidx.compose.material.icons.filled.Menu
+import com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
+import com.ghostnexora.vpn.ui.theme.OnSecondaryContainer
+import com.ghostnexora.vpn.ui.theme.OnTertiaryContainer
+import com.ghostnexora.vpn.ui.theme.PrimaryContainer
+import com.ghostnexora.vpn.ui.theme.ScreenHeader
+import com.ghostnexora.vpn.ui.theme.TertiaryContainer
 import com.ghostnexora.vpn.ui.theme.BrandViolet
 import com.ghostnexora.vpn.ui.theme.ChipSelector
 import com.ghostnexora.vpn.ui.theme.ControlShape
@@ -101,6 +112,7 @@ import com.ghostnexora.vpn.ui.theme.MonoStyle
 import com.ghostnexora.vpn.ui.theme.NeonAmber
 import com.ghostnexora.vpn.ui.theme.NeonCyan
 import com.ghostnexora.vpn.ui.theme.SurfaceVariant
+import com.ghostnexora.vpn.ui.theme.SurfaceDim
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
@@ -113,6 +125,8 @@ import java.io.File
 
 @Composable
 fun ProfileListScreen(
+    onOpenMenu: () -> Unit = {},
+    onImport: () -> Unit = {},
     onCreateNew: () -> Unit,
     onEditProfile: (String) -> Unit,
     viewModel: ProfileListViewModel = hiltViewModel()
@@ -193,37 +207,45 @@ fun ProfileListScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.profiles_title))
-                        Text(
-                            stringResource(R.string.profiles_subtitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            ScreenHeader(
+                title = stringResource(R.string.profiles_header),
+                icon = Icons.Outlined.Dns,
+                chip = stringResource(R.string.profiles_count, profiles.size),
+                iconContainer = TertiaryContainer,
+                iconTint = OnTertiaryContainer,
+                actions = {
+                    HeaderAction(
+                        icon = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.editor_title_new),
+                        onClick = onCreateNew,
+                        container = PrimaryContainer,
+                        tint = OnPrimaryContainer
+                    )
+                    HeaderAction(
+                        icon = Icons.Outlined.FileDownload,
+                        contentDescription = stringResource(R.string.nav_import),
+                        onClick = onImport,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                    HeaderAction(
+                        icon = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.nav_open),
+                        onClick = onOpenMenu,
+                        container = SurfaceVariant,
+                        tint = TextPrimary
+                    )
+                }
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateNew,
-                containerColor = NeonCyan,
-                contentColor = TextOnAccent
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.editor_title_new))
-            }
-        },
-        containerColor = Color.Transparent
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundDark)
                 .padding(padding)
-                .padding(horizontal = Dimens.ScreenPadding),
+                .padding(horizontal = Dimens.SpaceMD),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
         ) {
             item {
@@ -293,13 +315,13 @@ private fun ProfileItem(
 ) {
     val summary = remember(profile) { ProfileTechnicalSummaries.from(profile) }
     var menuOpen by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(28.dp)
+    val content = if (isActive) OnPrimaryContainer else TextPrimary
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isActive) BrandCyan.copy(alpha = 0.07f) else SurfaceVariant)
-            .border(1.dp, if (isActive) BrandCyan.copy(alpha = 0.6f) else BorderSubtle, shape)
+            .background(if (isActive) PrimaryContainer else SurfaceVariant)
             .clickable(onClick = onSelect)
             .padding(start = Dimens.SpaceLG, top = Dimens.SpaceMD, bottom = Dimens.SpaceSM, end = Dimens.SpaceXS),
         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)
@@ -311,15 +333,9 @@ private fun ProfileItem(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (isActive) {
-                            Brush.linearGradient(listOf(BrandCyan, BrandViolet))
-                        } else {
-                            Brush.linearGradient(listOf(SurfaceElevated, SurfaceElevated))
-                        }
-                    ),
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isActive) OnPrimaryContainer else SurfaceDim),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -329,8 +345,8 @@ private fun ProfileItem(
                         else -> Icons.Filled.VpnKey
                     },
                     contentDescription = null,
-                    tint = if (isActive) TextOnAccent else BrandCyan,
-                    modifier = Modifier.size(22.dp)
+                    tint = if (isActive) PrimaryContainer else TextSecondary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -340,14 +356,14 @@ private fun ProfileItem(
             ) {
                 Text(
                     text = profile.name.ifEmpty { stringResource(R.string.profiles_unnamed) },
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = summary.server,
-                    style = MonoStyle.copy(color = TextSecondary),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = content.copy(alpha = 0.75f)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -357,12 +373,12 @@ private fun ProfileItem(
                 Icon(
                     if (profile.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                     contentDescription = stringResource(R.string.profiles_favorite),
-                    tint = if (profile.isFavorite) NeonAmber else TextTertiary
+                    tint = if (profile.isFavorite) NeonAmber else content.copy(alpha = 0.6f)
                 )
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.profiles_more_actions), tint = TextSecondary)
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.profiles_more_actions), tint = content.copy(alpha = 0.8f))
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -401,12 +417,11 @@ private fun ProfileItem(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (isActive) ProfileBadge(stringResource(R.string.profiles_badge_active), BrandCyan)
             if (profile.isLocked) ProfileBadge(stringResource(R.string.profiles_badge_locked), NeonAmber)
-            ProfileBadge(summary.protocol, BrandViolet)
-            summary.transport.takeIf(String::isNotBlank)?.let { ProfileBadge(it, TextSecondary) }
+            ProfileBadge(summary.protocol, if (isActive) OnPrimaryContainer else OnSecondaryContainer)
+            summary.transport.takeIf(String::isNotBlank)?.let { ProfileBadge(it, BrandViolet) }
             summary.security.takeIf(String::isNotBlank)?.let { ProfileBadge(it, NeonGreen) }
-            profile.tags.take(3).forEach { ProfileBadge("#$it", TextTertiary) }
+            profile.tags.take(3).forEach { ProfileBadge("#$it", if (isActive) OnPrimaryContainer else TextSecondary) }
         }
 
         summary.warnings.firstOrNull()?.let {
@@ -421,7 +436,7 @@ private fun ProfileItem(
             text = stringResource(R.string.profiles_created, profile.createdAt.toReadableDate()) +
                 profile.lastUsed.takeIf(String::isNotBlank)?.let { " · " + stringResource(R.string.profiles_used, it) }.orEmpty(),
             style = MaterialTheme.typography.labelSmall,
-            color = TextTertiary,
+            color = content.copy(alpha = 0.6f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -433,10 +448,10 @@ private fun ProfileBadge(text: String, color: Color) {
     Text(
         text,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(color.copy(alpha = 0.1f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        style = MaterialTheme.typography.labelSmall,
+            .clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis

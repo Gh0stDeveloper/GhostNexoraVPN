@@ -92,7 +92,7 @@ class DeviceBoundConfigCodec @Inject constructor() {
         } else {
             info.isInsideSecureHardware
         }
-        check(hardware) { "Android Keystore hardware is required for this backup" }
+        check(hardware) { "This device cannot create installation-bound backups" }
     }
 
     companion object {
