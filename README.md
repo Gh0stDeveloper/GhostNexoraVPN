@@ -41,30 +41,43 @@ Use the Android Gradle project with the required SDK and NDK components. Signing
 
 **Ghost Nexora VPN — secure configuration and transparent connection behavior.**
 
-## Exportación de perfiles GNX4
+## GNX4 profile export
 
-Cada exportación individual o por lote produce un archivo binario `.gnx` con
-el mismo identificador GNX4. El secreto fijo de 32 bytes genera el par de
-claves de la aplicación para el encapsulado híbrido ML-KEM-768 + X25519. Cada
-exportación genera material efímero para el encapsulado y nonces nuevos.
-HKDF-SHA256 deriva dos subclaves a partir del secreto compartido híbrido.
-AES-256-GCM cifra el contenedor completo. XChaCha20-Poly1305 cifra el resultado
-completo de AES-GCM, incluida su etiqueta. Ambas capas autentican el encabezado.
+Every individual or batch export produces a binary `.gnx` file with the same
+GNX4 identifier. A fixed 32-byte application secret derives the key pair used
+for hybrid ML-KEM-768 + X25519 encapsulation. Each export generates fresh
+ephemeral encapsulation material and nonces. HKDF-SHA256 derives two subkeys
+from the hybrid shared secret. AES-256-GCM encrypts the complete container and
+XChaCha20-Poly1305 encrypts the full AES-GCM output, including its tag. Both
+layers authenticate the header.
 
-El flujo criptográfico base se ejecuta en código nativo y funciona localmente.
-La contraseña opcional del usuario y el vínculo a la instalación conservan su
-protección adicional. La importación sigue admitiendo GNX4 anterior y los
-formatos históricos. Una compilación anterior solo puede abrir los archivos
-creados con el esquema que conoce.
+The base cryptographic flow runs in native code and works offline. The optional
+user password and the installation binding keep their additional protection.
+Import still accepts earlier GNX4 files and the historical formats. An older
+build can only open files created with a scheme it knows.
 
-Para los APK con firma persistente, configure el secreto `GNX4_EXPORT_KEY` en
-GitHub Actions. Debe contener 32 bytes aleatorios codificados en 64 dígitos
-hexadecimales. Conserve el mismo valor entre versiones para mantener la lectura
-de las exportaciones existentes. En una compilación firmada local, ejecute
-`python3 scripts/generate-gnx4-key-shares.py DIRECTORIO_PRIVADO` con ese secreto
-en el entorno y pase el directorio al build mediante `GNX4_KEY_SOURCE_DIR`.
-Las compilaciones de desarrollo usan fragmentos públicos para las pruebas.
+For APKs signed with the persistent certificate, configure the
+`GNX4_EXPORT_KEY` GitHub Actions secret with 32 random bytes encoded as 64
+hexadecimal digits. Keep the same value across releases so existing exports
+remain readable. For a local signed build, run
+`python3 scripts/generate-gnx4-key-shares.py PRIVATE_DIRECTORY` with that secret
+in the environment and pass the directory to the build through
+`GNX4_KEY_SOURCE_DIR`. Development builds use public test shares.
 
-La fragmentación XOR y las secciones nativas dificultan la inspección superficial
-del APK. El cliente distribuido puede reconstruir la clave. Use la contraseña
-opcional cuando necesite que el archivo dependa también de un secreto del usuario.
+**Limitation:** XOR splitting and native sections only make superficial APK
+inspection harder. The distributed client can reconstruct the key, so the
+application key alone is obfuscation, not confidentiality. Use the optional
+password when a file must also depend on a user secret.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `app/src/main/java/.../ui` | Compose screens, theme and shared components |
+| `app/src/main/java/.../service` | `GhostVpnService` and notification handling (`:vpn` process) |
+| `app/src/main/java/.../tunnel` | SSH engine, Xray core integration and config generation |
+| `app/src/main/java/.../security` | Keystore secrets, GNX codecs, log and HTML sanitizers |
+| `app/src/main/cpp` | Native GNX4 envelope and vendored crypto (BearSSL, Monocypher, PQClean) |
+| `gradle/libs.versions.toml` | Single source of plugin and library versions |
+| `docs/` | Technical documentation; release notes in `docs/releases/` |
+| `scripts/` | Native core download, DNSTT build and emulator smoke tests |
