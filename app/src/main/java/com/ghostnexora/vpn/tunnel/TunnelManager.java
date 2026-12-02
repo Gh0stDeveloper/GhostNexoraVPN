@@ -46,6 +46,27 @@ public final class TunnelManager {
                 return xrayEngine.verifyOutbound(config);
             }
         }
+        if (profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS) {
+            DnsTunnelProfile dns = DnsTunnelProfile.forSlowDns(profile);
+            if ("udp".equals(dns.getTransport())) {
+                status(DnsTunnelProcess.probeUdp(appContext, dns)
+                        ? "[DNS] El resolver UDP devuelve respuestas DNS"
+                        : "[DNS] Sin respuesta al sondeo UDP; se probará el túnel");
+            }
+            try (DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns)) {
+                status("[SLOWDNS] Cliente DNS activo · " + dns.getTransport().toUpperCase(java.util.Locale.US) +
+                        " · " + dns.getResolver());
+                VpnProfile local = DnsTunnelProfile.localSshProfile(profile, transport.port);
+                prepareSshRuntime(local);
+                try (SshTunnelHandle sshHandle = sshEngine.connectWithSocks(local, dns.getDomain())) {
+                    status("[SSH] Autenticación completada por SlowDNS");
+                    String config = StableXrayConfigFactory.INSTANCE.build(local, sshHandle.getSocksPort(), preferences);
+                    OutboundCheck result = xrayEngine.verifyOutbound(config);
+                    status("[NETWORK] Salida remota verificada · " + result.getLatencyMs() + " ms");
+                    return result;
+                }
+            }
+        }
         if (profile.getSelectedMode().isSsh()) {
             prepareSshRuntime(profile);
             SshTunnelHandle sshHandle = sshEngine.connectWithSocks(profile);
@@ -82,6 +103,28 @@ public final class TunnelManager {
             } catch (Throwable error) {
                 xrayEngine.stop();
                 transport.close();
+                throw rethrow(error);
+            }
+        }
+        if (profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS) {
+            DnsTunnelProfile dns = DnsTunnelProfile.forSlowDns(profile);
+            DnsTunnelProcess transport = DnsTunnelProcess.start(appContext, dns);
+            SshTunnelHandle sshHandle = null;
+            try {
+                status("[SLOWDNS] Cliente DNS activo · " + dns.getTransport().toUpperCase(java.util.Locale.US) +
+                        " · " + dns.getResolver());
+                VpnProfile local = DnsTunnelProfile.localSshProfile(profile, transport.port);
+                prepareSshRuntime(local);
+                sshHandle = sshEngine.connectWithSocks(local, dns.getDomain());
+                status("[SSH] Sesión autenticada por SlowDNS");
+                status("[SOCKS] Bridge SSH activo · 127.0.0.1:" + sshHandle.getSocksPort());
+                String config = StableXrayConfigFactory.INSTANCE.build(local, sshHandle.getSocksPort(), preferences);
+                return startCore(profile, config, tunFd, sshHandle, transport, preferences);
+            } catch (Throwable error) {
+                xrayEngine.stop();
+                if (sshHandle != null) sshHandle.close();
+                transport.close();
+                status("[ERROR] Cadena SlowDNS/SSH detenida · " + shortMessage(error, 180));
                 throw rethrow(error);
             }
         }
@@ -125,7 +168,9 @@ public final class TunnelManager {
 
     private void prepareSshRuntime(VpnProfile profile) {
         JschRuntime.install(onCoreStatus);
-        status("[NETWORK] Transporte TCP · " + profile.getHost() + ":" + profile.getPort());
+        status(profile.getSelectedMode() == ConnectionMode.SSH_SLOWDNS
+                ? "[NETWORK] SSH por el cliente SlowDNS local · 127.0.0.1:" + profile.getPort()
+                : "[NETWORK] Transporte TCP · " + profile.getHost() + ":" + profile.getPort());
         if (profile.getSelectedMode().getRequiresProxy()) {
             status("[PROXY] " + profile.getProxy().getType().toUpperCase() + " · " + profile.getProxy().getHost() + ":" + profile.getProxy().getPort());
         }
@@ -133,7 +178,12 @@ public final class TunnelManager {
             String sni = profile.getSni().trim().isEmpty() ? profile.getHost() : profile.getSni();
             status("[TLS] Handshake SNI · " + sni + " · " + profile.getSelectedTlsVerificationMode().getLabel());
         }
-        if (profile.getSelectedMode().getRequiresPayload()) status("[PAYLOAD] Inyección HTTP preparada · contenido protegido");
+        if (profile.getSelectedMode().isWebSocket()) {
+            status("[WS] Solicitud WebSocket preparada · se espera HTTP 101 Switching Protocols");
+        } else if (profile.getSelectedMode().getRequiresPayload()) {
+            status("[PAYLOAD] Inyección HTTP preparada · contenido protegido");
+        }
+        if (!profile.getUdpgw().trim().isEmpty()) status("[UDPGW] UDP por SSH habilitado · " + profile.getUdpgw().trim());
         status("[SSH] Iniciando intercambio de claves y autenticación");
     }
 

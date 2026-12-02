@@ -9,6 +9,9 @@ import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.Hysteria2Options
 import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.SlowDnsOptions
+import com.ghostnexora.vpn.data.model.UdpgwAddress
+import com.ghostnexora.vpn.data.model.WireGuardOptions
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.model.XrayOptions
@@ -113,6 +116,7 @@ class CreateEditViewModel @Inject constructor(
                 mode == previous -> it.payload
                 payloadKind(mode) == payloadKind(previous) -> it.payload
                 mode == ConnectionMode.SHADOWSOCKS -> ShadowsocksCipher.AES_256_GCM.id
+                mode.isWebSocket -> mode.defaultPayload
                 else -> ""
             }
             val xray = if (mode == ConnectionMode.TROJAN && it.xray.security == XraySecurity.NONE) {
@@ -127,6 +131,12 @@ class CreateEditViewModel @Inject constructor(
                 proxyType = if (mode.requiresProxy && it.proxyType.isBlank()) "http" else it.proxyType,
                 payload = payload,
                 xray = xray,
+                port = when {
+                    mode == ConnectionMode.SSH_SLOWDNS -> "53"
+                    previous == ConnectionMode.SSH_SLOWDNS -> if (mode == ConnectionMode.WIREGUARD) "51820" else "443"
+                    mode == ConnectionMode.WIREGUARD && previous != mode && it.port == "443" -> "51820"
+                    else -> it.port
+                },
                 error = null
             )
         }
@@ -156,6 +166,18 @@ class CreateEditViewModel @Inject constructor(
 
     fun updateHysteria(transform: (Hysteria2Options) -> Hysteria2Options) =
         _uiState.update { it.copy(hysteria = transform(it.hysteria), error = null) }
+
+    fun updateSlowDns(transform: (SlowDnsOptions) -> SlowDnsOptions) =
+        _uiState.update { it.copy(slowDns = transform(it.slowDns), error = null) }
+
+    fun updateWireGuard(transform: (WireGuardOptions) -> WireGuardOptions) =
+        _uiState.update { it.copy(wireGuard = transform(it.wireGuard), error = null) }
+
+    fun onUdpgwChange(v: String) = _uiState.update { it.copy(udpgw = v.trim(), error = null) }
+
+    fun resetWebSocketPayload() = _uiState.update {
+        it.copy(payload = it.selectedMode.defaultPayload, error = null)
+    }
 
     private fun validate(): Boolean {
         val s = _uiState.value
@@ -205,6 +227,15 @@ class CreateEditViewModel @Inject constructor(
         if (error == null && mode == ConnectionMode.UDP) {
             error = s.hysteria.validationError()?.let { context.getString(it) }
         }
+        if (error == null && mode == ConnectionMode.SSH_SLOWDNS) {
+            error = s.slowDns.validationError(s.host)?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.WIREGUARD) {
+            error = s.wireGuard.validationError(s.password)?.let { context.getString(it) }
+        }
+        if (error == null && mode.isSsh && s.udpgw.isNotBlank() && !UdpgwAddress.isValid(s.udpgw)) {
+            error = context.getString(R.string.udpgw_err)
+        }
         if (error == null && mode.requiresSni && s.sni.isBlank()) {
             error = context.getString(R.string.editor_err_sni)
         }
@@ -240,6 +271,8 @@ class CreateEditViewModel @Inject constructor(
             ConnectionMode.V2RAY -> s.xray.encode()
             ConnectionMode.TROJAN -> s.xray.encode(trojan = true)
             ConnectionMode.UDP -> s.hysteria.encode()
+            ConnectionMode.SSH_SLOWDNS -> s.slowDns.encode()
+            ConnectionMode.WIREGUARD -> s.wireGuard.encode()
             else -> s.payload.trim()
         }
         val sslEnabled = when (mode) {
@@ -254,7 +287,7 @@ class CreateEditViewModel @Inject constructor(
                 name = s.name.trim(),
                 host = s.host.trim(),
                 port = s.port.toIntOrNull() ?: 443,
-                username = s.username.trim(),
+                username = if (mode == ConnectionMode.WIREGUARD) "" else s.username.trim(),
                 password = if (mode == ConnectionMode.SHADOWSOCKS || mode.isTlsProxy) s.password else s.password.trim(),
                 method = mode.family,
                 connectionMode = mode.id,
@@ -262,6 +295,7 @@ class CreateEditViewModel @Inject constructor(
                 sni = s.sni.trim(),
                 tlsVerificationMode = TlsVerificationMode.fromStored(s.tlsVerificationMode).id,
                 payload = payload,
+                udpgw = if (mode.isSsh) s.udpgw.trim() else "",
                 proxy = ProxyConfig(
                     host = s.proxyHost.trim(),
                     port = s.proxyPort.toIntOrNull() ?: 0,
@@ -289,6 +323,8 @@ class CreateEditViewModel @Inject constructor(
     }
 
     private fun payloadKind(mode: ConnectionMode): String = when {
+        mode.isWebSocket -> "ws"
+        mode == ConnectionMode.SSH_SLOWDNS -> "slowdns"
         mode.isSsh -> "ssh"
         mode == ConnectionMode.SHADOWSOCKS -> "shadowsocks"
         mode == ConnectionMode.DNSTT -> "dnstt"
@@ -317,7 +353,11 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
         sslEnabled = profile.sslEnabled,
         sni = profile.sni,
         tlsVerificationMode = profile.selectedTlsVerificationMode.id,
-        payload = if (mode == ConnectionMode.V2RAY || mode == ConnectionMode.TROJAN || mode == ConnectionMode.UDP) {
+        payload = if (mode in setOf(
+                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.UDP,
+                ConnectionMode.SSH_SLOWDNS, ConnectionMode.WIREGUARD
+            )
+        ) {
             ""
         } else {
             profile.payload
@@ -332,7 +372,10 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
             }
             else -> xray
         },
-        hysteria = if (mode == ConnectionMode.UDP) Hysteria2Options.parse(profile.payload) else hysteria
+        hysteria = if (mode == ConnectionMode.UDP) Hysteria2Options.parse(profile.payload) else hysteria,
+        slowDns = if (mode == ConnectionMode.SSH_SLOWDNS) SlowDnsOptions.parse(profile.payload) else slowDns,
+        wireGuard = if (mode == ConnectionMode.WIREGUARD) WireGuardOptions.parse(profile.payload) else wireGuard,
+        udpgw = profile.udpgw
     )
 }
 
@@ -361,6 +404,9 @@ data class CreateEditUiState(
     val proxyType: String = "",
     val xray: XrayOptions = XrayOptions(),
     val hysteria: Hysteria2Options = Hysteria2Options(),
+    val slowDns: SlowDnsOptions = SlowDnsOptions(),
+    val wireGuard: WireGuardOptions = WireGuardOptions(),
+    val udpgw: String = "",
     val tags: String = "",
     val noteHtml: String = "",
     val enabled: Boolean = true,

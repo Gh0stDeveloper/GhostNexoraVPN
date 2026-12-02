@@ -71,6 +71,14 @@ public final class SshTunnelEngine {
     }
 
     public Session connect(VpnProfile profile) {
+        return connect(profile, null);
+    }
+
+    /**
+     * @param hostKeyAlias stable name for the known-hosts entry when the SSH
+     *                     endpoint is a local relay (SlowDNS) instead of the server.
+     */
+    Session connect(VpnProfile profile, String hostKeyAlias) {
         if (profile == null) throw new IllegalArgumentException("profile == null");
         ConnectionMode mode = profile.getSelectedMode();
         if (!mode.isSsh()) throw new IllegalArgumentException("El motor SSH no soporta " + mode.getLabel());
@@ -89,6 +97,7 @@ public final class SshTunnelEngine {
         String password = profile.getPassword();
         try {
             Session session = jsch.getSession(profile.getUsername().trim(), transportHost, transportPort);
+            if (hostKeyAlias != null && !hostKeyAlias.trim().isEmpty()) session.setHostKeyAlias(hostKeyAlias.trim());
             session.setPassword(password);
             ProfileUserInfo userInfo = new ProfileUserInfo(password, onStatus);
             session.setUserInfo(userInfo);
@@ -124,9 +133,14 @@ public final class SshTunnelEngine {
     }
 
     public SshTunnelHandle connectWithSocks(VpnProfile profile) {
-        Session session = connect(profile);
+        return connectWithSocks(profile, null);
+    }
+
+    SshTunnelHandle connectWithSocks(VpnProfile profile, String hostKeyAlias) {
+        Session session = connect(profile, hostKeyAlias);
         try {
-            SshSocksServer socksServer = new SshSocksServer(session, onStatus);
+            java.net.InetSocketAddress udpgw = UdpGatewayClient.parseAddress(profile.getUdpgw());
+            SshSocksServer socksServer = new SshSocksServer(session, onStatus, udpgw);
             socksServer.start();
             return new SshTunnelHandle(session, socksServer);
         } catch (Throwable error) {
@@ -307,6 +321,7 @@ final class SshTunnelHandle implements Closeable {
 }
 
 final class TunnelSocketFactory implements SocketFactory {
+    private static final String IPV4_LOOPBACK_NAME = "127.0.0.1";
     private static final int MAX_HANDSHAKE_BYTES = 16 * 1024;
     private static final int MAX_SSH_BANNER_BYTES = 512;
 
@@ -407,6 +422,13 @@ final class TunnelSocketFactory implements SocketFactory {
     }
 
     private Socket connectDirect(String host, int port) throws IOException {
+        if ("127.0.0.1".equals(host)) {
+            // Local relay (SlowDNS client): loopback never goes through the physical network.
+            Socket local = new Socket();
+            local.setTcpNoDelay(true);
+            local.connect(new java.net.InetSocketAddress(IPV4_LOOPBACK_NAME, port), 10_000);
+            return local;
+        }
         status("[NETWORK] Abriendo transporte físico TCP · " + host + ":" + port);
         return socketConnector.connect(host, port, 20_000);
     }
@@ -637,10 +659,17 @@ final class SshSocksServer implements Closeable {
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
     private volatile ServerSocket serverSocket;
 
-    SshSocksServer(Session session, Function1<? super String, Unit> onStatus) {
+    private final UdpGatewayClient udpGateway;
+
+    SshSocksServer(Session session, Function1<? super String, Unit> onStatus, java.net.InetSocketAddress udpgw) {
         this.session = session;
         this.onStatus = onStatus != null ? onStatus : ignored -> Unit.INSTANCE;
+        this.udpGateway = udpgw == null
+                ? null
+                : new UdpGatewayClient(session, udpgw.getHostString(), udpgw.getPort(), this.onStatus);
     }
+
+    boolean carriesUdp() { return udpGateway != null; }
 
     int getLocalPort() {
         ServerSocket server = serverSocket;
@@ -698,7 +727,8 @@ final class SshSocksServer implements Closeable {
 
             byte[] request = new byte[4];
             readFully(input, request);
-            if ((request[0] & 0xFF) != 5 || (request[1] & 0xFF) != 1) {
+            int command = request[1] & 0xFF;
+            if ((request[0] & 0xFF) != 5 || (command != 1 && !(command == 3 && udpGateway != null))) {
                 sendReply(output, 0x07);
                 return;
             }
@@ -732,6 +762,12 @@ final class SshSocksServer implements Closeable {
             byte[] portBytes = new byte[2];
             readFully(input, portBytes);
             int targetPort = ((portBytes[0] & 0xFF) << 8) | (portBytes[1] & 0xFF);
+
+            if (command == 3) {
+                serveUdpAssociation(client, input, output);
+                socksHandshakeCompleted = true;
+                return;
+            }
 
             channel = (ChannelDirectTCPIP) session.openChannel("direct-tcpip");
             channel.setHost(targetHost);
@@ -782,6 +818,23 @@ final class SshSocksServer implements Closeable {
         }
     }
 
+    /**
+     * SOCKS5 UDP ASSOCIATE backed by the BadVPN UDP Gateway. The association
+     * lives as long as the TCP control connection stays open.
+     */
+    private void serveUdpAssociation(Socket client, InputStream input, OutputStream output) throws IOException {
+        try (UdpGatewayClient.Association association = udpGateway.openAssociation(IPV4_LOOPBACK)) {
+            int port = association.getLocalPort();
+            output.write(new byte[]{0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, (byte) (port >> 8), (byte) port});
+            output.flush();
+            client.setSoTimeout(0);
+            byte[] drain = new byte[256];
+            while (running.get() && input.read(drain) >= 0) {
+                // The control connection carries no data; wait until the client closes it.
+            }
+        }
+    }
+
     private void reportIoFailure(String direction, IOException error) {
         if (!running.get() || !firstIoFailureReported.compareAndSet(false, true)) return;
         status("[SOCKS] WARN · cierre de " + direction + " · " + safe(error));
@@ -811,6 +864,7 @@ final class SshSocksServer implements Closeable {
             try { client.close(); } catch (Throwable ignored) { }
         }
         clients.clear();
+        if (udpGateway != null) udpGateway.close();
         executor.shutdownNow();
     }
 

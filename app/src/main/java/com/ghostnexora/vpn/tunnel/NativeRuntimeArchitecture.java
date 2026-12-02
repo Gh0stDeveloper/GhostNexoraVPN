@@ -14,9 +14,17 @@ public final class NativeRuntimeArchitecture {
 
     public static NativeRuntimePlan plan(ConnectionMode mode) {
         if (mode == null) throw new IllegalArgumentException("mode == null");
+        if (mode == ConnectionMode.SSH_SLOWDNS) {
+            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH + SlowDNS", "DNSTT local → SSH → SOCKS5", true, true,
+                    "SSH dentro de consultas DNS; velocidad limitada por el resolver. UDP solo con UDPGW");
+        }
+        if (mode == ConnectionMode.WIREGUARD) {
+            return new NativeRuntimePlan(XRAY_TUN, "Xray WireGuard", null, true, true,
+                    "WireGuard en espacio de usuario; requiere que el endpoint UDP sea accesible");
+        }
         if (mode.isSsh()) {
-            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH", "127.0.0.1 SOCKS5 → SSH direct-tcpip", true, false,
-                    "TCP por SSH; BadVPN UDP Gateway no está empaquetado");
+            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH", "127.0.0.1 SOCKS5 → SSH direct-tcpip", true, true,
+                    "TCP por SSH; UDP solo si el perfil define un BadVPN UDP Gateway (UDPGW)");
         }
         if (mode == ConnectionMode.DNSTT) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray + DNSTT", "TCP local", true, false,

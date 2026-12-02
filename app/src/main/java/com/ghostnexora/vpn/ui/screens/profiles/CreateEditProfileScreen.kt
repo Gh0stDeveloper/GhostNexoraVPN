@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.data.model.ConnectionMode
+import com.ghostnexora.vpn.data.model.DnsTransport
+import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.XrayChoices
@@ -108,13 +110,17 @@ private enum class ProtocolFamily(val label: String, val modes: List<ConnectionM
             ConnectionMode.SSH_PAYLOAD_SSL,
             ConnectionMode.SSH_PROXY,
             ConnectionMode.SSH_PAYLOAD_PROXY,
-            ConnectionMode.SSH_PAYLOAD_PROXY_SSL
+            ConnectionMode.SSH_PAYLOAD_PROXY_SSL,
+            ConnectionMode.SSH_WS,
+            ConnectionMode.SSH_WS_SSL
         )
     ),
+    SLOWDNS("SlowDNS", listOf(ConnectionMode.SSH_SLOWDNS)),
     V2RAY("V2Ray / Xray", listOf(ConnectionMode.V2RAY)),
     TROJAN("Trojan", listOf(ConnectionMode.TROJAN)),
     HYSTERIA("Hysteria2", listOf(ConnectionMode.UDP)),
     SHADOWSOCKS("Shadowsocks", listOf(ConnectionMode.SHADOWSOCKS)),
+    WIREGUARD("WireGuard", listOf(ConnectionMode.WIREGUARD)),
     TLS_PROXY("Proxy TLS", listOf(ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS)),
     DNSTT("DNSTT", listOf(ConnectionMode.DNSTT));
 
@@ -243,6 +249,11 @@ fun CreateEditProfileScreen(
                     ConnectionMode.TROJAN -> XraySection(state, viewModel, trojan = true)
                     ConnectionMode.UDP -> HysteriaSection(state, viewModel)
                     ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
+                    ConnectionMode.WIREGUARD -> WireGuardSection(state, viewModel)
+                    ConnectionMode.SSH_SLOWDNS -> {
+                        SlowDnsSection(state, viewModel)
+                        SshTransportSection(state, viewModel)
+                    }
                     else -> SshTransportSection(state, viewModel)
                 }
 
@@ -298,7 +309,11 @@ private fun ProtocolSection(
             else -> Unit
         }
         Text(mode.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-        if (family in setOf(ProtocolFamily.V2RAY, ProtocolFamily.TROJAN, ProtocolFamily.HYSTERIA, ProtocolFamily.SHADOWSOCKS)) {
+        if (family in setOf(
+                ProtocolFamily.V2RAY, ProtocolFamily.TROJAN, ProtocolFamily.HYSTERIA,
+                ProtocolFamily.SHADOWSOCKS, ProtocolFamily.WIREGUARD
+            )
+        ) {
             OutlinedButton(onClick = onImportLink, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(Dimens.SpaceSM))
@@ -316,11 +331,25 @@ private fun ServerSection(state: CreateEditUiState, viewModel: CreateEditViewMod
         title = stringResource(R.string.editor_section_server),
         icon = Icons.Outlined.Dns
     ) {
+        if (state.selectedMode == ConnectionMode.SSH_SLOWDNS) {
+            FormField(
+                value = state.host,
+                onValueChange = viewModel::onHostChange,
+                label = stringResource(R.string.slowdns_nameserver),
+                placeholder = "ns.example.com",
+                helper = stringResource(R.string.slowdns_nameserver_hint),
+                error = state.hostError,
+                keyboardType = KeyboardType.Uri
+            )
+            return@SectionCard
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
             FormField(
                 value = state.host,
                 onValueChange = viewModel::onHostChange,
-                label = stringResource(R.string.editor_host),
+                label = stringResource(
+                    if (state.selectedMode == ConnectionMode.WIREGUARD) R.string.wireguard_endpoint else R.string.editor_host
+                ),
                 placeholder = "vpn.example.com",
                 error = state.hostError,
                 keyboardType = KeyboardType.Uri,
@@ -389,12 +418,15 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
                 ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS -> stringResource(R.string.tls_proxy_password)
                 ConnectionMode.TROJAN -> stringResource(R.string.editor_trojan_password)
                 ConnectionMode.UDP -> stringResource(R.string.editor_hysteria_auth)
+                ConnectionMode.WIREGUARD -> stringResource(R.string.wireguard_private_key)
                 else -> stringResource(R.string.editor_ssh_password)
             }
             FormField(
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
                 label = label,
+                helper = if (mode == ConnectionMode.WIREGUARD) stringResource(R.string.wireguard_private_key_hint) else null,
+                monospace = mode == ConnectionMode.WIREGUARD,
                 keyboardType = KeyboardType.Password,
                 visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
@@ -781,7 +813,7 @@ private fun HysteriaSection(state: CreateEditUiState, viewModel: CreateEditViewM
 @Composable
 private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
     val mode = state.selectedMode
-    val hasOptions = mode.usesTls || mode.requiresPayload || mode.requiresProxy || mode.isTlsProxy
+    val hasOptions = mode.isSsh || mode.usesTls || mode.requiresPayload || mode.requiresProxy || mode.isTlsProxy
     if (hasOptions) SectionCard(
         title = stringResource(R.string.editor_section_transport),
         icon = Icons.Outlined.SettingsEthernet
@@ -843,6 +875,14 @@ private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditV
                 onSelect = viewModel::onProxyTypeChange
             )
         }
+        if (mode.isWebSocket) {
+            InfoBanner(stringResource(R.string.ws_hint), tone = BannerTone.INFO)
+            OutlinedButton(onClick = viewModel::resetWebSocketPayload, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(Dimens.SpaceSM))
+                Text(stringResource(R.string.ws_reset_payload))
+            }
+        }
         if (mode.requiresPayload) {
             AdvancedPayloadEditor(
                 payload = state.payload,
@@ -852,6 +892,143 @@ private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditV
                 proxyHost = state.proxyHost,
                 proxyPort = state.proxyPort.toIntOrNull() ?: 0,
                 onPayloadChange = viewModel::onPayloadChange
+            )
+        }
+        if (mode.isSsh) {
+            FieldCaption(stringResource(R.string.udpgw_caption))
+            FormField(
+                value = state.udpgw,
+                onValueChange = viewModel::onUdpgwChange,
+                label = stringResource(R.string.udpgw_label),
+                placeholder = "127.0.0.1:7300",
+                helper = stringResource(R.string.udpgw_hint),
+                keyboardType = KeyboardType.Uri,
+                monospace = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun SlowDnsSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.slowDns
+    SectionCard(
+        title = stringResource(R.string.slowdns_section),
+        subtitle = stringResource(R.string.slowdns_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FormField(
+            value = options.publicKey,
+            onValueChange = { value -> viewModel.updateSlowDns { it.copy(publicKey = value.trim()) } },
+            label = stringResource(R.string.slowdns_pubkey),
+            helper = stringResource(R.string.slowdns_pubkey_hint),
+            monospace = true,
+            singleLine = false,
+            minLines = 2
+        )
+        FieldCaption(stringResource(R.string.slowdns_transport))
+        SegmentedSelector(
+            options = DnsTransport.entries,
+            selected = options.transport,
+            label = { it.label },
+            onSelect = { transport ->
+                viewModel.updateSlowDns {
+                    it.copy(
+                        transport = transport,
+                        resolver = when (transport) {
+                            DnsTransport.DOH -> if (it.resolver.startsWith("https://")) it.resolver else "https://dns.google/dns-query"
+                            DnsTransport.DOT -> if (it.resolver.startsWith("https://") || it.resolver.endsWith(":53")) "dns.google:853" else it.resolver
+                            DnsTransport.UDP -> if (it.resolver.startsWith("https://") || it.resolver.endsWith(":853")) SlowDnsOptions.DEFAULT_RESOLVER else it.resolver
+                        }
+                    )
+                }
+            }
+        )
+        FormField(
+            value = options.resolver,
+            onValueChange = { value -> viewModel.updateSlowDns { it.copy(resolver = value.trim()) } },
+            label = stringResource(R.string.slowdns_resolver),
+            helper = stringResource(
+                when (options.transport) {
+                    DnsTransport.DOH -> R.string.slowdns_resolver_doh_hint
+                    DnsTransport.DOT -> R.string.slowdns_resolver_dot_hint
+                    DnsTransport.UDP -> R.string.slowdns_resolver_udp_hint
+                }
+            ),
+            keyboardType = KeyboardType.Uri,
+            monospace = true
+        )
+    }
+}
+
+@Composable
+private fun WireGuardSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.wireGuard
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    SectionCard(
+        title = stringResource(R.string.wireguard_section),
+        subtitle = stringResource(R.string.wireguard_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FormField(
+            value = options.peerPublicKey,
+            onValueChange = { value -> viewModel.updateWireGuard { it.copy(peerPublicKey = value.trim()) } },
+            label = stringResource(R.string.wireguard_peer_key),
+            monospace = true
+        )
+        FormField(
+            value = options.address,
+            onValueChange = { value -> viewModel.updateWireGuard { it.copy(address = value) } },
+            label = stringResource(R.string.wireguard_address),
+            helper = stringResource(R.string.wireguard_address_hint),
+            placeholder = "10.0.0.2/32",
+            keyboardType = KeyboardType.Uri,
+            monospace = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.mtu,
+                onValueChange = { value -> viewModel.updateWireGuard { it.copy(mtu = value.filter(Char::isDigit).take(4)) } },
+                label = "MTU",
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+            FormField(
+                value = options.keepAlive,
+                onValueChange = { value -> viewModel.updateWireGuard { it.copy(keepAlive = value.filter(Char::isDigit).take(5)) } },
+                label = stringResource(R.string.wireguard_keepalive),
+                placeholder = "25",
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        SwitchRow(
+            title = stringResource(R.string.wireguard_advanced),
+            subtitle = stringResource(R.string.wireguard_advanced_hint),
+            checked = advanced,
+            onCheckedChange = { advanced = it }
+        )
+        if (advanced) {
+            FormField(
+                value = options.presharedKey,
+                onValueChange = { value -> viewModel.updateWireGuard { it.copy(presharedKey = value.trim()) } },
+                label = stringResource(R.string.wireguard_preshared),
+                monospace = true
+            )
+            FormField(
+                value = options.allowedIps,
+                onValueChange = { value -> viewModel.updateWireGuard { it.copy(allowedIps = value) } },
+                label = stringResource(R.string.wireguard_allowed_ips),
+                keyboardType = KeyboardType.Uri,
+                monospace = true
+            )
+            FormField(
+                value = options.reserved,
+                onValueChange = { value -> viewModel.updateWireGuard { it.copy(reserved = value.trim()) } },
+                label = stringResource(R.string.wireguard_reserved),
+                helper = stringResource(R.string.wireguard_reserved_hint),
+                placeholder = "0,0,0",
+                monospace = true
             )
         }
     }
@@ -956,7 +1133,7 @@ private fun ImportLinkDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
 private fun sshComponents(mode: ConnectionMode): List<String> = buildList {
     add("SSH")
     if (mode.usesTls) add("SSL/TLS")
-    if (mode.requiresPayload) add("Payload")
+    if (mode.isWebSocket) add("WebSocket") else if (mode.requiresPayload) add("Payload")
     if (mode.requiresProxy) add("Proxy")
 }
 

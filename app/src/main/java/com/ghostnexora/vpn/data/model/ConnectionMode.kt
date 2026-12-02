@@ -81,6 +81,31 @@ enum class ConnectionMode(
         requiresPayload = true,
         requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "SNI", "Payload", "Proxy Host", "Proxy Puerto")
     ),
+    SSH_WS(
+        id = "ssh_ws",
+        label = "SSH + WebSocket",
+        family = "ssh",
+        description = "SSH sobre WebSocket (HTTP Upgrade). Compatible con CDN y proxies inversos que aceptan WebSocket.",
+        requiresPayload = true,
+        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "Payload WebSocket")
+    ),
+    SSH_WS_SSL(
+        id = "ssh_ws_ssl",
+        label = "SSH + WebSocket + SSL",
+        family = "ssh",
+        description = "SSH sobre WebSocket seguro (WSS) con SNI. Recomendado para CDN como Cloudflare en el puerto 443.",
+        usesTls = true,
+        requiresSni = true,
+        requiresPayload = true,
+        requiredFields = listOf("Host/IP", "Puerto", "Usuario", "Contraseña", "SNI", "Payload WebSocket")
+    ),
+    SSH_SLOWDNS(
+        id = "ssh_slowdns",
+        label = "SlowDNS (SSH)",
+        family = "ssh",
+        description = "SSH transportado dentro de consultas DNS mediante un servidor SlowDNS/DNSTT. Funciona en redes que solo permiten DNS.",
+        requiredFields = listOf("Nameserver", "Clave pública", "Resolver DNS", "Usuario", "Contraseña")
+    ),
     UDP(
         id = "udp",
         label = "Hysteria2 / UDP",
@@ -135,11 +160,27 @@ enum class ConnectionMode(
         usesTls = true,
         requiresSni = true,
         requiredFields = listOf("Host/IP", "Puerto", "Password", "SNI")
+    ),
+    WIREGUARD(
+        id = "wireguard",
+        label = "WireGuard",
+        family = "wireguard",
+        description = "WireGuard con Xray: túnel UDP ligero con claves Curve25519. Admite archivos .conf y enlaces wireguard://.",
+        requiredFields = listOf("Endpoint", "Puerto", "Clave privada", "Clave pública del peer", "Dirección")
     );
 
     val isTlsProxy: Boolean get() = this == HTTPS_PROXY || this == SOCKS5_TLS
 
     val isSsh: Boolean get() = family == "ssh"
+
+    /** SSH over WebSocket: the payload is an HTTP Upgrade request answered with 101. */
+    val isWebSocket: Boolean get() = this == SSH_WS || this == SSH_WS_SSL
+
+    /** Initial payload of the mode: an HTTP Upgrade request for WebSocket, empty otherwise. WSS uses the SNI as Host. */
+    val defaultPayload: String
+        get() = if (!isWebSocket) "" else
+            "GET / HTTP/1.1[crlf]Host: ${if (usesTls) "[sni]" else "[host]"}[crlf]Upgrade: websocket[crlf]" +
+                "Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]"
 
     companion object {
         fun fromId(id: String?): ConnectionMode? = entries.firstOrNull { it.id == id }
@@ -156,6 +197,8 @@ enum class ConnectionMode(
                 method.contains("v2ray") || method.contains("vless") || method.contains("vmess") -> V2RAY
                 method.contains("shadowsocks") -> SHADOWSOCKS
                 method.contains("trojan") -> TROJAN
+                method.contains("wireguard") -> WIREGUARD
+                method.contains("slowdns") -> SSH_SLOWDNS
                 method.contains("udp") || method.contains("hysteria") -> UDP
                 method.contains("payload") && method.contains("proxy") && (method.contains("ssl") || sslEnabled == true) -> SSH_PAYLOAD_PROXY_SSL
                 method.contains("payload") && method.contains("proxy") -> SSH_PAYLOAD_PROXY

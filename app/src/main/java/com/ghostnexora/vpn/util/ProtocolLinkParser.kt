@@ -1,5 +1,6 @@
 package com.ghostnexora.vpn.util
 
+import com.ghostnexora.vpn.data.model.WireGuardImport
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
@@ -21,6 +22,7 @@ object ProtocolLinkParser {
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
             parseXrayJson(trimmed).takeIf(List<VpnProfile>::isNotEmpty)?.let { return it }
         }
+        WireGuardImport.parseConf(trimmed)?.let { return listOf(it.toProfile()) }
         val links = parseLines(trimmed)
         if (links.isNotEmpty()) return links
 
@@ -72,6 +74,8 @@ object ProtocolLinkParser {
         line.startsWith("trojan://", true) -> parseTrojan(line)?.let(::listOf).orEmpty()
         line.startsWith("hysteria2://", true) || line.startsWith("hy2://", true) -> parseHysteria2(line)?.let(::listOf).orEmpty()
         line.startsWith("ssh://", true) -> parseSsh(line)?.let(::listOf).orEmpty()
+        line.startsWith("wireguard://", true) || line.startsWith("wg://", true) ->
+            WireGuardImport.parseLink(line)?.toProfile()?.let(::listOf).orEmpty()
         else -> emptyList()
     }
 
@@ -343,6 +347,8 @@ object ProtocolLinkParser {
         }
         val requestedMode = query["mode"].orEmpty().lowercase()
         val mode = when {
+            requestedMode in setOf("ws_ssl", "wss", "ws_tls") -> ConnectionMode.SSH_WS_SSL
+            requestedMode in setOf("ws", "websocket") -> ConnectionMode.SSH_WS
             requestedMode in setOf("ssl_payload_proxy", "payload_proxy_ssl") -> ConnectionMode.SSH_PAYLOAD_PROXY_SSL
             requestedMode in setOf("payload_proxy", "proxy_payload") -> ConnectionMode.SSH_PAYLOAD_PROXY
             requestedMode in setOf("ssl_payload", "payload_ssl") -> ConnectionMode.SSH_PAYLOAD_SSL
@@ -369,7 +375,8 @@ object ProtocolLinkParser {
             sslEnabled = mode.usesTls,
             sni = sni,
             tlsVerificationMode = tlsVerificationMode.id,
-            payload = payload,
+            payload = payload.ifBlank { mode.defaultPayload },
+            udpgw = query["udpgw"].orEmpty().trim(),
             proxy = ProxyConfig(proxyHost, proxyPort, proxyType),
             tagsRaw = "ssh,imported",
             notes = "Importado desde ssh://",

@@ -1,6 +1,7 @@
 package com.ghostnexora.vpn.tunnel
 
 import com.ghostnexora.vpn.data.model.ConnectionMode
+import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.util.ProtocolLinkParser
 import org.json.JSONObject
@@ -17,6 +18,32 @@ internal data class DnsTunnelProfile(
     companion object {
         private val domainPattern =
             Regex("(?=.{1,100}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+")
+
+        /**
+         * SlowDNS over SSH: the nameserver is the profile host and the DNS
+         * options live in the payload. The SSH session itself is the backend.
+         */
+        @JvmStatic
+        fun forSlowDns(profile: VpnProfile): DnsTunnelProfile {
+            require(profile.selectedMode == ConnectionMode.SSH_SLOWDNS) { "El perfil no es SlowDNS" }
+            val options = SlowDnsOptions.parse(profile.payload)
+            val nameserver = profile.host.trim().trimEnd('.')
+            require(options.validationError(nameserver) == null) { "Configuración SlowDNS inválida" }
+            return DnsTunnelProfile(
+                domain = nameserver,
+                resolver = options.normalizedResolver,
+                transport = options.transport.id,
+                publicKey = options.publicKey.trim().lowercase(),
+                backend = profile
+            )
+        }
+
+        /** Copy of [profile] whose SSH endpoint is the local SlowDNS client port. */
+        @JvmStatic
+        fun localSshProfile(profile: VpnProfile, localPort: Int): VpnProfile {
+            require(localPort in 1..65535) { "Puerto SlowDNS local inválido" }
+            return profile.copy(host = "127.0.0.1", port = localPort)
+        }
 
         fun parse(payload: String): DnsTunnelProfile = try {
             parseJson(JSONObject(payload))

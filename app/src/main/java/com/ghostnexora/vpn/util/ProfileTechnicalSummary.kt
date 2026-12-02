@@ -43,10 +43,15 @@ object ProfileTechnicalSummaries {
             ConnectionMode.SHADOWSOCKS -> "SHADOWSOCKS"
             ConnectionMode.TROJAN -> "TROJAN"
             ConnectionMode.UDP -> "HYSTERIA2"
+            ConnectionMode.WIREGUARD -> "WIREGUARD"
+            ConnectionMode.SSH_SLOWDNS -> "SSH + SLOWDNS"
             else -> "SSH"
         }
         val transport = when {
             profile.selectedMode == ConnectionMode.DNSTT -> "TCP sobre DNSTT"
+            profile.selectedMode == ConnectionMode.SSH_SLOWDNS -> "SSH sobre DNS"
+            profile.selectedMode == ConnectionMode.WIREGUARD -> "UDP"
+            profile.selectedMode.isWebSocket -> "WebSocket → SSH"
             profile.selectedMode.isTlsProxy -> "TCP"
             profile.selectedMode == ConnectionMode.SHADOWSOCKS -> "TCP/UDP"
             profile.selectedMode.isSsh && profile.selectedMode.requiresProxy -> "${profile.proxy.type.ifBlank { "http" }.uppercase()} → SSH"
@@ -61,11 +66,14 @@ object ProfileTechnicalSummaries {
                 "TLS · ${profile.selectedTlsVerificationMode.label}"
             profile.selectedMode.usesTls || profile.sslEnabled || options["security"].equals("tls", true) -> "TLS"
             profile.selectedMode.isSsh -> "SSH"
+            profile.selectedMode == ConnectionMode.WIREGUARD -> "WireGuard"
             else -> "Sin TLS"
         }
         val sni = profile.sni.ifBlank { options["sni"].orEmpty() }
+            .takeUnless { profile.selectedMode == ConnectionMode.WIREGUARD || profile.selectedMode == ConnectionMode.SSH_SLOWDNS }
+            .orEmpty()
         val hostHeader = options["host"].orEmpty().ifBlank { options["authority"].orEmpty() }
-        val path = options["path"].orEmpty().ifBlank { "/" }
+        val path = if (profile.selectedMode == ConnectionMode.WIREGUARD || profile.selectedMode == ConnectionMode.SSH_SLOWDNS) "" else options["path"].orEmpty().ifBlank { "/" }
         val serviceName = options["serviceName"].orEmpty()
         val proxy = profile.proxy.takeIf { it.host.isNotBlank() && it.port in 1..65535 }
             ?.let { "${it.type.ifBlank { "http" }.uppercase()} ${it.host}:${it.port}" }

@@ -51,6 +51,13 @@ data class VpnProfile(
     @ColumnInfo(name = "payload")
     val payload: String = "",
 
+    /**
+     * Dirección del BadVPN UDP Gateway (`host:puerto`) en el servidor SSH.
+     * Vacío desactiva el reenvío UDP por SSH.
+     */
+    @ColumnInfo(name = "udpgw", defaultValue = "''")
+    val udpgw: String = "",
+
     // Proxy embebido (proxy_host, proxy_port, proxy_type)
     @Embedded
     val proxy: ProxyConfig = ProxyConfig(),

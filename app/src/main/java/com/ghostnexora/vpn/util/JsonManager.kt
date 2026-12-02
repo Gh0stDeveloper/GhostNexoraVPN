@@ -358,6 +358,9 @@ class JsonManager @Inject constructor(
                 )), "Perfil DNSTT")
             }.getOrElse { ImportResult.Error("Perfil DNSTT inválido o backend no compatible") }
         }
+        com.ghostnexora.vpn.data.model.WireGuardImport.parseConf(trimmed)?.let { wireGuard ->
+            return ImportResult.Success(listOf(wireGuard.toProfile()), "Configuración WireGuard")
+        }
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
             val xrayProfiles = ProtocolLinkParser.parseXrayJson(trimmed)
             if (xrayProfiles.isNotEmpty()) {
@@ -375,6 +378,8 @@ class JsonManager @Inject constructor(
                 rawText.contains("trojan://", true) -> "Enlaces Trojan"
                 rawText.contains("hysteria2://", true) || rawText.contains("hy2://", true) -> "Enlaces Hysteria2"
                 rawText.contains("ssh://", true) -> "Enlaces SSH"
+                rawText.contains("wireguard://", true) || rawText.contains("wg://", true) -> "Enlaces WireGuard"
+                rawText.contains("[Interface]", true) -> "Configuración WireGuard"
                 else -> "Lista de enlaces compatible"
             }
             return ImportResult.Success(protocolProfiles, source)
@@ -643,6 +648,7 @@ data class VpnProfileJson(
     val sni: String? = "",
     val tlsVerificationMode: String? = TlsVerificationMode.STRICT.id,
     val payload: String? = "",
+    val udpgw: String? = "",
     val proxy: ProxyJson? = null,
     val tags: List<String>? = emptyList(),
     val notes: String? = "",
@@ -666,6 +672,7 @@ data class VpnProfileJson(
             sni = sni.orEmpty(),
             tlsVerificationMode = TlsVerificationMode.fromStored(tlsVerificationMode).id,
             payload = payload.orEmpty(),
+            udpgw = udpgw.orEmpty().trim(),
             proxy = ProxyConfig(
                 host = proxy?.host.orEmpty(),
                 port = proxy?.port ?: 0,
@@ -700,6 +707,7 @@ fun VpnProfile.toJson() = VpnProfileJson(
     sni = sni,
     tlsVerificationMode = selectedTlsVerificationMode.id,
     payload = payload,
+    udpgw = udpgw,
     proxy = ProxyJson(proxy.host, proxy.port, proxy.type),
     tags = tags,
     notes = notes,

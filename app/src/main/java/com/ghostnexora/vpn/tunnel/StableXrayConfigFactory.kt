@@ -5,6 +5,7 @@ import com.ghostnexora.vpn.data.model.DnsMode
 import com.ghostnexora.vpn.data.model.NetworkPreferences
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.WireGuardOptions
 import com.ghostnexora.vpn.data.model.XrayChoices
 import com.ghostnexora.vpn.data.model.XrayOptionCodec
 import org.json.JSONArray
@@ -44,6 +45,7 @@ object StableXrayConfigFactory {
             profile.selectedMode == ConnectionMode.SHADOWSOCKS -> shadowsocksOutbound(profile)
             profile.selectedMode == ConnectionMode.TROJAN -> trojanOutbound(profile, options, preferences)
             profile.selectedMode == ConnectionMode.UDP -> hysteria2Outbound(profile, options, preferences)
+            profile.selectedMode == ConnectionMode.WIREGUARD -> wireGuardOutbound(profile)
             else -> error("No Xray outbound for ${profile.connectionModeLabel}")
         }
         if (dnsttPort != null) {
@@ -78,6 +80,9 @@ object StableXrayConfigFactory {
         if (profile.selectedMode == ConnectionMode.SHADOWSOCKS) {
             val cipher = ShadowsocksCipher.fromId(profile.payload)?.id ?: "—"
             return "Shadowsocks · TCP/UDP · $cipher · ${preferences.ipMode.label} · MTU ${preferences.validatedMtu}"
+        }
+        if (profile.selectedMode == ConnectionMode.WIREGUARD) {
+            return "WireGuard · UDP · ${preferences.ipMode.label} · MTU ${preferences.validatedMtu}"
         }
         val options = parseOptions(profile.payload)
         val network = normalizeNetwork(options["net"] ?: options["type"] ?: options["network"] ?: "tcp")
@@ -328,6 +333,33 @@ object StableXrayConfigFactory {
                 .put("method", cipher.id)
                 .put("password", profile.password)
                 .put("level", 8))
+    }
+
+    /** WireGuard peer through Xray's userspace (gVisor) WireGuard implementation. */
+    private fun wireGuardOutbound(profile: VpnProfile): JSONObject {
+        require(profile.host.isNotBlank() && profile.port in 1..65535) { "Invalid WireGuard endpoint" }
+        val options = WireGuardOptions.parse(profile.payload)
+        require(options.validationError(profile.password) == null) { "Invalid WireGuard configuration" }
+        val host = profile.host.trim()
+        val endpoint = if (host.contains(':')) "[$host]:${profile.port}" else "$host:${profile.port}"
+        val peer = JSONObject()
+            .put("endpoint", endpoint)
+            .put("publicKey", options.peerPublicKey.trim())
+            .put("allowedIPs", JSONArray(options.allowedIpList))
+        if (options.presharedKey.isNotBlank()) peer.put("preSharedKey", options.presharedKey.trim())
+        options.keepAlive.trim().toIntOrNull()?.takeIf { it > 0 }?.let { peer.put("keepAlive", it) }
+        val settings = JSONObject()
+            .put("secretKey", profile.password.trim())
+            .put("address", JSONArray(options.addresses))
+            .put("peers", JSONArray().put(peer))
+            .put("mtu", options.mtu.trim().toIntOrNull() ?: 1420)
+            .put("noKernelTun", true)
+            .put("domainStrategy", "ForceIP")
+        options.reservedBytes?.let { settings.put("reserved", JSONArray(it)) }
+        return JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "wireguard")
+            .put("settings", settings)
     }
 
     private fun trojanOutbound(profile: VpnProfile, options: Map<String, String>, preferences: NetworkPreferences): JSONObject {

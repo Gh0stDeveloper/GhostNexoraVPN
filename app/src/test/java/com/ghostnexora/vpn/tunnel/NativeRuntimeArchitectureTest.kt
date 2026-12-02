@@ -1,7 +1,6 @@
 package com.ghostnexora.vpn.tunnel
 
 import com.ghostnexora.vpn.data.model.ConnectionMode
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,14 +18,14 @@ class NativeRuntimeArchitectureTest {
     }
 
     @Test
-    fun sshUsesLocalSocksAndDoesNotClaimGenericUdp() {
+    fun sshUsesLocalSocksAndCarriesUdpOnlyThroughUdpgw() {
         val plan = NativeRuntimeArchitecture.plan(ConnectionMode.SSH_DIRECT)
 
         assertTrue(plan.protocolCore.contains("JSch"))
         assertTrue(plan.localHop?.contains("SOCKS5") == true)
         assertTrue(plan.isCarriesTcp())
-        assertFalse(plan.isCarriesUdp())
-        assertTrue(plan.limitations.contains("BadVPN", ignoreCase = true))
+        assertTrue(plan.isCarriesUdp())
+        assertTrue(plan.limitations.contains("UDPGW", ignoreCase = true))
     }
 
     @Test
