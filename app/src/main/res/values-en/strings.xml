@@ -1585,4 +1585,9 @@
     <string name="icon_outline_desc">Hollow outlined NT</string>
     <string name="icon_monolith">Monolith</string>
     <string name="icon_monolith_desc">Condensed NT in one block</string>
+
+    <!-- Home import dialog -->
+    <string name="import_home_title">Import configuration</string>
+    <string name="import_home_body">A configuration was received from another app. It will be validated and imported right here.</string>
+    <string name="import_home_done">%1$d profile(s) imported</string>
 </resources>

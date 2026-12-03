@@ -3,6 +3,7 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
 import androidx.compose.foundation.background
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -177,7 +178,7 @@ fun CreateEditProfileScreen(
     val title = stringResource(if (state.isEditMode) R.string.editor_title_edit else R.string.editor_title_new)
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { GhostSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },

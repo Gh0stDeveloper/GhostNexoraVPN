@@ -3,6 +3,7 @@
 package com.ghostnexora.vpn.ui.screens.importexport
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -105,7 +106,7 @@ fun ExportScreen(
     val canExport = exportableProfiles.isNotEmpty() && state.passwordValid && !state.isLoading
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { GhostSnackbarHost(snackbar) },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
@@ -229,11 +230,6 @@ fun ExportScreen(
                             label = stringResource(R.string.export_file_name),
                             helper = stringResource(R.string.export_file_name_hint, viewModel.exportLocation),
                             trailingIcon = { Text(".nxt", color = TextTertiary, modifier = Modifier.padding(end = 12.dp)) }
-                        )
-                        Text(
-                            stringResource(R.string.export_footer),
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
                         )
                         SwitchRow(
                             title = stringResource(R.string.export_custom_password),

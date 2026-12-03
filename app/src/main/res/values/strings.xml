@@ -1609,4 +1609,9 @@
     <string name="icon_outline_desc">NT en contorno, interior hueco</string>
     <string name="icon_monolith">Monolito</string>
     <string name="icon_monolith_desc">NT condensada en un bloque</string>
+
+    <!-- Home import dialog -->
+    <string name="import_home_title">Importar configuración</string>
+    <string name="import_home_body">Se recibió una configuración desde otra app. Se validará e importará aquí mismo.</string>
+    <string name="import_home_done">%1$d perfil(es) importado(s)</string>
 </resources>

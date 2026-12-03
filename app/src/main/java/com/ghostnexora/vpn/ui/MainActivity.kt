@@ -1,6 +1,7 @@
 package com.ghostnexora.vpn.ui
 
 import android.Manifest
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -134,15 +135,6 @@ private fun GhostNexoraApp() {
         }
     }
 
-    // Files and links shared from other apps open the Import screen, which
-    // shows the preview and waits for the user's confirmation.
-    val incoming by IncomingImportBus.pending.collectAsState()
-    LaunchedEffect(incoming) {
-        if (incoming != null && navController.currentDestination?.route != Screen.Import.route) {
-            navController.navigate(Screen.Import.route) { launchSingleTop = true }
-        }
-    }
-
     NativePermissionBootstrap(
         enabled = settingsState.initialized && settingsState.firstLaunch,
         settingsViewModel = settingsViewModel
@@ -170,7 +162,7 @@ private fun GhostNexoraApp() {
             drawerState = drawerState
         ) {
             Scaffold(
-                snackbarHost = { SnackbarHost(snackbarHostState) },
+                snackbarHost = { GhostSnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (showBottomBar) GhostBottomBar(navController = navController, currentRoute = currentRoute)
                 },
@@ -205,6 +197,14 @@ private fun GhostNexoraApp() {
         ) {
             com.ghostnexora.vpn.ui.components.SplashOverlay()
         }
+
+        // Files and links shared from other apps are unlocked and imported here,
+        // over the home screen, instead of routing the user to the Import screen.
+        com.ghostnexora.vpn.ui.components.IncomingImportDialog(
+            onNotice = { message, _ ->
+                coroutineScope.launch { snackbarHostState.showSnackbar(message) }
+            }
+        )
     }
 }
 

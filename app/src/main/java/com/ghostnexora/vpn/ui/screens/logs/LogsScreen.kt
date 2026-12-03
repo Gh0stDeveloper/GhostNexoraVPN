@@ -1,6 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.logs
 
 import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import androidx.compose.material.icons.outlined.Description
 import com.ghostnexora.vpn.ui.theme.ScreenHeader
 import com.ghostnexora.vpn.ui.theme.HeaderAction
@@ -106,7 +107,7 @@ fun LogsScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { GhostSnackbarHost(snackbarHostState) },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {

@@ -3,6 +3,9 @@
 package com.ghostnexora.vpn.ui.screens.settings
 
 import android.Manifest
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +73,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Security
@@ -97,7 +101,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ghostnexora.vpn.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,6 +129,7 @@ import com.ghostnexora.vpn.ui.theme.SurfaceDark
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
+import com.ghostnexora.vpn.ui.theme.TextTertiary
 import com.ghostnexora.vpn.util.AppIcon
 import com.ghostnexora.vpn.util.AppIconManager
 import com.ghostnexora.vpn.util.PermissionHelper
@@ -169,7 +176,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { GhostSnackbarHost(snackbar) },
         topBar = {
             ScreenHeader(
                 title = stringResource(R.string.settings_title),
@@ -418,8 +425,17 @@ fun SettingsScreen(
             SettingsSection(stringResource(R.string.settings_section_about), Icons.Outlined.Info) {
                 InfoRow(stringResource(R.string.settings_version), BuildConfig.VERSION_NAME)
                 InfoRow(stringResource(R.string.settings_developed_by), "Ghost Developer")
-                InfoRow("GitHub", "@Gh0stDeveloper")
-                InfoRow("Telegram", "@Gh0stDeveloper")
+                TelegramRow(
+                    handle = "@Gh0stDeveloper",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Gh0stDeveloper"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
             }
             Spacer(Modifier.height(Dimens.Space3XL))
         }
@@ -629,5 +645,44 @@ private fun AccentPicker() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TelegramRow(handle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Dimens.SpaceLG, vertical = Dimens.SpaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(PrimaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_telegram),
+                contentDescription = null,
+                tint = OnPrimaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Telegram",
+                color = TextPrimary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(handle, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = TextTertiary)
     }
 }
