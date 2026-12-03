@@ -39,6 +39,13 @@ import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.util.PayloadContext
 import com.ghostnexora.vpn.util.PayloadEngine
 import com.ghostnexora.vpn.util.PayloadTemplate
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.unit.sp
+import com.ghostnexora.vpn.ui.theme.SurfaceDark
+import com.ghostnexora.vpn.ui.theme.BorderSubtle
+import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.TextTertiary
 
 /** Variables of the payload syntax; they are protocol tokens, not translated text. */
 private const val PAYLOAD_TOKENS =
@@ -112,16 +119,37 @@ fun AdvancedPayloadEditor(
             }
         }
 
+        Text(
+            stringResource(R.string.payload_editor_field),
+            color = TextSecondary,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
         OutlinedTextField(
             value = payload,
             onValueChange = onPayloadChange,
-            label = { Text(stringResource(R.string.payload_editor_field)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 6,
-            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            supportingText = {
-                Text(PAYLOAD_TOKENS)
-            }
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 180.dp),
+            minLines = 8,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                lineHeight = 22.sp
+            ),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = SurfaceDark,
+                unfocusedContainerColor = SurfaceDark,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedBorderColor = BrandCyan,
+                unfocusedBorderColor = BorderSubtle
+            ),
+            shape = RoundedCornerShape(14.dp)
+        )
+        Text(
+            PAYLOAD_TOKENS,
+            color = TextTertiary,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp)
         )
 
         validation.errors.forEach { error ->
@@ -135,16 +163,6 @@ fun AdvancedPayloadEditor(
                 stringResource(R.string.payload_editor_valid, preview.segmentCount, preview.totalDelayMs),
                 color = NeonGreen,
                 style = MaterialTheme.typography.labelSmall
-            )
-            Text(stringResource(R.string.payload_editor_preview), color = NeonCyan, style = MaterialTheme.typography.labelMedium)
-            Text(
-                preview.visiblePreview,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(NeonCyan.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
-                    .padding(12.dp),
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
             )
         }
     }

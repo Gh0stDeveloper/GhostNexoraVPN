@@ -48,6 +48,21 @@ object NexoraGuard {
     @JvmStatic
     private external fun nativeInspect(input: ByteArray): Int
 
+    @JvmStatic
+    private external fun nativeGuardStatus(): Int
+
+    const val GUARD_DEBUGGER = 0x01
+    const val GUARD_ROOT = 0x02
+    const val GUARD_EMULATOR = 0x04
+
+    /**
+     * Bitmask of the tamper signals the native layer detects (debugger, root,
+     * emulator). 0 means the environment looks clean; -1 when the native
+     * library is unavailable. Deeper, cross-process protection is handled by
+     * the separate Nexora-Shield project.
+     */
+    fun guardStatus(): Int = if (loaded) runCatching { nativeGuardStatus() }.getOrDefault(-1) else -1
+
     val isAvailable: Boolean get() = loaded
 
     fun isNxt(bytes: ByteArray): Boolean =

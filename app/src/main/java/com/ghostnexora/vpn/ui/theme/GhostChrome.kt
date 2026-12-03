@@ -70,6 +70,7 @@ fun ScreenHeader(
     chip: String? = null,
     iconContainer: Color = SecondaryContainer,
     iconTint: Color = OnSecondaryContainer,
+    iconPainter: androidx.compose.ui.graphics.painter.Painter? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -97,7 +98,11 @@ fun ScreenHeader(
                     .background(iconContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(26.dp))
+                if (iconPainter != null) {
+                    Icon(iconPainter, contentDescription = null, tint = iconTint, modifier = Modifier.size(26.dp))
+                } else {
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(26.dp))
+                }
             }
             Box(Modifier.size(Dimens.SpaceLG))
         }

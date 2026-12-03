@@ -52,7 +52,8 @@ class LogPresentationTest {
             message = "[SSH] INFO · server proposal: ciphers c2s"
         )
         val error = LogEntry(level = LogLevel.ERROR, tag = "VPN", message = "Falló")
-        val qualified = LogEntry(
+        // A technical INFO line that is not a milestone must stay out of the log.
+        val technical = LogEntry(
             level = LogLevel.INFO,
             tag = "NETWORK",
             message = "Ruta de datos bidireccional verificada · 123 ms"
@@ -61,7 +62,7 @@ class LogPresentationTest {
         assertTrue(LogPresentation.belongsToSummary(milestone))
         assertTrue(LogPresentation.belongsToSummary(banner))
         assertTrue(LogPresentation.belongsToSummary(error))
-        assertTrue(LogPresentation.belongsToSummary(qualified))
+        assertFalse(LogPresentation.belongsToSummary(technical))
         assertFalse(LogPresentation.belongsToSummary(verbose))
     }
 

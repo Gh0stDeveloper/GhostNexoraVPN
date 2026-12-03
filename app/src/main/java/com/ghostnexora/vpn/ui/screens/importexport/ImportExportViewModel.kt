@@ -11,7 +11,6 @@ import com.ghostnexora.vpn.util.BundleExportOptions
 import com.ghostnexora.vpn.util.ImportResult
 import com.ghostnexora.vpn.util.DeviceIdentity
 import com.ghostnexora.vpn.util.JsonManager
-import com.ghostnexora.vpn.util.ProfileFingerprint
 import com.ghostnexora.vpn.util.ProfileTechnicalSummaries
 import com.ghostnexora.vpn.util.ProfileTechnicalSummary
 import com.ghostnexora.vpn.util.ValidationResult
@@ -118,8 +117,15 @@ class ImportExportViewModel @Inject constructor(
         viewModelScope.launch {
             _importState.update { it.copy(isLoading = true, error = null) }
             val existing = if (merge) repository.allProfiles.first() else emptyList()
-            val (unique, skipped) = ProfileFingerprint.uniqueAgainst(profiles, existing)
             if (!merge) repository.deleteAllProfiles()
+            // Re-importing keeps every profile: a name that already exists gets a
+            // numeric suffix instead of replacing or being skipped.
+            val usedNames = existing.mapTo(mutableSetOf()) { it.name.trim().lowercase() }
+            val unique = profiles.map { profile ->
+                val name = uniqueName(profile.name.trim(), usedNames)
+                usedNames += name.lowercase()
+                if (name == profile.name) profile else profile.copy(name = name)
+            }
             if (unique.isNotEmpty()) {
                 repository.saveProfiles(unique)
                 // The newly imported configuration becomes the active profile so
@@ -132,7 +138,7 @@ class ImportExportViewModel @Inject constructor(
                     isLoading = false,
                     importSuccess = true,
                     importedCount = unique.size,
-                    skippedDuplicateCount = skipped,
+                    skippedDuplicateCount = 0,
                     password = "",
                     passwordRequired = false,
                     previewProfiles = emptyList(),
@@ -144,6 +150,15 @@ class ImportExportViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /** Appends " 2", " 3"… to [base] until it is not already in [used] (case-insensitive). */
+    private fun uniqueName(base: String, used: Set<String>): String {
+        val name = base.ifBlank { context.getString(R.string.profile_default_name) }
+        if (name.lowercase() !in used) return name
+        var index = 2
+        while ("$name $index".lowercase() in used) index++
+        return "$name $index"
     }
 
     fun resetImport() {
@@ -171,8 +186,6 @@ class ImportExportViewModel @Inject constructor(
             when (val result = withContext(Dispatchers.IO) { loader() }) {
                 is ImportResult.Success -> {
                     pendingImportProfiles = result.storageProfiles
-                    val existing = repository.allProfiles.first()
-                    val (_, duplicateCount) = ProfileFingerprint.uniqueAgainst(result.profiles, existing)
                     _importState.update {
                         it.copy(
                             isLoading = false,
@@ -184,14 +197,10 @@ class ImportExportViewModel @Inject constructor(
                             sourceName = result.sourceName.ifBlank { sourceLabel },
                             validation = ValidationResult(
                                 true,
-                                if (duplicateCount > 0) {
-                                    context.getString(R.string.import_msg_valid_duplicates, duplicateCount)
-                                } else {
-                                    context.getString(R.string.import_msg_valid)
-                                },
+                                context.getString(R.string.import_msg_valid),
                                 result.profiles.size
                             ),
-                            duplicateCount = duplicateCount,
+                            duplicateCount = 0,
                             passwordRequired = false,
                             error = null
                         )
@@ -414,6 +423,5 @@ data class ExportUiState(
 ) {
     val hasSelection: Boolean get() = selectedIds.isNotEmpty()
     val passwordValid: Boolean
-        get() = !usePassword ||
-            password.length >= com.ghostnexora.vpn.ui.screens.profiles.MIN_EXPORT_PASSWORD
+        get() = !usePassword || password.isNotEmpty()
 }

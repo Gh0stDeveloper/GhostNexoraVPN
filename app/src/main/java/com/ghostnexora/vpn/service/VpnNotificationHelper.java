@@ -25,6 +25,14 @@ public final class VpnNotificationHelper {
     private static final int ACCENT_ERROR = 0xFFFF8A80;
 
     public static Notification build(Context context, VpnConnectionState state) {
+        return build(context, state, -1L, -1L);
+    }
+
+    /**
+     * @param downBps download speed in bytes per second, or negative to hide it
+     * @param upBps   upload speed in bytes per second, or negative to hide it
+     */
+    public static Notification build(Context context, VpnConnectionState state, long downBps, long upBps) {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(
                 context,
                 GhostNexoraApp.CHANNEL_VPN_STATUS
@@ -54,6 +62,15 @@ public final class VpnNotificationHelper {
                     connected.getServerIp()
             );
             color = ACCENT_CONNECTED;
+            if (downBps >= 0L || upBps >= 0L) {
+                String speed = context.getString(
+                        R.string.notif_speed,
+                        formatRate(context, Math.max(0L, downBps)),
+                        formatRate(context, Math.max(0L, upBps))
+                );
+                body = speed;
+                details = details + "\n" + speed;
+            }
             builder.setShowWhen(true)
                     .setWhen(connected.getConnectedSince())
                     .setUsesChronometer(true);
@@ -119,6 +136,28 @@ public final class VpnNotificationHelper {
         NotificationManager manager =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         manager.notify(GhostNexoraApp.NOTIF_ID_VPN, build(context, state));
+    }
+
+    /** Refreshes the ongoing notification with the current download/upload speed. */
+    public static void updateSpeed(Context context, VpnConnectionState state, long downBps, long upBps) {
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        manager.notify(GhostNexoraApp.NOTIF_ID_VPN, build(context, state, downBps, upBps));
+    }
+
+    /** Human-readable transfer rate, e.g. "1.4 MB/s". */
+    private static String formatRate(Context context, long bytesPerSecond) {
+        double value = bytesPerSecond;
+        String[] units = {"B/s", "KB/s", "MB/s", "GB/s"};
+        int unit = 0;
+        while (value >= 1024.0 && unit < units.length - 1) {
+            value /= 1024.0;
+            unit++;
+        }
+        String number = unit == 0
+                ? String.valueOf((long) value)
+                : String.format(java.util.Locale.US, value >= 100 ? "%.0f" : "%.1f", value);
+        return number + " " + units[unit];
     }
 
     private static PendingIntent openAppIntent(Context context) {

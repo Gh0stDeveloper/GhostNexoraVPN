@@ -18,37 +18,21 @@ object LogPresentation {
         option = RegexOption.IGNORE_CASE
     )
 
+    // Only the milestones a person needs to follow a connection. The detailed
+    // technical steps stay out of the log the user sees.
     private val summaryPhrases = listOf(
         "SOLICITUD DE CONEXIÓN",
         "INICIANDO ",
-        "TRANSPORTE TCP",
-        "HANDSHAKE",
-        "SOCKET TCP FÍSICO CONECTADO",
-        "CONNECTION ESTABLISHED",
         "AUTENTICACIÓN COMPLETADA",
-        "AUTHENTICATION SUCCEEDED",
         "SESIÓN AUTENTICADA",
-        "BRIDGE SSH ACTIVO",
-        "CORE ACTIVO",
-        "STARTED SUCCESSFULLY",
-        "XRAY CORE ACTIVO",
-        "VALIDANDO RUTA TUN",
-        "VALIDANDO UN ÚNICO FLUJO",
-        "RUTA DE DATOS",
-        "TRANSPORT_VPN",
         "ESTADO CONECTADO",
         "VPN DESCONECTADA",
         "RECONECT",
         // English log lines
         "CONNECTION REQUEST",
         "STARTING ",
-        "TCP TRANSPORT",
-        "PHYSICAL TCP SOCKET CONNECTED",
         "AUTHENTICATION COMPLETED",
         "SESSION AUTHENTICATED",
-        "SSH BRIDGE ACTIVE",
-        "XRAY CORE ACTIVE",
-        "DATA PATH",
         "VPN DISCONNECTED"
     )
 

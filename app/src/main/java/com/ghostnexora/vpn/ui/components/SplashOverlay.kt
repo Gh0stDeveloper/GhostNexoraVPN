@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +73,7 @@ fun SplashOverlay() {
                     .background(Brush.linearGradient(listOf(PrimaryContainer, BrandCyan))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Shield, contentDescription = null, tint = OnPrimaryContainer, modifier = Modifier.size(60.dp))
+                Icon(androidx.compose.ui.res.painterResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo), contentDescription = null, tint = OnPrimaryContainer, modifier = Modifier.size(60.dp))
             }
             Column(
                 modifier = Modifier.alpha(content.value),

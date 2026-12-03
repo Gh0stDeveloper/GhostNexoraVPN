@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Lock
@@ -232,20 +235,35 @@ fun ImportScreen(
                         icon = Icons.Outlined.Lock,
                         accent = Warning
                     ) {
+                        var importPasswordVisible by remember { mutableStateOf(false) }
                         FormField(
                             value = state.password,
                             onValueChange = viewModel::setImportPassword,
                             label = stringResource(R.string.import_password_label),
-                            helper = stringResource(R.string.export_password_hint),
+                            helper = stringResource(R.string.import_password_hint),
                             keyboardType = KeyboardType.Password,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (importPasswordVisible) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { importPasswordVisible = !importPasswordVisible }) {
+                                    Icon(
+                                        if (importPasswordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        contentDescription = stringResource(
+                                            if (importPasswordVisible) R.string.editor_hide_secret else R.string.editor_show_secret
+                                        )
+                                    )
+                                }
+                            },
                             enabled = !state.isLoading
                         )
                         GhostButton(
                             text = stringResource(R.string.import_unlock),
                             onClick = viewModel::retryEncryptedImport,
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = state.password.length >= 10 && !state.isLoading,
+                            enabled = state.password.isNotEmpty() && !state.isLoading,
                             containerColor = BrandCyan,
                             contentColor = TextOnAccent
                         )

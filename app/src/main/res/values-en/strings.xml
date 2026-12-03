@@ -52,7 +52,7 @@
     <string name="import_password_required">The creator requires a password to open this file.</string>
     <string name="import_unlock">Unlock file</string>
     <string name="import_preview_count">Technical preview (%1$d)</string>
-    <string name="import_merge_unique">Merge without duplicates</string>
+    <string name="import_merge_unique">Import</string>
     <string name="import_creator_note">View creator’s HTML note</string>
     <string name="import_content">Imported content</string>
     <string name="profile_unnamed">Unnamed</string>
@@ -400,7 +400,7 @@
     <string name="export_app_encryption_desc">Imports without a password in official APKs signed by the developer.</string>
     <string name="export_custom_password">Custom password</string>
     <string name="export_custom_password_desc">Required on import. The password is not stored in the file.</string>
-    <string name="export_password_hint">At least 6 characters</string>
+    <string name="export_password_hint">Any length; your choice.</string>
     <string name="export_password_confirm">Confirm password</string>
     <string name="export_note">Creator note · text or HTML/CSS</string>
     <string name="export_note_hint">Shown in full on the Home screen of the imported profile.</string>
@@ -437,7 +437,7 @@
     <string name="import_row_transport">Transport</string>
     <string name="import_row_security">Security</string>
     <string name="import_preview_more">Showing 12 of %1$d profiles. All of them are validated on import.</string>
-    <string name="import_replace_hint">Replace deletes the current profiles before saving the imported ones.</string>
+    <string name="import_replace_hint">Replace removes the current profiles before saving the imported ones. Import keeps the ones you already have and renames any that collide.</string>
     <string name="import_footer">The .nxt files support single profiles and bundles. Older .gnx formats can still be imported. No client-side protection fully prevents extraction by someone who controls the device.</string>
     <string name="import_locked_profile">The creator locked viewing, editing, duplicating and re-exporting the parameters.</string>
 
@@ -1558,4 +1558,15 @@
     <string name="time_just_now">just now</string>
     <string name="time_minutes_ago">%1$s min ago</string>
     <string name="time_hours_ago">%1$s h ago</string>
+
+    <!-- Importación -->
+    <string name="import_password_hint">Enter the password the file was exported with.</string>
+
+    <!-- Alerta de conexión -->
+    <string name="toast_connected">Connected</string>
+    <string name="toast_connection_error">Connection error</string>
+    <string name="toast_auth_expired">Username and password expired</string>
+
+    <!-- Notificación -->
+    <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
 </resources>

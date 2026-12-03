@@ -32,13 +32,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -92,6 +92,8 @@ import com.ghostnexora.vpn.BuildConfig
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.data.model.NetworkPreferences
 import com.ghostnexora.vpn.data.model.VpnConnectionState
+import com.ghostnexora.vpn.ui.components.ConnectionToast
+import com.ghostnexora.vpn.ui.components.ConnectionToastInfo
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.model.VpnTrafficStats
 import com.ghostnexora.vpn.ui.components.ProfileNoteContent
@@ -153,6 +155,26 @@ fun DashboardScreen(
         }
     }
 
+    val connectedText = stringResource(R.string.toast_connected)
+    val errorText = stringResource(R.string.toast_connection_error)
+    val credentialText = stringResource(R.string.toast_auth_expired)
+    var connectionToast by remember { mutableStateOf<ConnectionToastInfo?>(null) }
+    LaunchedEffect(state.connectionState) {
+        val next = when (val cs = state.connectionState) {
+            is VpnConnectionState.Connected -> ConnectionToastInfo(connectedText, success = true)
+            is VpnConnectionState.Error -> ConnectionToastInfo(
+                if (cs.code in setOf("SSH-401", "AUTH-401", "EXPIRED")) credentialText else errorText,
+                success = false
+            )
+            else -> null
+        }
+        connectionToast = next
+        if (next != null) {
+            kotlinx.coroutines.delay(3_500)
+            connectionToast = null
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = Color.Transparent,
@@ -161,6 +183,7 @@ fun DashboardScreen(
             ScreenHeader(
                 title = stringResource(R.string.app_name),
                 icon = Icons.Filled.Shield,
+                iconPainter = androidx.compose.ui.res.painterResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo),
                 chip = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}",
                 iconContainer = PrimaryContainer,
                 iconTint = OnPrimaryContainer,
@@ -174,15 +197,23 @@ fun DashboardScreen(
             )
         }
     ) { padding ->
-        OverviewPage(
-            state = state,
-            network = network,
-            trafficHistory = trafficHistory,
-            onDnsChange = viewModel::setVpnDnsEnabled,
-            onAction = { viewModel.onMainAction { vpnPermission.launch(it) } },
-            onProfiles = onNavigateToProfiles,
-            modifier = Modifier.padding(padding)
-        )
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            OverviewPage(
+                state = state,
+                network = network,
+                trafficHistory = trafficHistory,
+                onDnsChange = viewModel::setVpnDnsEnabled,
+                onAction = { viewModel.onMainAction { vpnPermission.launch(it) } },
+                onProfiles = onNavigateToProfiles,
+                modifier = Modifier.fillMaxSize()
+            )
+            ConnectionToast(
+                toast = connectionToast,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = Dimens.SpaceXL)
+            )
+        }
     }
 }
 
