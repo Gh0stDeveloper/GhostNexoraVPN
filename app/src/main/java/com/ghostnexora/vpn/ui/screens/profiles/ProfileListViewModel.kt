@@ -223,10 +223,6 @@ class ProfileListViewModel @Inject constructor(
     fun exportIndividual(share: Boolean) {
         val state = _uiState.value
         val profile = state.exportProfile ?: return
-        if (state.exportUsePassword && state.exportPassword.length < MIN_EXPORT_PASSWORD) {
-            _uiState.update { it.copy(exportError = context.getString(R.string.profiles_msg_password_short)) }
-            return
-        }
 
         if (state.exportLockDevice && DeviceIdentity.normalize(state.exportDeviceId) == null) {
             _uiState.update { it.copy(exportError = context.getString(R.string.nxt_invalid_device)) }
@@ -321,14 +317,9 @@ data class ProfileListUiState(
     val shareFilePath: String? = null
 ) {
     val exportPasswordValid: Boolean
-        get() = !exportUsePassword ||
-            (
-                exportPassword.length >= MIN_EXPORT_PASSWORD
-                )
+        get() = !exportUsePassword || exportPassword.isNotEmpty()
 }
 
-/** Minimum password length accepted by the file protection module. */
-const val MIN_EXPORT_PASSWORD = 6
 
 enum class ProfileFilter(@androidx.annotation.StringRes val labelRes: Int) {
     ALL(R.string.profiles_filter_all),

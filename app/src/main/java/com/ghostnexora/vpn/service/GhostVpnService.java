@@ -392,7 +392,8 @@ public final class GhostVpnService extends VpnService {
             if (destroyed) return;
             String message = friendlyConnectionError(error, profile);
             activeProfile = null;
-            VpnConnectionState.Error state = new VpnConnectionState.Error(message, profile.getName());
+            VpnConnectionState.Error state =
+                    new VpnConnectionState.Error(message, profile.getName(), errorCode(error, profile));
             publishState(state);
             VpnNotificationHelper.update(this, state);
             log(LogLevel.ERROR, message, profile.getId(), "VPN");
@@ -804,7 +805,7 @@ public final class GhostVpnService extends VpnService {
                     log(LogLevel.ERROR, message, profile.getId(), "VPN");
                     submit(() -> {
                         handleDisconnect();
-                        publishState(new VpnConnectionState.Error(message, profile.getName()));
+                        publishState(new VpnConnectionState.Error(message, profile.getName(), "EXPIRED"));
                     });
                     return;
                 }
@@ -931,7 +932,14 @@ public final class GhostVpnService extends VpnService {
             throw new IllegalStateException(getString(R.string.vpn_expiry_time_unavailable));
         }
         if (now >= expiresAt) {
-            throw new IllegalStateException(expiredMessage(expiresAt));
+            throw new ExpiredProfileException(expiredMessage(expiresAt));
+        }
+    }
+
+    /** Thrown when the active or imported profile has passed its expiry date. */
+    private static final class ExpiredProfileException extends IllegalStateException {
+        ExpiredProfileException(String message) {
+            super(message);
         }
     }
 
@@ -1294,6 +1302,16 @@ public final class GhostVpnService extends VpnService {
     private String friendlyConnectionError(Throwable error, VpnProfile profile) {
         String detail = safeMessage(error, AppText.get(R.string.svc_connection_failed));
         return detail + " [" + profile.getConnectionModeLabel() + "]";
+    }
+
+    /** Stable category used by the connection toast on the home screen. */
+    private String errorCode(Throwable error, VpnProfile profile) {
+        if (error instanceof ExpiredProfileException) return "EXPIRED";
+        try {
+            return com.ghostnexora.vpn.tunnel.ConnectionErrorCatalog.INSTANCE.classify(error, profile).getCode();
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     private void failStartup(String profileId, @Nullable VpnProfile profile, String message) {

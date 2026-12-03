@@ -4,11 +4,32 @@
 //! temporary copies. Results that can fail are returned as a byte array whose
 //! first byte is a status code (0 = success, otherwise a `GuardError`).
 
-use crate::{inspect, open, seal, GuardError};
+use crate::{guard, inspect, open, seal, GuardError};
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jbyteArray, jint, jlong};
+use jni::sys::{jbyteArray, jint, jlong, JNI_VERSION_1_6};
+use jni::sys::jint as raw_jint;
+use jni::JavaVM;
 use jni::JNIEnv;
+use std::ffi::c_void;
 use zeroize::Zeroizing;
+
+/// Runs when the library is loaded: installs the panic hook that hides every
+/// panic message behind zeros before anything else can call into the library.
+#[no_mangle]
+#[allow(non_snake_case)]
+pub extern "system" fn JNI_OnLoad(_vm: JavaVM, _reserved: *mut c_void) -> raw_jint {
+    guard::install_panic_hook();
+    JNI_VERSION_1_6
+}
+
+/// Bitmask of the detected tamper signals (debugger, root, emulator); 0 is clean.
+#[no_mangle]
+pub extern "system" fn Java_com_ghostnexora_vpn_security_NexoraGuard_nativeGuardStatus<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jint {
+    guard::status() as jint
+}
 
 fn read_bytes(env: &mut JNIEnv, array: &JByteArray) -> Option<Zeroizing<Vec<u8>>> {
     if array.is_null() {

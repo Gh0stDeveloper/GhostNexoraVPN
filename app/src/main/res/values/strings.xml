@@ -147,7 +147,7 @@
     <string name="import_password_required">El creador exige una contraseña para abrir este archivo.</string>
     <string name="import_unlock">Desbloquear archivo</string>
     <string name="import_preview_count">Vista previa técnica (%1$d)</string>
-    <string name="import_merge_unique">Fusionar sin duplicados</string>
+    <string name="import_merge_unique">Importar</string>
     <string name="import_creator_note">Ver nota HTML del creador</string>
     <string name="import_content">Contenido importado</string>
     <string name="profile_unnamed">Sin nombre</string>
@@ -423,7 +423,7 @@
     <string name="export_app_encryption_desc">Se importa sin escribir contraseña en APK oficiales firmadas por el desarrollador.</string>
     <string name="export_custom_password">Contraseña personalizada</string>
     <string name="export_custom_password_desc">Se pedirá al importar. La contraseña no se guarda en el archivo.</string>
-    <string name="export_password_hint">Mínimo 6 caracteres</string>
+    <string name="export_password_hint">Cualquier longitud; la eliges tú.</string>
     <string name="export_password_confirm">Confirmar contraseña</string>
     <string name="export_note">Nota del creador · texto o HTML/CSS</string>
     <string name="export_note_hint">Se mostrará completa en la pantalla Inicio del perfil importado.</string>
@@ -460,7 +460,7 @@
     <string name="import_row_transport">Transporte</string>
     <string name="import_row_security">Seguridad</string>
     <string name="import_preview_more">Se muestran 12 de %1$d perfiles. Todos se validarán al importar.</string>
-    <string name="import_replace_hint">Reemplazar elimina los perfiles actuales antes de guardar los importados.</string>
+    <string name="import_replace_hint">Reemplazar elimina los perfiles actuales antes de guardar los importados. Importar conserva los que ya tienes y renombra los que coincidan.</string>
     <string name="import_footer">Los archivos .nxt admiten perfiles individuales y paquetes. También se pueden importar los formatos .gnx anteriores. Ninguna protección del cliente impide por completo la extracción por parte de quien controla el dispositivo.</string>
     <string name="import_locked_profile">El creador bloqueó la visualización, edición, duplicación y reexportación de los parámetros.</string>
 
@@ -1582,4 +1582,12 @@
     <string name="time_just_now">hace un momento</string>
     <string name="time_minutes_ago">hace %1$s min</string>
     <string name="time_hours_ago">hace %1$s h</string>
+
+    <!-- Importación -->
+    <string name="import_password_hint">Escribe la contraseña con la que se exportó el archivo.</string>
+
+    <!-- Alerta de conexión -->
+    <string name="toast_connected">Conectado</string>
+    <string name="toast_connection_error">Error de conexión</string>
+    <string name="toast_auth_expired">Usuario y contraseña expirados</string>
 </resources>

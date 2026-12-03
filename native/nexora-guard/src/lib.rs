@@ -22,6 +22,7 @@
 
 #![forbid(unsafe_op_in_unsafe_fn)]
 
+pub mod guard;
 mod jni_bridge;
 mod key;
 
@@ -56,7 +57,6 @@ const MAX_T_COST: u8 = 8;
 const MAX_P_COST: u8 = 4;
 
 pub const MAX_PLAINTEXT: usize = 8 * 1024 * 1024;
-pub const MIN_PASSWORD_LEN: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -71,7 +71,7 @@ pub enum GuardError {
     DeviceMismatch = 4,
     /// Authentication failed: the file was altered or sealed with another key.
     Corrupted = 5,
-    /// Invalid input when sealing (empty content, short password, bad device ID).
+    /// Invalid input when sealing (empty content or a bad device ID).
     InvalidInput = 6,
     /// The system random generator is unavailable.
     Random = 7,
@@ -206,12 +206,8 @@ pub fn seal(
     if plaintext.is_empty() || plaintext.len() > MAX_PLAINTEXT {
         return Err(GuardError::InvalidInput);
     }
+    // Any non-empty password is accepted; its length is the user's choice.
     let password = password.filter(|value| !value.is_empty());
-    if let Some(value) = password {
-        if core::str::from_utf8(value).map(|text| text.chars().count()).unwrap_or(0) < MIN_PASSWORD_LEN {
-            return Err(GuardError::InvalidInput);
-        }
-    }
     let device = match device_id {
         Some(value) if !value.trim().is_empty() => Some(normalize_device_id(value)?),
         _ => None,
@@ -451,7 +447,8 @@ mod tests {
     #[test]
     fn invalid_inputs_are_refused() {
         assert_eq!(seal(b"", None, None, None).unwrap_err(), GuardError::InvalidInput);
-        assert_eq!(seal(b"x", Some(b"123"), None, None).unwrap_err(), GuardError::InvalidInput);
+        // A short password is accepted; its length is the user's choice.
+        assert_eq!(open(seal(b"x", Some(b"1"), None, None).unwrap().as_slice(), Some(b"1"), None, 0).unwrap().as_slice(), b"x");
         assert_eq!(seal(b"x", None, Some("not-a-device"), None).unwrap_err(), GuardError::InvalidInput);
         assert_eq!(inspect(b"GNX4 something").unwrap_err(), GuardError::Format);
     }

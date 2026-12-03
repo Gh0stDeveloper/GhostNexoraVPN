@@ -16,9 +16,11 @@ sealed class VpnConnectionState {
         val connectedSince: Long = System.currentTimeMillis()
     ) : VpnConnectionState()
     data object Disconnecting : VpnConnectionState()
-    data class Error(
+    data class Error @JvmOverloads constructor(
         val message: String = "",
-        val profileName: String = ""
+        val profileName: String = "",
+        /** Stable classification used by the connection toast (e.g. SSH-401, EXPIRED). */
+        val code: String = ""
     ) : VpnConnectionState()
 
     val isConnected: Boolean get() = this is Connected
