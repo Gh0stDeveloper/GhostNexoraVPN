@@ -6,6 +6,9 @@ import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
 import com.ghostnexora.vpn.data.model.ShadowsocksOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
+import com.ghostnexora.vpn.data.model.TuicCongestion
+import com.ghostnexora.vpn.data.model.TuicOptions
+import com.ghostnexora.vpn.data.model.TuicUdpRelay
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.VpnProfile
 import org.json.JSONArray
@@ -75,6 +78,7 @@ object ProtocolLinkParser {
         line.startsWith("ss://", true) -> parseShadowsocks(line)?.let(::listOf).orEmpty()
         line.startsWith("trojan://", true) -> parseTrojan(line)?.let(::listOf).orEmpty()
         line.startsWith("hysteria2://", true) || line.startsWith("hy2://", true) -> parseHysteria2(line)?.let(::listOf).orEmpty()
+        line.startsWith("tuic://", true) -> parseTuic(line)?.let(::listOf).orEmpty()
         line.startsWith("ssh://", true) -> parseSsh(line)?.let(::listOf).orEmpty()
         line.startsWith("wireguard://", true) || line.startsWith("wg://", true) ->
             WireGuardImport.parseLink(line)?.toProfile()?.let(::listOf).orEmpty()
@@ -349,6 +353,44 @@ object ProtocolLinkParser {
             ),
             proxy = ProxyConfig(),
             tagsRaw = "hysteria2,udp",
+            enabled = true
+        )
+    }
+
+    private fun parseTuic(link: String): VpnProfile? {
+        val uri = safeUri(link) ?: return null
+        val host = uri.host.orEmpty().trim()
+        val port = if (uri.port == -1) 443 else uri.port
+        if (host.isBlank() || port !in 1..65535) return null
+        val userInfo = uri.rawUserInfo.orEmpty()
+        if (':' !in userInfo) return null
+        val uuid = decodeUriComponent(userInfo.substringBefore(':')).trim()
+        val password = decodeUriComponent(userInfo.substringAfter(':', "")).trim()
+        if (uuid.isBlank() || password.isBlank()) return null
+
+        val query = parseQuery(uri.rawQuery, ::decodeUriComponent)
+        val insecure = query["allow_insecure"].orEmpty().let { it == "1" || it.equals("true", true) }
+        val options = TuicOptions(
+            congestion = TuicCongestion.fromId(query["congestion_control"]),
+            udpRelay = TuicUdpRelay.fromId(query["udp_relay_mode"]),
+            alpn = query["alpn"].orEmpty().ifBlank { "h3" },
+            zeroRtt = query["zero_rtt_handshake"].orEmpty().let { it == "1" || it.equals("true", true) },
+            allowInsecure = insecure
+        )
+        return VpnProfile(
+            id = UUID.randomUUID().toString(),
+            name = decodeUriComponent(uri.rawFragment.orEmpty()).ifBlank { "TUIC $host:$port" },
+            host = host,
+            port = port,
+            username = uuid,
+            password = password,
+            method = ConnectionMode.TUIC.family,
+            connectionMode = ConnectionMode.TUIC.id,
+            sslEnabled = true,
+            sni = query["sni"].orEmpty().ifBlank { host },
+            payload = options.encode(),
+            proxy = ProxyConfig(),
+            tagsRaw = "tuic",
             enabled = true
         )
     }

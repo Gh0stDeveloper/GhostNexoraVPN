@@ -158,6 +158,14 @@ enum class ConnectionMode(
         labelRes = R.string.mode_openvpn,
         family = "openvpn",
         descriptionRes = R.string.mode_openvpn_desc
+    ),
+    TUIC(
+        id = "tuic",
+        labelRes = R.string.mode_tuic,
+        family = "tuic",
+        descriptionRes = R.string.mode_tuic_desc,
+        usesTls = true,
+        requiresSni = true
     );
 
     /** Localized name of the method. */
@@ -196,6 +204,7 @@ enum class ConnectionMode(
                 method.contains("trojan") -> TROJAN
                 method.contains("wireguard") -> WIREGUARD
                 method.contains("openvpn") -> OPENVPN
+                method.contains("tuic") -> TUIC
                 method.contains("slowdns") -> SSH_SLOWDNS
                 method.contains("udp") || method.contains("hysteria") -> UDP
                 method.contains("payload") && method.contains("proxy") && (method.contains("ssl") || sslEnabled == true) -> SSH_PAYLOAD_PROXY_SSL

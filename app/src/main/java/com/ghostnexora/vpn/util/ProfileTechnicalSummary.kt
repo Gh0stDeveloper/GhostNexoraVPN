@@ -45,6 +45,7 @@ object ProfileTechnicalSummaries {
             ConnectionMode.SHADOWSOCKS -> "SHADOWSOCKS"
             ConnectionMode.TROJAN -> "TROJAN"
             ConnectionMode.UDP -> "HYSTERIA2"
+            ConnectionMode.TUIC -> "TUIC"
             ConnectionMode.WIREGUARD -> "WIREGUARD"
             ConnectionMode.OPENVPN -> "OPENVPN"
             ConnectionMode.SSH_SLOWDNS -> "SSH + SLOWDNS"

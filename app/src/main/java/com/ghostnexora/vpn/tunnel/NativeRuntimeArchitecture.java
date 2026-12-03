@@ -57,6 +57,10 @@ public final class NativeRuntimeArchitecture {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Hysteria2/QUIC", null, true, true,
                     AppText.get(R.string.rt_22));
         }
+        if (mode == ConnectionMode.TUIC) {
+            return new NativeRuntimePlan(XRAY_TUN, "sing-box TUIC/QUIC", "127.0.0.1 SOCKS5 → sing-box", true, true,
+                    AppText.get(R.string.rt_tuic));
+        }
         throw new IllegalArgumentException(AppText.get(R.string.rt_23, mode.getLabel()));
     }
 

@@ -937,6 +937,23 @@
     <string name="mode_wireguard_desc">WireGuard with Xray: lightweight UDP tunnel with Curve25519 keys. Accepts .conf files and wireguard:// links.</string>
     <string name="mode_openvpn">OpenVPN</string>
     <string name="mode_openvpn_desc">In-house client compatible with OpenVPN 2.3+ servers: UDP or TCP, tls-auth, tls-crypt, certificates and username/password.</string>
+    <string name="mode_tuic">TUIC</string>
+    <string name="mode_tuic_desc">TUIC v5 over QUIC/UDP through the bundled sing-box engine. Fast and resilient on lossy networks.</string>
+    <string name="tuic_section_hint">TUIC v5 QUIC options (sing-box engine).</string>
+    <string name="tuic_congestion">Congestion control</string>
+    <string name="tuic_udp_relay">UDP relay</string>
+    <string name="tuic_zero_rtt">0-RTT handshake</string>
+    <string name="tuic_zero_rtt_hint">Connects faster at the cost of some replay protection.</string>
+    <string name="tuic_allow_insecure">Allow unverified certificate</string>
+    <string name="tuic_allow_insecure_hint">Testing only. Lowers TLS security.</string>
+    <string name="tuic_password">TUIC password</string>
+    <string name="tuic_err_uuid">Enter the TUIC UUID</string>
+    <string name="tuic_err_password">Enter the TUIC password</string>
+    <string name="tuic_err_host">Missing TUIC server</string>
+    <string name="tuic_err_port">Invalid TUIC port</string>
+    <string name="singbox_01">Could not prepare the sing-box configuration</string>
+    <string name="singbox_02">Could not start the sing-box engine</string>
+    <string name="singbox_03">sing-box did not open its local port in time</string>
 
     <!-- Enrutado y TLS -->
     <string name="routing_all">All apps</string>
@@ -1231,6 +1248,7 @@
     <string name="tm_33">TCP transport · %1$s:%2$s</string>
     <string name="tm_32">SSH through the local SlowDNS client · 127.0.0.1:%1$s</string>
     <string name="tm_31">Core active · data path pending validation</string>
+    <string name="tm_singbox">sing-box active on 127.0.0.1:%1$d</string>
     <string name="tm_30">Xray Core connected to the Android interface</string>
     <string name="tm_29">Explicit TUN → proxy rule · TCP/UDP depending on the runtime</string>
     <string name="tm_28">System DNS · no resolver set by the VPN</string>
@@ -1358,6 +1376,7 @@
     <!-- Registro del motor: rt -->
     <string name="rt_23">There is no native runtime for %1$s</string>
     <string name="rt_22">Hysteria2 enabled; Hysteria v1 and the external binary are not bundled</string>
+    <string name="rt_tuic">TUIC via local sing-box; the Xray TUN routes to the subprocess SOCKS</string>
     <string name="rt_20">TLS and credentials are validated with the profile configuration</string>
     <string name="rt_18">Shadowsocks AEAD and AEAD-2022 without external plugins</string>
     <string name="rt_16">TCP and DNS over the TLS proxy; general UDP blocked</string>

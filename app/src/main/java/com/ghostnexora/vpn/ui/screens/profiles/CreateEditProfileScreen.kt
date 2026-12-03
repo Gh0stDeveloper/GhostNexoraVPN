@@ -75,6 +75,8 @@ import com.ghostnexora.vpn.data.model.DnsTransport
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
 import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
+import com.ghostnexora.vpn.data.model.TuicCongestion
+import com.ghostnexora.vpn.data.model.TuicUdpRelay
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.XrayChoices
 import com.ghostnexora.vpn.data.model.XrayProtocol
@@ -123,6 +125,7 @@ private enum class ProtocolFamily(val label: String, val modes: List<ConnectionM
     V2RAY("V2Ray / Xray", listOf(ConnectionMode.V2RAY)),
     TROJAN("Trojan", listOf(ConnectionMode.TROJAN)),
     HYSTERIA("Hysteria2", listOf(ConnectionMode.UDP)),
+    TUIC("TUIC", listOf(ConnectionMode.TUIC)),
     SHADOWSOCKS("Shadowsocks", listOf(ConnectionMode.SHADOWSOCKS)),
     WIREGUARD("WireGuard", listOf(ConnectionMode.WIREGUARD)),
     OPENVPN("OpenVPN", listOf(ConnectionMode.OPENVPN)),
@@ -257,6 +260,7 @@ fun CreateEditProfileScreen(
                     ConnectionMode.V2RAY -> XraySection(state, viewModel, trojan = false)
                     ConnectionMode.TROJAN -> XraySection(state, viewModel, trojan = true)
                     ConnectionMode.UDP -> HysteriaSection(state, viewModel)
+                    ConnectionMode.TUIC -> TuicSection(state, viewModel)
                     ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
                     ConnectionMode.WIREGUARD -> WireGuardSection(state, viewModel)
                     ConnectionMode.OPENVPN -> OpenVpnTransportSection(state, viewModel)
@@ -388,7 +392,7 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
         accent = BrandViolet
     ) {
         when {
-            mode == ConnectionMode.V2RAY -> FormField(
+            mode == ConnectionMode.V2RAY || mode == ConnectionMode.TUIC -> FormField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.editor_uuid),
@@ -464,6 +468,7 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
                 ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS -> stringResource(R.string.tls_proxy_password)
                 ConnectionMode.TROJAN -> stringResource(R.string.editor_trojan_password)
                 ConnectionMode.UDP -> stringResource(R.string.editor_hysteria_auth)
+                ConnectionMode.TUIC -> stringResource(R.string.tuic_password)
                 ConnectionMode.WIREGUARD -> stringResource(R.string.wireguard_private_key)
                 ConnectionMode.OPENVPN -> stringResource(R.string.openvpn_password)
                 else -> stringResource(R.string.editor_ssh_password)
@@ -892,6 +897,51 @@ private fun HysteriaSection(state: CreateEditUiState, viewModel: CreateEditViewM
                 monospace = true
             )
         }
+    }
+}
+
+// ── TUIC (sing-box) ──────────────────────────────────────────────────────
+
+@Composable
+private fun TuicSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.tuic
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.tuic_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FieldCaption(stringResource(R.string.tuic_congestion))
+        SegmentedSelector(
+            options = TuicCongestion.entries,
+            selected = options.congestion,
+            label = { it.label },
+            onSelect = { cc -> viewModel.updateTuic { it.copy(congestion = cc) } }
+        )
+        FieldCaption(stringResource(R.string.tuic_udp_relay))
+        SegmentedSelector(
+            options = TuicUdpRelay.entries,
+            selected = options.udpRelay,
+            label = { it.label },
+            onSelect = { urm -> viewModel.updateTuic { it.copy(udpRelay = urm) } }
+        )
+        FormField(
+            value = options.alpn,
+            onValueChange = { value -> viewModel.updateTuic { it.copy(alpn = value.trim()) } },
+            label = stringResource(R.string.editor_alpn),
+            placeholder = "h3"
+        )
+        SwitchRow(
+            title = stringResource(R.string.tuic_zero_rtt),
+            subtitle = stringResource(R.string.tuic_zero_rtt_hint),
+            checked = options.zeroRtt,
+            onCheckedChange = { checked -> viewModel.updateTuic { it.copy(zeroRtt = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.tuic_allow_insecure),
+            subtitle = stringResource(R.string.tuic_allow_insecure_hint),
+            checked = options.allowInsecure,
+            onCheckedChange = { checked -> viewModel.updateTuic { it.copy(allowInsecure = checked) } }
+        )
     }
 }
 
