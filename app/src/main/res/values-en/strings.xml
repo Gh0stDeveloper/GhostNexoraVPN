@@ -348,7 +348,6 @@
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_section_tools">Tools</string>
     <string name="settings_apps_desc">Choose which apps use the VPN</string>
-    <string name="settings_export_desc">Save a backup of your profiles</string>
     <string name="settings_about_desc">Version %1$s · Ghost Developer</string>
     <string name="about_developer_role">Development and maintenance</string>
     <string name="settings_section_about">About</string>
@@ -404,6 +403,7 @@
     <string name="profiles_more_actions">More actions</string>
     <string name="profiles_duplicate">Duplicate</string>
     <string name="profiles_export_single">Export single configuration</string>
+    <string name="profiles_export_all">Export all</string>
     <string name="profiles_view_note">View creator note</string>
     <string name="profiles_badge_active">ACTIVE</string>
     <string name="profiles_badge_locked">LOCKED</string>

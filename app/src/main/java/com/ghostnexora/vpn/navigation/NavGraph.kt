@@ -81,6 +81,7 @@ fun GhostNavHost(
         composable(Screen.Profiles.route) {
             ProfileListScreen(
                 onImport = { navController.navigate(Screen.Import.route) { launchSingleTop = true } },
+                onExportAll = { navController.navigate(Screen.Export.route) { launchSingleTop = true } },
                 onCreateNew = { navController.navigate(Screen.CreateProfile.route) },
                 onEditProfile = { profileId ->
                     navController.navigate(Screen.EditProfile.createRoute(profileId))
@@ -131,7 +132,6 @@ fun GhostNavHost(
             SettingsScreen(
                 onOpenLanguage = { navController.navigate(Screen.Language.route) { launchSingleTop = true } },
                 onOpenAppRouting = { navController.navigate(Screen.AppRouting.route) { launchSingleTop = true } },
-                onOpenExport = { navController.navigate(Screen.Export.route) { launchSingleTop = true } },
                 onOpenAbout = { navController.navigate(Screen.About.route) { launchSingleTop = true } }
             )
         }

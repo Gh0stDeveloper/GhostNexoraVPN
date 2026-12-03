@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.FormatListNumbered
@@ -141,7 +140,6 @@ import com.ghostnexora.vpn.util.PermissionHelper
 fun SettingsScreen(
     onOpenLanguage: () -> Unit = {},
     onOpenAppRouting: () -> Unit = {},
-    onOpenExport: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -205,12 +203,6 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_apps_desc),
                     icon = Icons.Outlined.Apps,
                     onClick = onOpenAppRouting
-                )
-                NavRow(
-                    title = stringResource(R.string.nav_export),
-                    subtitle = stringResource(R.string.settings_export_desc),
-                    icon = Icons.Outlined.FileUpload,
-                    onClick = onOpenExport
                 )
             }
 
