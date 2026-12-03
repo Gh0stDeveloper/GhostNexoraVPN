@@ -4,6 +4,11 @@ import com.ghostnexora.vpn.data.model.WireGuardImport
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.ShadowsocksOptions
+import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
+import com.ghostnexora.vpn.data.model.TuicCongestion
+import com.ghostnexora.vpn.data.model.TuicOptions
+import com.ghostnexora.vpn.data.model.TuicUdpRelay
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.VpnProfile
 import org.json.JSONArray
@@ -73,6 +78,7 @@ object ProtocolLinkParser {
         line.startsWith("ss://", true) -> parseShadowsocks(line)?.let(::listOf).orEmpty()
         line.startsWith("trojan://", true) -> parseTrojan(line)?.let(::listOf).orEmpty()
         line.startsWith("hysteria2://", true) || line.startsWith("hy2://", true) -> parseHysteria2(line)?.let(::listOf).orEmpty()
+        line.startsWith("tuic://", true) -> parseTuic(line)?.let(::listOf).orEmpty()
         line.startsWith("ssh://", true) -> parseSsh(line)?.let(::listOf).orEmpty()
         line.startsWith("wireguard://", true) || line.startsWith("wg://", true) ->
             WireGuardImport.parseLink(line)?.toProfile()?.let(::listOf).orEmpty()
@@ -92,9 +98,8 @@ object ProtocolLinkParser {
         val endpoint = runCatching { URI("ss://${authority.substring(separator + 1)}") }.getOrNull()
             ?: return null
         val host = endpoint.host?.removePrefix("[")?.removeSuffix("]") ?: return null
-        if (endpoint.rawPath.orEmpty() !in setOf("", "/") ||
-            parseQuery(endpoint.rawQuery, ::decodeUriComponent).containsKey("plugin")
-        ) return null
+        if (endpoint.rawPath.orEmpty() !in setOf("", "/")) return null
+        val pluginSpec = parseQuery(endpoint.rawQuery, ::decodeUriComponent)["plugin"].orEmpty()
         val rawCredentials = authority.substring(0, separator)
         val explicitMethod = ':' in rawCredentials
         val credentials = when {
@@ -108,15 +113,19 @@ object ProtocolLinkParser {
         return shadowsocksProfile(
             label, host, endpoint.port,
             if (percentEncoded) decodeUriComponent(method) else method,
-            if (percentEncoded) decodeUriComponent(password) else password
+            if (percentEncoded) decodeUriComponent(password) else password,
+            pluginSpec
         )
     }
 
     private fun shadowsocksProfile(
-        label: String, host: String, port: Int, method: String, password: String
+        label: String, host: String, port: Int, method: String, password: String,
+        pluginSpec: String = ""
     ): VpnProfile? {
         val cipher = ShadowsocksCipher.fromId(method) ?: return null
         if (host.isBlank() || port !in 1..65535 || !cipher.accepts(password)) return null
+        // A plugin we cannot honor natively (e.g. cloak) must not import silently.
+        val options = shadowsocksPlugin(cipher, pluginSpec) ?: return null
         return VpnProfile(
             name = label.ifBlank { "Shadowsocks $host:$port" },
             host = host,
@@ -124,10 +133,45 @@ object ProtocolLinkParser {
             password = password,
             method = ConnectionMode.SHADOWSOCKS.family,
             connectionMode = ConnectionMode.SHADOWSOCKS.id,
-            payload = cipher.id,
+            payload = options.encode(),
             tagsRaw = "shadowsocks",
             enabled = true
         )
+    }
+
+    /**
+     * Maps a SIP002 `plugin=` spec to typed options. Returns options with no
+     * plugin for an empty spec, and null for a plugin Xray-core cannot speak.
+     */
+    private fun shadowsocksPlugin(cipher: ShadowsocksCipher, spec: String): ShadowsocksOptions? {
+        if (spec.isBlank()) return ShadowsocksOptions(cipher = cipher)
+        val parts = spec.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        val name = parts.firstOrNull()?.lowercase().orEmpty()
+        val opts = parts.drop(1).associate { token ->
+            token.substringBefore('=').trim().lowercase() to token.substringAfter('=', "").trim()
+        }
+        return when {
+            name == "v2ray-plugin" || name == "v2ray" -> {
+                val mode = opts["mode"].orEmpty().lowercase()
+                if (mode.isNotBlank() && mode != "websocket") return null
+                ShadowsocksOptions(
+                    cipher = cipher,
+                    plugin = ShadowsocksPlugin.V2RAY,
+                    tls = opts.containsKey("tls"),
+                    host = opts["host"].orEmpty(),
+                    path = opts["path"].orEmpty().ifBlank { "/" }
+                )
+            }
+            name == "obfs-local" || name == "simple-obfs" || name == "obfs" -> {
+                if (!opts["obfs"].equals("http", true)) return null
+                ShadowsocksOptions(
+                    cipher = cipher,
+                    plugin = ShadowsocksPlugin.OBFS_HTTP,
+                    host = opts["obfs-host"].orEmpty()
+                )
+            }
+            else -> null
+        }
     }
 
     private fun parseVmess(link: String): VpnProfile? {
@@ -309,6 +353,44 @@ object ProtocolLinkParser {
             ),
             proxy = ProxyConfig(),
             tagsRaw = "hysteria2,udp",
+            enabled = true
+        )
+    }
+
+    private fun parseTuic(link: String): VpnProfile? {
+        val uri = safeUri(link) ?: return null
+        val host = uri.host.orEmpty().trim()
+        val port = if (uri.port == -1) 443 else uri.port
+        if (host.isBlank() || port !in 1..65535) return null
+        val userInfo = uri.rawUserInfo.orEmpty()
+        if (':' !in userInfo) return null
+        val uuid = decodeUriComponent(userInfo.substringBefore(':')).trim()
+        val password = decodeUriComponent(userInfo.substringAfter(':', "")).trim()
+        if (uuid.isBlank() || password.isBlank()) return null
+
+        val query = parseQuery(uri.rawQuery, ::decodeUriComponent)
+        val insecure = query["allow_insecure"].orEmpty().let { it == "1" || it.equals("true", true) }
+        val options = TuicOptions(
+            congestion = TuicCongestion.fromId(query["congestion_control"]),
+            udpRelay = TuicUdpRelay.fromId(query["udp_relay_mode"]),
+            alpn = query["alpn"].orEmpty().ifBlank { "h3" },
+            zeroRtt = query["zero_rtt_handshake"].orEmpty().let { it == "1" || it.equals("true", true) },
+            allowInsecure = insecure
+        )
+        return VpnProfile(
+            id = UUID.randomUUID().toString(),
+            name = decodeUriComponent(uri.rawFragment.orEmpty()).ifBlank { "TUIC $host:$port" },
+            host = host,
+            port = port,
+            username = uuid,
+            password = password,
+            method = ConnectionMode.TUIC.family,
+            connectionMode = ConnectionMode.TUIC.id,
+            sslEnabled = true,
+            sni = query["sni"].orEmpty().ifBlank { host },
+            payload = options.encode(),
+            proxy = ProxyConfig(),
+            tagsRaw = "tuic",
             enabled = true
         )
     }

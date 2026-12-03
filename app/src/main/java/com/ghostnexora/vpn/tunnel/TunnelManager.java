@@ -80,6 +80,15 @@ public final class TunnelManager {
                 }
             }
         }
+        if (profile.getSelectedMode() == ConnectionMode.TUIC) {
+            try (SingboxTunnelProcess singbox = SingboxTunnelProcess.start(appContext, profile)) {
+                status("[SINGBOX] " + AppText.get(R.string.tm_singbox, singbox.port));
+                String config = StableXrayConfigFactory.INSTANCE.build(profile, singbox.port, preferences);
+                OutboundCheck result = xrayEngine.verifyOutbound(config);
+                status("[NETWORK] " + AppText.get(R.string.tm_04, result.getLatencyMs()));
+                return result;
+            }
+        }
         if (profile.getSelectedMode().isSsh()) {
             prepareSshRuntime(profile);
             SshTunnelHandle sshHandle = sshEngine.connectWithSocks(profile);
@@ -153,6 +162,19 @@ public final class TunnelManager {
                 throw rethrow(error);
             }
         }
+        if (profile.getSelectedMode() == ConnectionMode.TUIC) {
+            SingboxTunnelProcess singbox = SingboxTunnelProcess.start(appContext, profile);
+            try {
+                status("[SINGBOX] " + AppText.get(R.string.tm_singbox, singbox.port));
+                String config = StableXrayConfigFactory.INSTANCE.build(profile, singbox.port, preferences);
+                return startCore(profile, config, tunFd, null, null, singbox, preferences);
+            } catch (Throwable error) {
+                xrayEngine.stop();
+                singbox.close();
+                status("[ERROR] " + AppText.get(R.string.tm_27, shortMessage(error, 180)));
+                throw rethrow(error);
+            }
+        }
         if (profile.getSelectedMode().isSsh()) {
             prepareSshRuntime(profile);
             SshTunnelHandle sshHandle = sshEngine.connectWithSocks(profile);
@@ -180,6 +202,12 @@ public final class TunnelManager {
 
     private TunnelRuntime startCore(VpnProfile profile, String config, int tunFd, SshTunnelHandle sshHandle,
                                     DnsTunnelProcess dnsTransport, NetworkPreferences preferences) {
+        return startCore(profile, config, tunFd, sshHandle, dnsTransport, null, preferences);
+    }
+
+    private TunnelRuntime startCore(VpnProfile profile, String config, int tunFd, SshTunnelHandle sshHandle,
+                                    DnsTunnelProcess dnsTransport, SingboxTunnelProcess singbox,
+                                    NetworkPreferences preferences) {
         status("[XRAY] " + StableXrayConfigFactory.INSTANCE.summary(profile, preferences));
         status(preferences.getVpnDnsEnabled()
                 ? "[DNS] " + preferences.getDnsMode().getLabel() + " · " + String.join(", ", preferences.dnsServers())
@@ -188,7 +216,7 @@ public final class TunnelManager {
         xrayEngine.start(config, tunFd);
         status("[TUN] " + AppText.get(R.string.tm_30));
         status("[NETWORK] " + AppText.get(R.string.tm_31));
-        return new TunnelRuntime(profile.getSelectedMode(), sshHandle, dnsTransport);
+        return new TunnelRuntime(profile.getSelectedMode(), sshHandle, dnsTransport, null, singbox);
     }
 
     private void prepareSshRuntime(VpnProfile profile) {
@@ -263,7 +291,8 @@ public final class TunnelManager {
 
     public boolean isAlive(TunnelRuntime runtime) {
         if (runtime != null && runtime.openVpn() != null) return runtime.openVpn().isAlive();
-        return runtime != null && xrayEngine.isRunning() && runtime.hasConnectedSshSession() && runtime.hasLiveDnsTransport();
+        return runtime != null && xrayEngine.isRunning() && runtime.hasConnectedSshSession()
+                && runtime.hasLiveDnsTransport() && runtime.hasLiveSingbox();
     }
 
     public String coreVersion() { return xrayEngine.version(); }

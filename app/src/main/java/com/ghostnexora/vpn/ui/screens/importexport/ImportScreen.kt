@@ -3,6 +3,7 @@
 package com.ghostnexora.vpn.ui.screens.importexport
 
 import android.content.ClipboardManager
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -148,7 +149,7 @@ fun ImportScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { GhostSnackbarHost(snackbar) },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(

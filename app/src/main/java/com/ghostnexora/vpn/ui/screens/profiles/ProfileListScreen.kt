@@ -3,6 +3,7 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
 import com.ghostnexora.vpn.R
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -216,7 +217,7 @@ fun ProfileListScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { GhostSnackbarHost(snackbarHostState) },
         topBar = {
             ScreenHeader(
                 title = stringResource(R.string.profiles_header),
@@ -573,11 +574,6 @@ private fun IndividualExportDialog(
                     stringResource(R.string.export_protection),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    stringResource(R.string.export_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextTertiary
                 )
                 SwitchRow(
                     title = stringResource(R.string.export_custom_password),

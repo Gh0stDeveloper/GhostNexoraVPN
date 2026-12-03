@@ -1,22 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: a white shield with an "N" monogram. -->
+<!-- Adaptive icon foreground: white "NT" block monogram (default variant). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Soft shadow behind the shield for depth. -->
     <path
-        android:pathData="M54,33 L70,40 L70,60 C70,72 63,79 54,83 C45,79 38,72 38,60 L38,40 Z"
-        android:fillColor="#33000000" />
-    <!-- Shield body. -->
-    <path
-        android:pathData="M54,31 L69,38 L69,58 C69,70 62,77 54,81 C46,77 39,70 39,58 L39,38 Z"
-        android:fillColor="#FFFFFFFF" />
-    <!-- "N" monogram. -->
-    <group>
-        <path android:pathData="M45,44 L50,44 L50,67 L45,67 Z" android:fillColor="#FF1E3A8A" />
-        <path android:pathData="M58,44 L63,44 L63,67 L58,67 Z" android:fillColor="#FF1E3A8A" />
-        <path android:pathData="M50,44 L54,44 L63,67 L59,67 Z" android:fillColor="#FF3B43C4" />
-    </group>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22,34 h9 v40 h-9 z M41,34 h9 v40 h-9 z M22,34 L31,34 L50,74 L41,74 Z M54,34 h32 v9 h-32 z M65.5,34 h9 v40 h-9 z" />
 </vector>

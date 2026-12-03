@@ -25,8 +25,7 @@ class ScreenTest {
                 "import",
                 "export",
                 "logs",
-                "settings",
-                "about"
+                "settings"
             ),
             firstRead.map(Screen::route)
         )

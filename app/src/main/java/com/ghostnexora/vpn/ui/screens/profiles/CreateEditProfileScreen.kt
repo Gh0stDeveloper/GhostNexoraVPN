@@ -3,6 +3,7 @@
 package com.ghostnexora.vpn.ui.screens.profiles
 
 import androidx.compose.foundation.background
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +74,9 @@ import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.DnsTransport
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
+import com.ghostnexora.vpn.data.model.TuicCongestion
+import com.ghostnexora.vpn.data.model.TuicUdpRelay
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.XrayChoices
 import com.ghostnexora.vpn.data.model.XrayProtocol
@@ -121,6 +125,7 @@ private enum class ProtocolFamily(val label: String, val modes: List<ConnectionM
     V2RAY("V2Ray / Xray", listOf(ConnectionMode.V2RAY)),
     TROJAN("Trojan", listOf(ConnectionMode.TROJAN)),
     HYSTERIA("Hysteria2", listOf(ConnectionMode.UDP)),
+    TUIC("TUIC", listOf(ConnectionMode.TUIC)),
     SHADOWSOCKS("Shadowsocks", listOf(ConnectionMode.SHADOWSOCKS)),
     WIREGUARD("WireGuard", listOf(ConnectionMode.WIREGUARD)),
     OPENVPN("OpenVPN", listOf(ConnectionMode.OPENVPN)),
@@ -177,7 +182,7 @@ fun CreateEditProfileScreen(
     val title = stringResource(if (state.isEditMode) R.string.editor_title_edit else R.string.editor_title_new)
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { GhostSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
@@ -255,6 +260,7 @@ fun CreateEditProfileScreen(
                     ConnectionMode.V2RAY -> XraySection(state, viewModel, trojan = false)
                     ConnectionMode.TROJAN -> XraySection(state, viewModel, trojan = true)
                     ConnectionMode.UDP -> HysteriaSection(state, viewModel)
+                    ConnectionMode.TUIC -> TuicSection(state, viewModel)
                     ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
                     ConnectionMode.WIREGUARD -> WireGuardSection(state, viewModel)
                     ConnectionMode.OPENVPN -> OpenVpnTransportSection(state, viewModel)
@@ -386,7 +392,7 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
         accent = BrandViolet
     ) {
         when {
-            mode == ConnectionMode.V2RAY -> FormField(
+            mode == ConnectionMode.V2RAY || mode == ConnectionMode.TUIC -> FormField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.editor_uuid),
@@ -417,13 +423,43 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
         }
 
         if (mode == ConnectionMode.SHADOWSOCKS) {
+            val ss = state.shadowsocks
             DropdownField(
                 label = stringResource(R.string.shadowsocks_cipher),
                 options = ShadowsocksCipher.entries,
-                selected = ShadowsocksCipher.fromId(state.payload) ?: ShadowsocksCipher.AES_256_GCM,
+                selected = ss.cipher,
                 display = { it.id },
-                onSelect = { viewModel.onPayloadChange(it.id) }
+                onSelect = { cipher -> viewModel.updateShadowsocks { it.copy(cipher = cipher) } }
             )
+            DropdownField(
+                label = stringResource(R.string.shadowsocks_plugin),
+                options = ShadowsocksPlugin.entries,
+                selected = ss.plugin,
+                display = { it.label },
+                onSelect = { plugin -> viewModel.updateShadowsocks { it.copy(plugin = plugin) } }
+            )
+            if (ss.plugin != ShadowsocksPlugin.NONE) {
+                FieldCaption(stringResource(R.string.shadowsocks_plugin_hint))
+                FormField(
+                    value = ss.host,
+                    onValueChange = { v -> viewModel.updateShadowsocks { it.copy(host = v.trim()) } },
+                    label = stringResource(R.string.shadowsocks_plugin_host),
+                    helper = stringResource(R.string.shadowsocks_plugin_host_hint)
+                )
+                FormField(
+                    value = ss.path,
+                    onValueChange = { v -> viewModel.updateShadowsocks { it.copy(path = v.trim()) } },
+                    label = stringResource(R.string.shadowsocks_plugin_path)
+                )
+                if (ss.plugin.supportsTls) {
+                    SwitchRow(
+                        title = stringResource(R.string.shadowsocks_plugin_tls),
+                        subtitle = stringResource(R.string.shadowsocks_plugin_tls_hint),
+                        checked = ss.tls,
+                        onCheckedChange = { checked -> viewModel.updateShadowsocks { it.copy(tls = checked) } }
+                    )
+                }
+            }
         }
 
         if (mode != ConnectionMode.V2RAY) {
@@ -432,6 +468,7 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
                 ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS -> stringResource(R.string.tls_proxy_password)
                 ConnectionMode.TROJAN -> stringResource(R.string.editor_trojan_password)
                 ConnectionMode.UDP -> stringResource(R.string.editor_hysteria_auth)
+                ConnectionMode.TUIC -> stringResource(R.string.tuic_password)
                 ConnectionMode.WIREGUARD -> stringResource(R.string.wireguard_private_key)
                 ConnectionMode.OPENVPN -> stringResource(R.string.openvpn_password)
                 else -> stringResource(R.string.editor_ssh_password)
@@ -473,6 +510,46 @@ private fun XraySection(state: CreateEditUiState, viewModel: CreateEditViewModel
         subtitle = stringResource(R.string.editor_section_transport_hint),
         icon = Icons.Outlined.SettingsEthernet
     ) {
+        FieldCaption(stringResource(R.string.editor_caption_preset))
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            OutlinedButton(
+                onClick = {
+                    viewModel.updateXray {
+                        it.copy(
+                            transport = XrayTransport.WS,
+                            security = XraySecurity.TLS,
+                            path = it.path.ifBlank { "/" },
+                            flow = ""
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.editor_preset_cdn)) }
+            OutlinedButton(
+                onClick = {
+                    viewModel.updateXray {
+                        it.copy(
+                            transport = XrayTransport.TCP,
+                            security = XraySecurity.REALITY,
+                            flow = if (!trojan && it.protocol == XrayProtocol.VLESS) XrayChoices.FLOW_VISION else ""
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.editor_preset_reality)) }
+            OutlinedButton(
+                onClick = {
+                    viewModel.updateXray {
+                        it.copy(transport = XrayTransport.TCP, security = XraySecurity.TLS, tcpHttpHeader = false)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.editor_preset_direct)) }
+        }
+        if (options.transport.usesHostAndPath && options.security == XraySecurity.TLS) {
+            InfoBanner(stringResource(R.string.editor_cdn_hint))
+        }
+
         if (!trojan) {
             FieldCaption(stringResource(R.string.editor_caption_protocol))
             SegmentedSelector(
@@ -820,6 +897,51 @@ private fun HysteriaSection(state: CreateEditUiState, viewModel: CreateEditViewM
                 monospace = true
             )
         }
+    }
+}
+
+// ── TUIC (sing-box) ──────────────────────────────────────────────────────
+
+@Composable
+private fun TuicSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.tuic
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.tuic_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FieldCaption(stringResource(R.string.tuic_congestion))
+        SegmentedSelector(
+            options = TuicCongestion.entries,
+            selected = options.congestion,
+            label = { it.label },
+            onSelect = { cc -> viewModel.updateTuic { it.copy(congestion = cc) } }
+        )
+        FieldCaption(stringResource(R.string.tuic_udp_relay))
+        SegmentedSelector(
+            options = TuicUdpRelay.entries,
+            selected = options.udpRelay,
+            label = { it.label },
+            onSelect = { urm -> viewModel.updateTuic { it.copy(udpRelay = urm) } }
+        )
+        FormField(
+            value = options.alpn,
+            onValueChange = { value -> viewModel.updateTuic { it.copy(alpn = value.trim()) } },
+            label = stringResource(R.string.editor_alpn),
+            placeholder = "h3"
+        )
+        SwitchRow(
+            title = stringResource(R.string.tuic_zero_rtt),
+            subtitle = stringResource(R.string.tuic_zero_rtt_hint),
+            checked = options.zeroRtt,
+            onCheckedChange = { checked -> viewModel.updateTuic { it.copy(zeroRtt = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.tuic_allow_insecure),
+            subtitle = stringResource(R.string.tuic_allow_insecure_hint),
+            checked = options.allowInsecure,
+            onCheckedChange = { checked -> viewModel.updateTuic { it.copy(allowInsecure = checked) } }
+        )
     }
 }
 

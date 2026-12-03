@@ -22,8 +22,8 @@ android {
         applicationId = "com.nexora.tunnel"
         minSdk = 26
         targetSdk = 35
-        versionCode = 77
-        versionName = "1.0.77"
+        versionCode = 78
+        versionName = "1.0.78"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -106,8 +106,10 @@ android {
 
     sourceSets.getByName("main") {
         jniLibs.srcDir(layout.buildDirectory.dir("generated/dnstt/jniLibs"))
+        jniLibs.srcDir(layout.buildDirectory.dir("generated/singbox/jniLibs"))
         jniLibs.srcDir(layout.buildDirectory.dir("generated/nexora/jniLibs"))
         assets.srcDir(layout.buildDirectory.dir("generated/dnstt/licenses"))
+        assets.srcDir(layout.buildDirectory.dir("generated/singbox/licenses"))
     }
 
     packaging {

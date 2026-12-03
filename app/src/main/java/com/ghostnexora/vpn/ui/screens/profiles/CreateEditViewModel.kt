@@ -9,10 +9,12 @@ import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.Hysteria2Options
 import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.ShadowsocksOptions
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.UdpgwAddress
 import com.ghostnexora.vpn.data.model.WireGuardOptions
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
+import com.ghostnexora.vpn.data.model.TuicOptions
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.data.model.XrayOptions
 import com.ghostnexora.vpn.data.model.XraySecurity
@@ -176,6 +178,12 @@ class CreateEditViewModel @Inject constructor(
     fun updateWireGuard(transform: (WireGuardOptions) -> WireGuardOptions) =
         _uiState.update { it.copy(wireGuard = transform(it.wireGuard), error = null) }
 
+    fun updateShadowsocks(transform: (ShadowsocksOptions) -> ShadowsocksOptions) =
+        _uiState.update { it.copy(shadowsocks = transform(it.shadowsocks), error = null) }
+
+    fun updateTuic(transform: (TuicOptions) -> TuicOptions) =
+        _uiState.update { it.copy(tuic = transform(it.tuic), error = null) }
+
     /** Loads an OpenVPN profile; host, port and inline credentials are taken from it. */
     fun onOvpnChange(text: String, fileName: String? = null) = _uiState.update { s ->
         val config = runCatching { OvpnConfig.parse(text) }.getOrNull()
@@ -250,8 +258,8 @@ class CreateEditViewModel @Inject constructor(
             mode == ConnectionMode.V2RAY && s.username.isBlank() -> context.getString(R.string.editor_err_uuid)
             mode == ConnectionMode.V2RAY && !isValidXrayId(s.username.trim()) ->
                 context.getString(R.string.editor_err_uuid_format)
-            mode == ConnectionMode.SHADOWSOCKS && ShadowsocksCipher.fromId(s.payload)?.accepts(s.password) != true ->
-                context.getString(R.string.editor_err_shadowsocks)
+            mode == ConnectionMode.SHADOWSOCKS && s.shadowsocks.validationError(s.password) != null ->
+                context.getString(s.shadowsocks.validationError(s.password)!!)
             mode == ConnectionMode.TROJAN && s.password.isBlank() -> context.getString(R.string.editor_err_trojan_password)
             mode == ConnectionMode.UDP && s.password.isBlank() -> context.getString(R.string.editor_err_hy2_auth)
             else -> null
@@ -270,6 +278,9 @@ class CreateEditViewModel @Inject constructor(
         }
         if (error == null && mode == ConnectionMode.UDP) {
             error = s.hysteria.validationError()?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.TUIC) {
+            error = s.tuic.validationError(s.username.trim(), s.password)?.let { context.getString(it) }
         }
         if (error == null && mode == ConnectionMode.SSH_SLOWDNS) {
             error = s.slowDns.validationError(s.host)?.let { context.getString(it) }
@@ -315,6 +326,8 @@ class CreateEditViewModel @Inject constructor(
             ConnectionMode.V2RAY -> s.xray.encode()
             ConnectionMode.TROJAN -> s.xray.encode(trojan = true)
             ConnectionMode.UDP -> s.hysteria.encode()
+            ConnectionMode.TUIC -> s.tuic.encode()
+            ConnectionMode.SHADOWSOCKS -> s.shadowsocks.encode()
             ConnectionMode.SSH_SLOWDNS -> s.slowDns.encode()
             ConnectionMode.WIREGUARD -> s.wireGuard.encode()
             else -> s.payload.trim()
@@ -402,8 +415,8 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
         sni = profile.sni,
         tlsVerificationMode = profile.selectedTlsVerificationMode.id,
         payload = if (mode in setOf(
-                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.UDP,
-                ConnectionMode.SSH_SLOWDNS, ConnectionMode.WIREGUARD
+                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.UDP, ConnectionMode.TUIC,
+                ConnectionMode.SHADOWSOCKS, ConnectionMode.SSH_SLOWDNS, ConnectionMode.WIREGUARD
             )
         ) {
             ""
@@ -421,6 +434,8 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
             else -> xray
         },
         hysteria = if (mode == ConnectionMode.UDP) Hysteria2Options.parse(profile.payload) else hysteria,
+        shadowsocks = if (mode == ConnectionMode.SHADOWSOCKS) ShadowsocksOptions.parse(profile.payload) else shadowsocks,
+        tuic = if (mode == ConnectionMode.TUIC) TuicOptions.parse(profile.payload) else tuic,
         slowDns = if (mode == ConnectionMode.SSH_SLOWDNS) SlowDnsOptions.parse(profile.payload) else slowDns,
         wireGuard = if (mode == ConnectionMode.WIREGUARD) WireGuardOptions.parse(profile.payload) else wireGuard,
         udpgw = profile.udpgw,
@@ -453,6 +468,8 @@ data class CreateEditUiState(
     val proxyType: String = "",
     val xray: XrayOptions = XrayOptions(),
     val hysteria: Hysteria2Options = Hysteria2Options(),
+    val tuic: TuicOptions = TuicOptions(),
+    val shadowsocks: ShadowsocksOptions = ShadowsocksOptions(),
     val slowDns: SlowDnsOptions = SlowDnsOptions(),
     val wireGuard: WireGuardOptions = WireGuardOptions(),
     val udpgw: String = "",

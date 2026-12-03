@@ -55,8 +55,29 @@ class ProtocolLinkParserTest {
         val encoded = java.util.Base64.getUrlEncoder().withoutPadding()
             .encodeToString("aes-128-gcm:secret".encodeToByteArray())
         assertEquals("secret", ProtocolLinkParser.parseText("ss://$encoded@ss.example:8388").single().password)
-        assertTrue(ProtocolLinkParser.parseText("ss://$encoded@ss.example:8388/?plugin=v2ray-plugin").isEmpty())
         assertTrue(ProtocolLinkParser.parseText("ss://2022-blake3-aes-256-gcm:short@ss.example:8388").isEmpty())
+
+        // A supported SIP002 plugin imports with typed options.
+        val v2rayPlugin = ProtocolLinkParser.parseText(
+            "ss://$encoded@ss.example:8388/?plugin=v2ray-plugin%3Btls%3Bhost%3Dcdn.example.com%3Bpath%3D%2Fss"
+        ).single()
+        val v2rayOptions = com.ghostnexora.vpn.data.model.ShadowsocksOptions.parse(v2rayPlugin.payload)
+        assertEquals(com.ghostnexora.vpn.data.model.ShadowsocksPlugin.V2RAY, v2rayOptions.plugin)
+        assertTrue(v2rayOptions.tlsActive)
+        assertEquals("cdn.example.com", v2rayOptions.host)
+        assertEquals("/ss", v2rayOptions.path)
+
+        // simple-obfs in HTTP mode imports too.
+        val obfs = ProtocolLinkParser.parseText(
+            "ss://$encoded@ss.example:8388/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dwww.example.com"
+        ).single()
+        assertEquals(
+            com.ghostnexora.vpn.data.model.ShadowsocksPlugin.OBFS_HTTP,
+            com.ghostnexora.vpn.data.model.ShadowsocksOptions.parse(obfs.payload).plugin
+        )
+
+        // A plugin Xray-core cannot speak (cloak) must not import silently.
+        assertTrue(ProtocolLinkParser.parseText("ss://$encoded@ss.example:8388/?plugin=cloak").isEmpty())
     }
 
     @Test

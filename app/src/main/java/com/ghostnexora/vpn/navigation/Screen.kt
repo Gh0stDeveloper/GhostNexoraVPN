@@ -126,8 +126,7 @@ sealed class Screen(
                 Import,
                 Export,
                 Logs,
-                Settings,
-                About
+                Settings
             )
     }
 }

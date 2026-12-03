@@ -1,6 +1,7 @@
 package com.ghostnexora.vpn.ui.screens.dashboard
 
 import android.app.Activity
+import com.ghostnexora.vpn.ui.components.GhostSnackbarHost
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -176,7 +177,7 @@ fun DashboardScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { GhostSnackbarHost(snackbar) },
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {

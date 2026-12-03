@@ -45,6 +45,7 @@ object ProfileTechnicalSummaries {
             ConnectionMode.SHADOWSOCKS -> "SHADOWSOCKS"
             ConnectionMode.TROJAN -> "TROJAN"
             ConnectionMode.UDP -> "HYSTERIA2"
+            ConnectionMode.TUIC -> "TUIC"
             ConnectionMode.WIREGUARD -> "WIREGUARD"
             ConnectionMode.OPENVPN -> "OPENVPN"
             ConnectionMode.SSH_SLOWDNS -> "SSH + SLOWDNS"
@@ -59,14 +60,21 @@ object ProfileTechnicalSummaries {
             }.getOrDefault("UDP/TCP")
             profile.selectedMode.isWebSocket -> "WebSocket → SSH"
             profile.selectedMode.isTlsProxy -> "TCP"
-            profile.selectedMode == ConnectionMode.SHADOWSOCKS -> "TCP/UDP"
+            profile.selectedMode == ConnectionMode.SHADOWSOCKS ->
+                when (com.ghostnexora.vpn.data.model.ShadowsocksOptions.parse(profile.payload).plugin) {
+                    com.ghostnexora.vpn.data.model.ShadowsocksPlugin.NONE -> "TCP/UDP"
+                    com.ghostnexora.vpn.data.model.ShadowsocksPlugin.V2RAY ->
+                        if (com.ghostnexora.vpn.data.model.ShadowsocksOptions.parse(profile.payload).tlsActive) "WS+TLS" else "WS"
+                    com.ghostnexora.vpn.data.model.ShadowsocksPlugin.OBFS_HTTP -> "obfs-http"
+                }
             profile.selectedMode.isSsh && profile.selectedMode.requiresProxy -> "${profile.proxy.type.ifBlank { "http" }.uppercase()} → SSH"
             profile.selectedMode.isSsh && profile.selectedMode.requiresPayload -> AppText.get(R.string.summary_transport_payload)
             profile.selectedMode.isSsh -> "TCP"
             else -> normalizeTransport(options["net"] ?: options["type"] ?: "tcp")
         }
         val security = when {
-            profile.selectedMode == ConnectionMode.SHADOWSOCKS -> profile.payload
+            profile.selectedMode == ConnectionMode.SHADOWSOCKS ->
+                com.ghostnexora.vpn.data.model.ShadowsocksOptions.parse(profile.payload).cipher.id
             options["security"].equals("reality", true) -> "REALITY"
             profile.selectedMode.isSsh && profile.selectedMode.usesTls ->
                 "TLS · ${profile.selectedTlsVerificationMode.label}"

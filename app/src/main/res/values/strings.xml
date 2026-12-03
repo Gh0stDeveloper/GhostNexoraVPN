@@ -206,6 +206,13 @@
     <string name="network_other">Red activa</string>
     <string name="shadowsocks_cipher">Cifrado Shadowsocks</string>
     <string name="shadowsocks_password">Contraseña Shadowsocks</string>
+    <string name="shadowsocks_plugin">Plugin de transporte</string>
+    <string name="shadowsocks_plugin_hint">El plugin debe coincidir con la configuración del servidor. cloak no es compatible.</string>
+    <string name="shadowsocks_plugin_host">Host / SNI del plugin</string>
+    <string name="shadowsocks_plugin_host_hint">Si se deja vacío se usa el host del servidor.</string>
+    <string name="shadowsocks_plugin_path">Ruta</string>
+    <string name="shadowsocks_plugin_tls">Proteger con TLS</string>
+    <string name="shadowsocks_plugin_tls_hint">Equivale a v2ray-plugin con tls.</string>
     <string name="tls_proxy_username">Usuario del proxy (opcional)</string>
     <string name="tls_proxy_password">Contraseña del proxy (opcional)</string>
 
@@ -242,6 +249,11 @@
     <string name="editor_section_transport_hint">Debe coincidir exactamente con el inbound del servidor.</string>
     <string name="editor_caption_protocol">Protocolo Xray</string>
     <string name="editor_caption_transport">Red de transporte</string>
+    <string name="editor_caption_preset">Ajuste rápido</string>
+    <string name="editor_preset_cdn">CDN</string>
+    <string name="editor_preset_reality">REALITY</string>
+    <string name="editor_preset_direct">Directo</string>
+    <string name="editor_cdn_hint">Modo CDN (Cloudflare/GCP): pon en Host y SNI el dominio del CDN y dirige ese dominio a tu servidor.</string>
     <string name="editor_ws_host">Host (cabecera HTTP)</string>
     <string name="editor_ws_host_hint">Déjalo vacío para usar el SNI o el servidor.</string>
     <string name="editor_path">Ruta</string>
@@ -949,6 +961,23 @@
     <string name="mode_wireguard_desc">WireGuard con Xray: túnel UDP ligero con claves Curve25519. Admite archivos .conf y enlaces wireguard://.</string>
     <string name="mode_openvpn">OpenVPN</string>
     <string name="mode_openvpn_desc">Cliente propio compatible con servidores OpenVPN 2.3+: UDP o TCP, tls-auth, tls-crypt, certificados y usuario/contraseña.</string>
+    <string name="mode_tuic">TUIC</string>
+    <string name="mode_tuic_desc">TUIC v5 sobre QUIC/UDP mediante el motor sing-box integrado. Rápido y resistente en redes con pérdida.</string>
+    <string name="tuic_section_hint">Opciones QUIC de TUIC v5 (motor sing-box).</string>
+    <string name="tuic_congestion">Control de congestión</string>
+    <string name="tuic_udp_relay">Relé UDP</string>
+    <string name="tuic_zero_rtt">Handshake 0-RTT</string>
+    <string name="tuic_zero_rtt_hint">Conecta más rápido a costa de algo de seguridad frente a repetición.</string>
+    <string name="tuic_allow_insecure">Permitir certificado no verificado</string>
+    <string name="tuic_allow_insecure_hint">Solo para pruebas. Reduce la seguridad TLS.</string>
+    <string name="tuic_password">Contraseña TUIC</string>
+    <string name="tuic_err_uuid">Introduce el UUID de TUIC</string>
+    <string name="tuic_err_password">Introduce la contraseña de TUIC</string>
+    <string name="tuic_err_host">Falta el servidor TUIC</string>
+    <string name="tuic_err_port">Puerto TUIC no válido</string>
+    <string name="singbox_01">No se pudo preparar la configuración de sing-box</string>
+    <string name="singbox_02">No se pudo iniciar el motor sing-box</string>
+    <string name="singbox_03">sing-box no abrió su puerto local a tiempo</string>
 
     <!-- Enrutado y TLS -->
     <string name="routing_all">Todas las aplicaciones</string>
@@ -1243,6 +1272,7 @@
     <string name="tm_33">Transporte TCP · %1$s:%2$s</string>
     <string name="tm_32">SSH por el cliente SlowDNS local · 127.0.0.1:%1$s</string>
     <string name="tm_31">Core activo · pendiente de validar la ruta de datos</string>
+    <string name="tm_singbox">sing-box activo en 127.0.0.1:%1$d</string>
     <string name="tm_30">Xray Core conectado a la interfaz Android</string>
     <string name="tm_29">Regla explícita TUN → proxy · TCP/UDP según capacidad del runtime</string>
     <string name="tm_28">DNS del sistema · sin resolver configurado por la VPN</string>
@@ -1370,6 +1400,7 @@
     <!-- Registro del motor: rt -->
     <string name="rt_23">No existe un runtime nativo para %1$s</string>
     <string name="rt_22">Hysteria2 habilitado; Hysteria v1 y binario externo no están empaquetados</string>
+    <string name="rt_tuic">TUIC vía sing-box local; el TUN de Xray enruta al SOCKS del subproceso</string>
     <string name="rt_20">TLS y credenciales se validan con la configuración del perfil</string>
     <string name="rt_18">Shadowsocks AEAD y AEAD-2022 sin plugins externos</string>
     <string name="rt_16">TCP y DNS sobre el proxy TLS; UDP general bloqueado</string>
@@ -1593,4 +1624,25 @@
 
     <!-- Notificación -->
     <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
+
+    <!-- Launcher icon customization -->
+    <string name="settings_app_icon">Personalizar icono</string>
+    <string name="settings_app_icon_note">Elige el icono que verás en tu pantalla de inicio. Al cambiarlo, el sistema puede cerrar la app un instante para actualizar el acceso directo.</string>
+    <string name="icon_solid_black">Sólido negro</string>
+    <string name="icon_solid_black_desc">Fondo negro, NT en blanco</string>
+    <string name="icon_solid_white">Sólido blanco</string>
+    <string name="icon_solid_white_desc">Fondo blanco, NT en negro</string>
+    <string name="icon_ligature">Ligadura NT</string>
+    <string name="icon_ligature_desc">Mark geométrico en trazo</string>
+    <string name="icon_tunnel">Túnel</string>
+    <string name="icon_tunnel_desc">Anillos concéntricos con NT</string>
+    <string name="icon_outline">Contorno</string>
+    <string name="icon_outline_desc">NT en contorno, interior hueco</string>
+    <string name="icon_monolith">Monolito</string>
+    <string name="icon_monolith_desc">NT condensada en un bloque</string>
+
+    <!-- Home import dialog -->
+    <string name="import_home_title">Importar configuración</string>
+    <string name="import_home_body">Se recibió una configuración desde otra app. Se validará e importará aquí mismo.</string>
+    <string name="import_home_done">%1$d perfil(es) importado(s)</string>
 </resources>

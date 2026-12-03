@@ -7,7 +7,8 @@ import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.DnsMode
 import com.ghostnexora.vpn.data.model.NetworkPreferences
 import com.ghostnexora.vpn.data.model.VpnProfile
-import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.ShadowsocksOptions
+import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
 import com.ghostnexora.vpn.data.model.WireGuardOptions
 import com.ghostnexora.vpn.data.model.XrayChoices
 import com.ghostnexora.vpn.data.model.XrayOptionCodec
@@ -81,8 +82,13 @@ object StableXrayConfigFactory {
 
     fun summary(profile: VpnProfile, preferences: NetworkPreferences = NetworkPreferences()): String {
         if (profile.selectedMode == ConnectionMode.SHADOWSOCKS) {
-            val cipher = ShadowsocksCipher.fromId(profile.payload)?.id ?: "—"
-            return "Shadowsocks · TCP/UDP · $cipher · ${preferences.ipMode.label} · MTU ${preferences.validatedMtu}"
+            val options = ShadowsocksOptions.parse(profile.payload)
+            val transport = when (options.plugin) {
+                ShadowsocksPlugin.NONE -> "TCP/UDP"
+                ShadowsocksPlugin.V2RAY -> if (options.tlsActive) "WS+TLS" else "WS"
+                ShadowsocksPlugin.OBFS_HTTP -> "obfs-http"
+            }
+            return "Shadowsocks · $transport · ${options.cipher.id} · ${preferences.ipMode.label} · MTU ${preferences.validatedMtu}"
         }
         if (profile.selectedMode == ConnectionMode.WIREGUARD) {
             return "WireGuard · UDP · ${preferences.ipMode.label} · MTU ${preferences.validatedMtu}"
@@ -325,17 +331,61 @@ object StableXrayConfigFactory {
 
     private fun shadowsocksOutbound(profile: VpnProfile): JSONObject {
         require(profile.host.isNotBlank() && profile.port in 1..65535) { AppText.get(R.string.xray_err_ss_endpoint) }
-        val cipher = requireNotNull(ShadowsocksCipher.fromId(profile.payload)) { AppText.get(R.string.xray_err_ss_cipher) }
-        require(cipher.accepts(profile.password)) { AppText.get(R.string.xray_err_ss_password) }
-        return JSONObject()
+        val options = ShadowsocksOptions.parse(profile.payload)
+        require(options.cipher.accepts(profile.password)) { AppText.get(R.string.xray_err_ss_password) }
+        val outbound = JSONObject()
             .put("tag", "proxy")
             .put("protocol", "shadowsocks")
             .put("settings", JSONObject()
                 .put("address", profile.host.trim())
                 .put("port", profile.port)
-                .put("method", cipher.id)
+                .put("method", options.cipher.id)
                 .put("password", profile.password)
                 .put("level", 8))
+        shadowsocksStream(profile, options)?.let { outbound.put("streamSettings", it) }
+        return outbound
+    }
+
+    /**
+     * Reproduces a Shadowsocks SIP003 plugin with Xray's native transports:
+     * v2ray-plugin as a WebSocket stream (optionally TLS) and simple-obfs as a
+     * fake HTTP header over TCP. No external plugin binary is used.
+     */
+    private fun shadowsocksStream(profile: VpnProfile, options: ShadowsocksOptions): JSONObject? {
+        val host = options.host.trim().ifBlank { profile.host.trim() }
+        val path = options.path.trim().ifBlank { "/" }
+        return when (options.plugin) {
+            ShadowsocksPlugin.NONE -> null
+            ShadowsocksPlugin.V2RAY -> JSONObject()
+                .put("network", "ws")
+                .put("wsSettings", JSONObject().put("host", host).put("path", path))
+                .apply {
+                    if (options.tlsActive) {
+                        put("security", "tls")
+                        put("tlsSettings", JSONObject().put("serverName", host))
+                    }
+                }
+            ShadowsocksPlugin.OBFS_HTTP -> JSONObject()
+                .put("network", "tcp")
+                .put(
+                    "tcpSettings",
+                    JSONObject().put(
+                        "header",
+                        JSONObject()
+                            .put("type", "http")
+                            .put(
+                                "request",
+                                JSONObject()
+                                    .put("path", JSONArray().put(path))
+                                    .apply {
+                                        if (host.isNotBlank()) {
+                                            put("headers", JSONObject().put("Host", JSONArray().put(host)))
+                                        }
+                                    }
+                            )
+                    )
+                )
+        }
     }
 
     /** WireGuard peer through Xray's userspace (gVisor) WireGuard implementation. */
