@@ -1593,4 +1593,20 @@
 
     <!-- Notificación -->
     <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
+
+    <!-- Launcher icon customization -->
+    <string name="settings_app_icon">Personalizar icono</string>
+    <string name="settings_app_icon_note">Elige el icono que verás en tu pantalla de inicio. Al cambiarlo, el sistema puede cerrar la app un instante para actualizar el acceso directo.</string>
+    <string name="icon_solid_black">Sólido negro</string>
+    <string name="icon_solid_black_desc">Fondo negro, NT en blanco</string>
+    <string name="icon_solid_white">Sólido blanco</string>
+    <string name="icon_solid_white_desc">Fondo blanco, NT en negro</string>
+    <string name="icon_ligature">Ligadura NT</string>
+    <string name="icon_ligature_desc">Mark geométrico en trazo</string>
+    <string name="icon_tunnel">Túnel</string>
+    <string name="icon_tunnel_desc">Anillos concéntricos con NT</string>
+    <string name="icon_outline">Contorno</string>
+    <string name="icon_outline_desc">NT en contorno, interior hueco</string>
+    <string name="icon_monolith">Monolito</string>
+    <string name="icon_monolith_desc">NT condensada en un bloque</string>
 </resources>

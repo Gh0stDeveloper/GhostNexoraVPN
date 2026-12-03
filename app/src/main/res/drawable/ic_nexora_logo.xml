@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Brand mark used in-app (header, drawer, splash). Single colour so it can be
-     tinted; the "N" is cut out of the shield. -->
+     tinted; the "NT" monogram of Nexora Tunnel. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillType="evenOdd"
         android:fillColor="#FFFFFFFF"
-        android:pathData="M54,31 L69,38 L69,58 C69,70 62,77 54,81 C46,77 39,70 39,58 L39,38 Z
-                          M45,44 L50,44 L50,67 L45,67 Z
-                          M58,44 L63,44 L63,67 L58,67 Z
-                          M50.5,45 L53.5,45 L62.5,66 L59.5,66 Z" />
+        android:pathData="M22,34 h9 v40 h-9 z M41,34 h9 v40 h-9 z M22,34 L31,34 L50,74 L41,74 Z M54,34 h32 v9 h-32 z M65.5,34 h9 v40 h-9 z" />
 </vector>

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -122,6 +123,8 @@ import com.ghostnexora.vpn.ui.theme.SurfaceDark
 import com.ghostnexora.vpn.ui.theme.TextOnAccent
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
+import com.ghostnexora.vpn.util.AppIcon
+import com.ghostnexora.vpn.util.AppIconManager
 import com.ghostnexora.vpn.util.PermissionHelper
 
 @Composable
@@ -143,6 +146,8 @@ fun SettingsScreen(
     var showDnsMode by remember { mutableStateOf(false) }
     var showCustomDns by remember { mutableStateOf(false) }
     var showReconnectLimit by remember { mutableStateOf(false) }
+    var showIconPicker by remember { mutableStateOf(false) }
+    var currentIcon by remember { mutableStateOf(AppIconManager.current(context)) }
     var customDnsPrimary by remember { mutableStateOf(state.networkPreferences.customDnsPrimary) }
     var customDnsSecondary by remember { mutableStateOf(state.networkPreferences.customDnsSecondary) }
 
@@ -204,6 +209,12 @@ fun SettingsScreen(
                     UiPreferences.amoled
                 ) { UiPreferences.updateAmoled(it) }
                 AccentPicker()
+                NavRow(
+                    title = stringResource(R.string.settings_app_icon),
+                    subtitle = stringResource(currentIcon.labelRes),
+                    icon = Icons.Outlined.Wallpaper,
+                    onClick = { showIconPicker = true }
+                )
                 SwitchSetting(
                     stringResource(R.string.settings_animations),
                     stringResource(R.string.settings_animations_desc),
@@ -524,6 +535,18 @@ fun SettingsScreen(
             text = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(3, 5, 8, 12).forEach { value -> AssistChip(onClick = { viewModel.setReconnectMaxAttempts(value); showReconnectLimit = false }, label = { Text(value.toString()) }) } } },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { showReconnectLimit = false }) { Text(stringResource(R.string.settings_close)) } }
+        )
+    }
+
+    if (showIconPicker) {
+        AppIconDialog(
+            current = currentIcon,
+            onPick = { icon ->
+                AppIconManager.apply(context, icon)
+                currentIcon = icon
+                showIconPicker = false
+            },
+            onDismiss = { showIconPicker = false }
         )
     }
 
