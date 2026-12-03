@@ -267,13 +267,14 @@ fun AppRoutingScreen(
 private fun AppIconImage(packageName: String, fallbackLabel: String) {
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(initialValue = null, key1 = packageName) {
-        value = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 context.packageManager.getApplicationIcon(packageName)
                     .toBitmap(width = 96, height = 96)
                     .asImageBitmap()
             }.getOrNull()
         }
+        value = loaded
     }
     Box(
         Modifier
