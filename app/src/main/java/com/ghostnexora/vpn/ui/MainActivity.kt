@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +43,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +70,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ghostnexora.vpn.navigation.GhostBottomBar
 import com.ghostnexora.vpn.navigation.GhostNavHost
-import com.ghostnexora.vpn.navigation.GhostNavigationDrawer
 import com.ghostnexora.vpn.navigation.Screen
 import com.ghostnexora.vpn.ui.screens.settings.SettingsViewModel
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
@@ -119,7 +116,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun GhostNexoraApp() {
     val navController = rememberNavController()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -129,11 +125,6 @@ private fun GhostNexoraApp() {
     val currentBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStack?.destination?.route
     val showBottomBar = currentRoute in Screen.bottomItems.map(Screen::route)
-    val openMenu: () -> Unit = {
-        coroutineScope.launch {
-            if (drawerState.isClosed) drawerState.open() else drawerState.close()
-        }
-    }
 
     NativePermissionBootstrap(
         enabled = settingsState.initialized && settingsState.firstLaunch,
@@ -157,30 +148,22 @@ private fun GhostNexoraApp() {
             .background(BackgroundDark)
     ) {
         DecorativeBackground()
-        GhostNavigationDrawer(
-            navController = navController,
-            drawerState = drawerState
-        ) {
-            Scaffold(
-                snackbarHost = { GhostSnackbarHost(snackbarHostState) },
-                bottomBar = {
-                    if (showBottomBar) GhostBottomBar(navController = navController, currentRoute = currentRoute)
-                },
-                containerColor = Color.Transparent,
-                contentColor = TextPrimary,
-                contentWindowInsets = WindowInsets.navigationBars
-            ) { paddingValues ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                        .consumeWindowInsets(paddingValues)
-                ) {
-                    GhostNavHost(
-                        navController = navController,
-                        onOpenMenu = openMenu
-                    )
-                }
+        Scaffold(
+            snackbarHost = { GhostSnackbarHost(snackbarHostState) },
+            bottomBar = {
+                if (showBottomBar) GhostBottomBar(navController = navController, currentRoute = currentRoute)
+            },
+            containerColor = Color.Transparent,
+            contentColor = TextPrimary,
+            contentWindowInsets = WindowInsets.navigationBars
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .consumeWindowInsets(paddingValues)
+            ) {
+                GhostNavHost(navController = navController)
             }
         }
 

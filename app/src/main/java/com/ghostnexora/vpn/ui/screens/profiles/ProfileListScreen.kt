@@ -131,7 +131,6 @@ import java.io.File
 
 @Composable
 fun ProfileListScreen(
-    onOpenMenu: () -> Unit = {},
     onImport: () -> Unit = {},
     onCreateNew: () -> Unit,
     onEditProfile: (String) -> Unit,
@@ -237,13 +236,6 @@ fun ProfileListScreen(
                         icon = Icons.Outlined.FileDownload,
                         contentDescription = stringResource(R.string.nav_import),
                         onClick = onImport,
-                        container = SurfaceVariant,
-                        tint = TextPrimary
-                    )
-                    HeaderAction(
-                        icon = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.nav_open),
-                        onClick = onOpenMenu,
                         container = SurfaceVariant,
                         tint = TextPrimary
                     )

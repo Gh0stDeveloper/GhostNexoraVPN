@@ -17,8 +17,7 @@ sealed class Screen(
     val route: String,
     @StringRes val title: Int,
     val icon: ImageVector,
-    val iconSelected: ImageVector = icon,
-    val showInDrawer: Boolean = true
+    val iconSelected: ImageVector = icon
 ) {
     object Dashboard : Screen(
         route = "dashboard",
@@ -90,15 +89,13 @@ sealed class Screen(
         route = "language",
         title = R.string.settings_language,
         icon = Icons.Outlined.Translate,
-        iconSelected = Icons.Filled.Translate,
-        showInDrawer = false
+        iconSelected = Icons.Filled.Translate
     )
 
     object EditProfile : Screen(
         route = "edit_profile/{profileId}",
         title = R.string.edit_profile_title,
-        icon = Icons.Outlined.Edit,
-        showInDrawer = false
+        icon = Icons.Outlined.Edit
     ) {
         fun createRoute(profileId: String) = "edit_profile/$profileId"
         const val ARG_PROFILE_ID = "profileId"
@@ -116,17 +113,5 @@ sealed class Screen(
          */
         val bottomItems: List<Screen>
             get() = listOf(Dashboard, Profiles, Logs, Settings)
-
-        val drawerItems: List<Screen>
-            get() = listOf(
-                Dashboard,
-                Profiles,
-                CreateProfile,
-                AppRouting,
-                Import,
-                Export,
-                Logs,
-                Settings
-            )
     }
 }

@@ -64,7 +64,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LogsScreen(
-    onOpenMenu: () -> Unit = {},
     viewModel: LogsViewModel = hiltViewModel()
 ) {
     val logs by viewModel.logs.collectAsState()
