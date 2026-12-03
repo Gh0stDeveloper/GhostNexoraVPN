@@ -73,7 +73,6 @@ fun PayloadGeneratorSheet(
     val generated = remember(method, injection, bugHost, http11, headers, userAgent) {
         PayloadGenerator.generate(PayloadSpec(method, injection, bugHost, http11, headers, userAgent))
     }
-    val preview = remember(generated) { PayloadEngine.toVisiblePreview(generated) }
     val valid = remember(generated) { PayloadEngine.validate(generated).isValid }
 
     ModalBottomSheet(
@@ -163,17 +162,6 @@ fun PayloadGeneratorSheet(
                     singleLine = false
                 )
             }
-
-            FieldCaption(stringResource(R.string.payload_editor_preview))
-            Text(
-                preview,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceDim, RoundedCornerShape(12.dp))
-                    .padding(12.dp),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = TextSecondary
-            )
 
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {

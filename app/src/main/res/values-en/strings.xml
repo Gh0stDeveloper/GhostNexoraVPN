@@ -1566,4 +1566,7 @@
     <string name="toast_connected">Connected</string>
     <string name="toast_connection_error">Connection error</string>
     <string name="toast_auth_expired">Username and password expired</string>
+
+    <!-- Notificación -->
+    <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
 </resources>

@@ -313,7 +313,7 @@ private fun DrawerHeader(onClose: () -> Unit) {
                     .background(OnPrimaryContainer.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Shield, null, tint = OnPrimaryContainer, modifier = Modifier.size(30.dp))
+                Icon(androidx.compose.ui.res.painterResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo), null, tint = OnPrimaryContainer, modifier = Modifier.size(30.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

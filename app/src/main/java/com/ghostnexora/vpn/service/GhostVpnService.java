@@ -837,16 +837,22 @@ public final class GhostVpnService extends VpnService {
             sessionReceivedBytes += received;
             sessionSentBytes += sent;
             boolean alive = tunnelManager.isAlive(tunnelRuntime);
+            long downBps = alive ? received : 0L;
+            long upBps = alive ? sent : 0L;
             publishTraffic(new VpnTrafficStats(
                     sessionReceivedBytes,
                     sessionSentBytes,
-                    alive ? received : 0L,
-                    alive ? sent : 0L,
+                    downBps,
+                    upBps,
                     reconnectCount,
                     verifiedLatencyMs,
                     physicalNetworkType,
                     profile.getConnectionModeLabel()
             ));
+            // Keep the ongoing notification showing a near real-time speed.
+            if (alive && VpnRuntimeStateStore.currentConnectionState() instanceof VpnConnectionState.Connected) {
+                VpnNotificationHelper.updateSpeed(this, connectedState(profile), downBps, upBps);
+            }
         }, 1L, 1L, TimeUnit.SECONDS);
     }
 

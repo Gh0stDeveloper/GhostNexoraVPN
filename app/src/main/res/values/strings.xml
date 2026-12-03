@@ -1590,4 +1590,7 @@
     <string name="toast_connected">Conectado</string>
     <string name="toast_connection_error">Error de conexión</string>
     <string name="toast_auth_expired">Usuario y contraseña expirados</string>
+
+    <!-- Notificación -->
+    <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
 </resources>

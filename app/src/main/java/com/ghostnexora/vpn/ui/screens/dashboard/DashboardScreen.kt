@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -182,7 +181,7 @@ fun DashboardScreen(
         topBar = {
             ScreenHeader(
                 title = stringResource(R.string.app_name),
-                icon = Icons.Filled.Shield,
+                icon = androidx.compose.ui.res.vectorResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo),
                 chip = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}",
                 iconContainer = PrimaryContainer,
                 iconTint = OnPrimaryContainer,
