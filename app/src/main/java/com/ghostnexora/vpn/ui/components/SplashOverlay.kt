@@ -3,6 +3,7 @@ package com.ghostnexora.vpn.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,18 +38,21 @@ import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.BrandCyan
 import com.ghostnexora.vpn.ui.theme.DecorativeBackground
-import com.ghostnexora.vpn.ui.theme.OnPrimaryContainer
-import com.ghostnexora.vpn.ui.theme.PrimaryContainer
 import com.ghostnexora.vpn.ui.theme.SurfaceDim
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
 import com.ghostnexora.vpn.ui.theme.TextTertiary
 import com.ghostnexora.vpn.ui.theme.UiPreferences
+import com.ghostnexora.vpn.util.AppIconManager
 
-/** Branded loading screen shown briefly when the app starts. */
+/** Branded loading screen shown briefly when the app starts, built around the real app icon. */
 @Composable
 fun SplashOverlay() {
-    val logo = remember { Animatable(if (UiPreferences.animations) 0.6f else 1f) }
+    val context = LocalContext.current
+    // Show the launcher icon the user actually has enabled, so the splash matches the home screen.
+    val appIcon = remember { AppIconManager.current(context) }
+
+    val logo = remember { Animatable(if (UiPreferences.animations) 0.7f else 1f) }
     val content = remember { Animatable(if (UiPreferences.animations) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (UiPreferences.animations) {
@@ -63,18 +69,18 @@ fun SplashOverlay() {
         DecorativeBackground()
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Box(
+            Image(
+                painter = painterResource(appIcon.preview),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .scale(logo.value)
                     .size(112.dp)
-                    .clip(RoundedCornerShape(34.dp))
-                    .background(Brush.linearGradient(listOf(PrimaryContainer, BrandCyan))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(androidx.compose.ui.res.painterResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo), contentDescription = null, tint = OnPrimaryContainer, modifier = Modifier.size(60.dp))
-            }
+                    .shadow(22.dp, RoundedCornerShape(30.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+                    .clip(RoundedCornerShape(30.dp))
+            )
             Column(
                 modifier = Modifier.alpha(content.value),
                 horizontalAlignment = Alignment.CenterHorizontally,

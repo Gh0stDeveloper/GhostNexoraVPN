@@ -132,7 +132,6 @@ import java.util.Locale
 fun DashboardScreen(
     lifecycleOwner: LifecycleOwner,
     onNavigateToProfiles: () -> Unit,
-    onOpenMenu: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -187,14 +186,7 @@ fun DashboardScreen(
                 iconPainter = androidx.compose.ui.res.painterResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo),
                 chip = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}",
                 iconContainer = PrimaryContainer,
-                iconTint = OnPrimaryContainer,
-                actions = {
-                    HeaderAction(
-                        icon = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.nav_open),
-                        onClick = onOpenMenu
-                    )
-                }
+                iconTint = OnPrimaryContainer
             )
         }
     ) { padding ->

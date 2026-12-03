@@ -8,25 +8,16 @@ import org.junit.Test
 class ScreenTest {
 
     @Test
-    fun `drawer screens are computed after dashboard initialization`() {
+    fun `bottom bar screens are computed after dashboard initialization`() {
         // Match application launch order: NavHost reads Dashboard before the
-        // navigation drawer asks for its complete model.
+        // bottom bar asks for its complete model.
         assertEquals("dashboard", Screen.Dashboard.route)
 
-        val firstRead = Screen.drawerItems
-        val secondRead = Screen.drawerItems
+        val firstRead = Screen.bottomItems
+        val secondRead = Screen.bottomItems
 
         assertEquals(
-            listOf(
-                "dashboard",
-                "profiles",
-                "create_profile",
-                "app_routing",
-                "import",
-                "export",
-                "logs",
-                "settings"
-            ),
+            listOf("dashboard", "profiles", "logs", "settings"),
             firstRead.map(Screen::route)
         )
         assertTrue(firstRead.all { it.route.isNotBlank() })

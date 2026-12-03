@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed-icon silhouette (Android 13+): the "NT" monogram, system-tinted. -->
+<!-- Adaptive icon monochrome layer: the "NT" monogram (themed-icon tint applied by the system). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,5 +7,5 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M22,34 h9 v40 h-9 z M41,34 h9 v40 h-9 z M22,34 L31,34 L50,74 L41,74 Z M54,34 h32 v9 h-32 z M65.5,34 h9 v40 h-9 z" />
+        android:pathData="M29,33 h10 v44 h-10 z M48,33 h10 v44 h-10 z M29,33 L39,33 L58,77 L48,77 Z M59,33 h24 v10 h-24 z M66,33 h10 v44 h-10 z" />
 </vector>

@@ -369,6 +369,10 @@
     <string name="settings_installed_version">Versión instalada</string>
     <string name="settings_updates_note">Las comprobaciones automáticas están limitadas y se recuerdan las versiones descartadas. La comprobación manual siempre consulta GitHub.</string>
     <string name="settings_check_updates">Buscar actualizaciones</string>
+    <string name="settings_section_tools">Herramientas</string>
+    <string name="settings_apps_desc">Elige qué aplicaciones pasan por la VPN</string>
+    <string name="settings_about_desc">Versión %1$s · Ghost Developer</string>
+    <string name="about_developer_role">Desarrollo y mantenimiento</string>
     <string name="settings_section_about">Acerca de</string>
     <string name="settings_version">Versión</string>
     <string name="settings_developed_by">Desarrollado por</string>
@@ -422,6 +426,7 @@
     <string name="profiles_more_actions">Más acciones</string>
     <string name="profiles_duplicate">Duplicar</string>
     <string name="profiles_export_single">Exportar configuración individual</string>
+    <string name="profiles_export_all">Exportar todos</string>
     <string name="profiles_view_note">Ver nota del creador</string>
     <string name="profiles_badge_active">ACTIVO</string>
     <string name="profiles_badge_locked">BLOQUEADO</string>

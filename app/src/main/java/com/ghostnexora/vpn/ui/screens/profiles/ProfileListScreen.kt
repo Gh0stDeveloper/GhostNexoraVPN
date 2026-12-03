@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import com.ghostnexora.vpn.ui.theme.BrandCyan
 import com.ghostnexora.vpn.ui.theme.HeaderAction
 import androidx.compose.material.icons.filled.Menu
@@ -131,8 +132,8 @@ import java.io.File
 
 @Composable
 fun ProfileListScreen(
-    onOpenMenu: () -> Unit = {},
     onImport: () -> Unit = {},
+    onExportAll: () -> Unit = {},
     onCreateNew: () -> Unit,
     onEditProfile: (String) -> Unit,
     viewModel: ProfileListViewModel = hiltViewModel()
@@ -241,9 +242,9 @@ fun ProfileListScreen(
                         tint = TextPrimary
                     )
                     HeaderAction(
-                        icon = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.nav_open),
-                        onClick = onOpenMenu,
+                        icon = Icons.Outlined.FileUpload,
+                        contentDescription = stringResource(R.string.profiles_export_all),
+                        onClick = onExportAll,
                         container = SurfaceVariant,
                         tint = TextPrimary
                     )
