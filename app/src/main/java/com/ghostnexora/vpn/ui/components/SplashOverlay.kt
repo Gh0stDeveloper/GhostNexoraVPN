@@ -37,6 +37,7 @@ import com.ghostnexora.vpn.BuildConfig
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.ui.theme.BackgroundDark
 import com.ghostnexora.vpn.ui.theme.BrandCyan
+import com.ghostnexora.vpn.ui.theme.DecorativeBackground
 import com.ghostnexora.vpn.ui.theme.SurfaceDim
 import com.ghostnexora.vpn.ui.theme.TextPrimary
 import com.ghostnexora.vpn.ui.theme.TextSecondary
