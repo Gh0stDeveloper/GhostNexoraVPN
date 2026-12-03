@@ -187,7 +187,8 @@ private fun GhostNexoraApp() {
         // Branded splash, shown once per launch (not after rotation).
         var showSplash by rememberSaveable { mutableStateOf(true) }
         LaunchedEffect(Unit) {
-            kotlinx.coroutines.delay(1_100)
+            // Keep the branded loading screen visible for roughly three seconds.
+            kotlinx.coroutines.delay(2_800)
             showSplash = false
         }
         androidx.compose.animation.AnimatedVisibility(
