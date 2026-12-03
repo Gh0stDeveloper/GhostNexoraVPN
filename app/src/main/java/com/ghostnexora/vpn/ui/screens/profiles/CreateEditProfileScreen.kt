@@ -74,6 +74,7 @@ import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.DnsTransport
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
 import com.ghostnexora.vpn.data.model.XrayChoices
 import com.ghostnexora.vpn.data.model.XrayProtocol
@@ -418,13 +419,43 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
         }
 
         if (mode == ConnectionMode.SHADOWSOCKS) {
+            val ss = state.shadowsocks
             DropdownField(
                 label = stringResource(R.string.shadowsocks_cipher),
                 options = ShadowsocksCipher.entries,
-                selected = ShadowsocksCipher.fromId(state.payload) ?: ShadowsocksCipher.AES_256_GCM,
+                selected = ss.cipher,
                 display = { it.id },
-                onSelect = { viewModel.onPayloadChange(it.id) }
+                onSelect = { cipher -> viewModel.updateShadowsocks { it.copy(cipher = cipher) } }
             )
+            DropdownField(
+                label = stringResource(R.string.shadowsocks_plugin),
+                options = ShadowsocksPlugin.entries,
+                selected = ss.plugin,
+                display = { it.label },
+                onSelect = { plugin -> viewModel.updateShadowsocks { it.copy(plugin = plugin) } }
+            )
+            if (ss.plugin != ShadowsocksPlugin.NONE) {
+                FieldCaption(stringResource(R.string.shadowsocks_plugin_hint))
+                FormField(
+                    value = ss.host,
+                    onValueChange = { v -> viewModel.updateShadowsocks { it.copy(host = v.trim()) } },
+                    label = stringResource(R.string.shadowsocks_plugin_host),
+                    helper = stringResource(R.string.shadowsocks_plugin_host_hint)
+                )
+                FormField(
+                    value = ss.path,
+                    onValueChange = { v -> viewModel.updateShadowsocks { it.copy(path = v.trim()) } },
+                    label = stringResource(R.string.shadowsocks_plugin_path)
+                )
+                if (ss.plugin.supportsTls) {
+                    SwitchRow(
+                        title = stringResource(R.string.shadowsocks_plugin_tls),
+                        subtitle = stringResource(R.string.shadowsocks_plugin_tls_hint),
+                        checked = ss.tls,
+                        onCheckedChange = { checked -> viewModel.updateShadowsocks { it.copy(tls = checked) } }
+                    )
+                }
+            }
         }
 
         if (mode != ConnectionMode.V2RAY) {
@@ -474,6 +505,46 @@ private fun XraySection(state: CreateEditUiState, viewModel: CreateEditViewModel
         subtitle = stringResource(R.string.editor_section_transport_hint),
         icon = Icons.Outlined.SettingsEthernet
     ) {
+        FieldCaption(stringResource(R.string.editor_caption_preset))
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            OutlinedButton(
+                onClick = {
+                    viewModel.updateXray {
+                        it.copy(
+                            transport = XrayTransport.WS,
+                            security = XraySecurity.TLS,
+                            path = it.path.ifBlank { "/" },
+                            flow = ""
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.editor_preset_cdn)) }
+            OutlinedButton(
+                onClick = {
+                    viewModel.updateXray {
+                        it.copy(
+                            transport = XrayTransport.TCP,
+                            security = XraySecurity.REALITY,
+                            flow = if (!trojan && it.protocol == XrayProtocol.VLESS) XrayChoices.FLOW_VISION else ""
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.editor_preset_reality)) }
+            OutlinedButton(
+                onClick = {
+                    viewModel.updateXray {
+                        it.copy(transport = XrayTransport.TCP, security = XraySecurity.TLS, tcpHttpHeader = false)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.editor_preset_direct)) }
+        }
+        if (options.transport.usesHostAndPath && options.security == XraySecurity.TLS) {
+            InfoBanner(stringResource(R.string.editor_cdn_hint))
+        }
+
         if (!trojan) {
             FieldCaption(stringResource(R.string.editor_caption_protocol))
             SegmentedSelector(

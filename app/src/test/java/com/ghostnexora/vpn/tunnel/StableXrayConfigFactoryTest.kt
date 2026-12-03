@@ -187,4 +187,62 @@ class StableXrayConfigFactoryTest {
         assertEquals("443,8443-8445", udpHop.getString("ports"))
         assertEquals("30", udpHop.getString("interval"))
     }
+
+    @Test
+    fun shadowsocksWithoutPluginHasNoStreamSettings() {
+        val profile = VpnProfile(
+            name = "SS plain",
+            host = "ss.example.com",
+            port = 8388,
+            password = "secret",
+            connectionMode = ConnectionMode.SHADOWSOCKS.id,
+            payload = "aes-256-gcm"
+        )
+        val proxy = JSONObject(StableXrayConfigFactory.build(profile))
+            .getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("shadowsocks", proxy.getString("protocol"))
+        assertEquals("aes-256-gcm", proxy.getJSONObject("settings").getString("method"))
+        assertFalse(proxy.has("streamSettings"))
+    }
+
+    @Test
+    fun shadowsocksV2rayPluginUsesWebSocketAndTls() {
+        val profile = VpnProfile(
+            name = "SS v2ray-plugin",
+            host = "ss.example.com",
+            port = 8388,
+            password = "secret",
+            connectionMode = ConnectionMode.SHADOWSOCKS.id,
+            payload = "method=chacha20-ietf-poly1305|plugin=v2ray|host=cdn.example.com|path=/ss|tls=1"
+        )
+        val proxy = JSONObject(StableXrayConfigFactory.build(profile))
+            .getJSONArray("outbounds").getJSONObject(0)
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("cdn.example.com", stream.getJSONObject("wsSettings").getString("host"))
+        assertEquals("/ss", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("tls", stream.getString("security"))
+        assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun shadowsocksObfsPluginUsesHttpHeaderOverTcp() {
+        val profile = VpnProfile(
+            name = "SS obfs",
+            host = "ss.example.com",
+            port = 8388,
+            password = "secret",
+            connectionMode = ConnectionMode.SHADOWSOCKS.id,
+            payload = "method=aes-128-gcm|plugin=obfs-http|host=www.example.com|path=/"
+        )
+        val proxy = JSONObject(StableXrayConfigFactory.build(profile))
+            .getJSONArray("outbounds").getJSONObject(0)
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("tcp", stream.getString("network"))
+        val header = stream.getJSONObject("tcpSettings").getJSONObject("header")
+        assertEquals("http", header.getString("type"))
+        val host = header.getJSONObject("request").getJSONObject("headers")
+            .getJSONArray("Host").getString(0)
+        assertEquals("www.example.com", host)
+    }
 }

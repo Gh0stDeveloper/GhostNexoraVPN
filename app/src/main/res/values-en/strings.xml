@@ -183,6 +183,13 @@
     <string name="network_other">Active network</string>
     <string name="shadowsocks_cipher">Shadowsocks cipher</string>
     <string name="shadowsocks_password">Shadowsocks password</string>
+    <string name="shadowsocks_plugin">Transport plugin</string>
+    <string name="shadowsocks_plugin_hint">The plugin must match the server configuration. cloak is not supported.</string>
+    <string name="shadowsocks_plugin_host">Plugin host / SNI</string>
+    <string name="shadowsocks_plugin_host_hint">Left empty, the server host is used.</string>
+    <string name="shadowsocks_plugin_path">Path</string>
+    <string name="shadowsocks_plugin_tls">Protect with TLS</string>
+    <string name="shadowsocks_plugin_tls_hint">Equivalent to v2ray-plugin with tls.</string>
     <string name="tls_proxy_username">Proxy username (optional)</string>
     <string name="tls_proxy_password">Proxy password (optional)</string>
 
@@ -219,6 +226,11 @@
     <string name="editor_section_transport_hint">Must match the server inbound exactly.</string>
     <string name="editor_caption_protocol">Xray protocol</string>
     <string name="editor_caption_transport">Transport network</string>
+    <string name="editor_caption_preset">Quick preset</string>
+    <string name="editor_preset_cdn">CDN</string>
+    <string name="editor_preset_reality">REALITY</string>
+    <string name="editor_preset_direct">Direct</string>
+    <string name="editor_cdn_hint">CDN mode (Cloudflare/GCP): set Host and SNI to the CDN domain and point that domain at your server.</string>
     <string name="editor_ws_host">Host (HTTP header)</string>
     <string name="editor_ws_host_hint">Leave empty to use the SNI or the server.</string>
     <string name="editor_path">Path</string>

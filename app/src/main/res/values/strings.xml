@@ -206,6 +206,13 @@
     <string name="network_other">Red activa</string>
     <string name="shadowsocks_cipher">Cifrado Shadowsocks</string>
     <string name="shadowsocks_password">Contraseña Shadowsocks</string>
+    <string name="shadowsocks_plugin">Plugin de transporte</string>
+    <string name="shadowsocks_plugin_hint">El plugin debe coincidir con la configuración del servidor. cloak no es compatible.</string>
+    <string name="shadowsocks_plugin_host">Host / SNI del plugin</string>
+    <string name="shadowsocks_plugin_host_hint">Si se deja vacío se usa el host del servidor.</string>
+    <string name="shadowsocks_plugin_path">Ruta</string>
+    <string name="shadowsocks_plugin_tls">Proteger con TLS</string>
+    <string name="shadowsocks_plugin_tls_hint">Equivale a v2ray-plugin con tls.</string>
     <string name="tls_proxy_username">Usuario del proxy (opcional)</string>
     <string name="tls_proxy_password">Contraseña del proxy (opcional)</string>
 
@@ -242,6 +249,11 @@
     <string name="editor_section_transport_hint">Debe coincidir exactamente con el inbound del servidor.</string>
     <string name="editor_caption_protocol">Protocolo Xray</string>
     <string name="editor_caption_transport">Red de transporte</string>
+    <string name="editor_caption_preset">Ajuste rápido</string>
+    <string name="editor_preset_cdn">CDN</string>
+    <string name="editor_preset_reality">REALITY</string>
+    <string name="editor_preset_direct">Directo</string>
+    <string name="editor_cdn_hint">Modo CDN (Cloudflare/GCP): pon en Host y SNI el dominio del CDN y dirige ese dominio a tu servidor.</string>
     <string name="editor_ws_host">Host (cabecera HTTP)</string>
     <string name="editor_ws_host_hint">Déjalo vacío para usar el SNI o el servidor.</string>
     <string name="editor_path">Ruta</string>
