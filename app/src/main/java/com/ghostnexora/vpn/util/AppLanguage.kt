@@ -19,7 +19,17 @@ object AppLanguage {
     enum class Option(val tag: String, @StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
         SYSTEM("", R.string.language_system, R.string.language_system_desc),
         SPANISH("es", R.string.language_spanish, R.string.language_spanish_desc),
-        ENGLISH("en", R.string.language_english, R.string.language_english_desc);
+        ENGLISH("en", R.string.language_english, R.string.language_english_desc),
+        PORTUGUESE("pt", R.string.language_portuguese, R.string.language_portuguese_desc),
+        FRENCH("fr", R.string.language_french, R.string.language_french_desc),
+        RUSSIAN("ru", R.string.language_russian, R.string.language_russian_desc),
+        CHINESE("zh", R.string.language_chinese, R.string.language_chinese_desc),
+        ARABIC("ar", R.string.language_arabic, R.string.language_arabic_desc),
+        HINDI("hi", R.string.language_hindi, R.string.language_hindi_desc),
+        INDONESIAN("in", R.string.language_indonesian, R.string.language_indonesian_desc),
+        VIETNAMESE("vi", R.string.language_vietnamese, R.string.language_vietnamese_desc),
+        BENGALI("bn", R.string.language_bengali, R.string.language_bengali_desc),
+        THAI("th", R.string.language_thai, R.string.language_thai_desc);
 
         companion object {
             fun fromTag(tag: String?): Option =
