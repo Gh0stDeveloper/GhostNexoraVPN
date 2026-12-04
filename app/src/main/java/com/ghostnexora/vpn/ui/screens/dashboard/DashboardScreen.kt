@@ -183,10 +183,8 @@ fun DashboardScreen(
             ScreenHeader(
                 title = stringResource(R.string.app_name),
                 icon = Icons.Filled.Shield,
-                iconPainter = androidx.compose.ui.res.painterResource(com.ghostnexora.vpn.R.drawable.ic_nexora_logo),
                 chip = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}",
-                iconContainer = PrimaryContainer,
-                iconTint = OnPrimaryContainer
+                showLeadingIcon = false
             )
         }
     ) { padding ->

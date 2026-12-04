@@ -330,6 +330,9 @@
     <string name="settings_section_permissions">Permissions and special access</string>
     <string name="settings_notifications_desc">Required for the persistent VPN status on Android 13+</string>
     <string name="settings_battery_desc">Helps Android keep an active VPN service alive</string>
+    <string name="settings_battery_dialog_title">Turn off battery optimization</string>
+    <string name="settings_battery_dialog_message">So the connection is not dropped, it is recommended to remove the app\'s battery usage restriction. That way Android will not close the VPN service in the background.\n\nOn the next screen, select the app and choose “Don\'t optimize” or “Unrestricted”.</string>
+    <string name="settings_battery_dialog_confirm">Open settings</string>
     <string name="settings_overlay">Display over other apps</string>
     <string name="settings_overlay_desc">Optional access used only by the floating connection control</string>
     <string name="settings_install_updates">Install app updates</string>
@@ -509,6 +512,11 @@
     <string name="about_contact_title">Developer and contact</string>
     <string name="about_email">Email</string>
     <string name="about_technology_title">Technology</string>
+    <string name="about_studio_title">Ghost Nexora Studio</string>
+    <string name="about_studio_subtitle">Other apps from the studio</string>
+    <string name="about_studio_player">Nexora Player</string>
+    <string name="about_studio_decode">SP-DECODE</string>
+    <string name="about_studio_soon">Coming soon on Google Play</string>
     <string name="about_tagline">Verified, encrypted Android tunneling</string>
     <string name="about_version">Version %1$s · build %2$d</string>
 
@@ -1149,6 +1157,11 @@
     <string name="svc_no_outbound_answer">no answer from the outbound</string>
     <string name="svc_no_data_path">The VPN interface was created, but the data path gave no real answer: %1$s</string>
     <string name="svc_data_path_silent">The data path did not respond</string>
+    <string name="svc_no_internet_title">No Internet connection</string>
+    <string name="svc_no_internet_fix">Make sure mobile data or Wi-Fi is on and airplane mode is off, then connect again.</string>
+    <string name="svc_connection_error_title">Connection error</string>
+    <string name="svc_connection_error_fix">The data path to the server could not be established. Check your network and the profile details, then retry.</string>
+    <string name="svc_kill_switch_blocked">Kill Switch keeps traffic blocked</string>
     <string name="svc_health_transport">The transport stopped responding [HEALTH-TRANSPORT]</string>
     <string name="svc_transport_failure">Transport failure detected</string>
     <string name="svc_health_vpn">Android no longer registers the VPN interface [HEALTH-VPN]</string>

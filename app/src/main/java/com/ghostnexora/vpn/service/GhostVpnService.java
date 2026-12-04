@@ -548,18 +548,23 @@ public final class GhostVpnService extends VpnService {
         cancelDataPlaneVerification();
         cancelTask(healthTask);
         cancelTask(statsTask);
-        String exhausted = "Reconnect attempts exhausted (" + maxAttempts + ") [RECONNECT-408]";
+        boolean noPhysicalNetwork = findUsablePhysicalNetwork(null) == null;
+        String userMessage = noPhysicalNetwork
+                ? AppText.get(R.string.svc_no_internet_title) + " · " + AppText.get(R.string.svc_no_internet_fix)
+                : AppText.get(R.string.svc_connection_error_title) + " · " + AppText.get(R.string.svc_connection_error_fix);
+        String logMessage = userMessage + " [RECONNECT-408] (" + maxAttempts + ")";
         if (killSwitch) {
-            VpnConnectionState.Error state = new VpnConnectionState.Error(exhausted, profile.getName());
+            VpnConnectionState.Error state = new VpnConnectionState.Error(userMessage, profile.getName());
             publishState(state);
             VpnNotificationHelper.update(this, state);
-            log(LogLevel.ERROR, exhausted + " · Kill Switch keeps traffic blocked", profile.getId(), "NETWORK");
+            log(LogLevel.ERROR, logMessage + " · " + AppText.get(R.string.svc_kill_switch_blocked), profile.getId(), "NETWORK");
         } else {
             cleanupTunnel();
             activeProfile = null;
             sessionConnectedSince = 0L;
             publishTraffic(emptyTraffic());
-            publishState(new VpnConnectionState.Error(exhausted, profile.getName()));
+            publishState(new VpnConnectionState.Error(userMessage, profile.getName()));
+            log(LogLevel.ERROR, logMessage, profile.getId(), "NETWORK");
             stopAfterCommand();
         }
     }
@@ -708,16 +713,24 @@ public final class GhostVpnService extends VpnService {
             return;
         }
         String detail = safeMessage(error, AppText.get(R.string.svc_no_outbound_answer));
-        String message = AppText.get(R.string.svc_no_data_path, detail) + " [ROUTE-DATA-204]";
+        // When the physical network has gone away (airplane mode, mobile data or
+        // Wi-Fi turned off) the raw transport error is meaningless to the user.
+        // Report the real cause in plain language and keep the diagnostic code
+        // only in the technical log line.
+        boolean noPhysicalNetwork = findUsablePhysicalNetwork(null) == null;
+        String userMessage = noPhysicalNetwork
+                ? AppText.get(R.string.svc_no_internet_title) + " · " + AppText.get(R.string.svc_no_internet_fix)
+                : AppText.get(R.string.svc_connection_error_title) + " · " + AppText.get(R.string.svc_connection_error_fix);
+        String logMessage = userMessage + " [ROUTE-DATA-204] (" + detail + ")";
 
         if (!afterReconnect) {
             VpnConnectionState.Error state = new VpnConnectionState.Error(
-                    message + " [" + profile.getConnectionModeLabel() + "]",
+                    userMessage,
                     profile.getName()
             );
             publishState(state);
             VpnNotificationHelper.update(this, state);
-            log(LogLevel.ERROR, message, profile.getId(), "VPN");
+            log(LogLevel.ERROR, logMessage, profile.getId(), "VPN");
             cleanupTunnel();
             activeProfile = null;
             stopAfterCommand();

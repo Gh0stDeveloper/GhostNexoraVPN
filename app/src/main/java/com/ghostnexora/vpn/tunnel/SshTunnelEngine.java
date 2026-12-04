@@ -52,6 +52,12 @@ import kotlin.jvm.functions.Function1;
 /** Java SSH engine for direct, TLS/SNI, payload and upstream-proxy VPN modes. */
 public final class SshTunnelEngine {
     private static final int MAX_SERVER_MESSAGE_CHARS = 8 * 1024;
+    /**
+     * Forwarding buffer for the SOCKS bridge. 32 KiB matches the SSH channel
+     * packet size, so a single read fills a packet with no artificial
+     * throughput cap; a smaller buffer forces extra round-trips per byte.
+     */
+    private static final int SOCKS_FORWARD_BUFFER = 32 * 1024;
     private static final Pattern ANSI_SGR =
             Pattern.compile("\\u001B\\[([0-9;]*)m");
     private static final Pattern ANSI_CSI =
@@ -789,7 +795,7 @@ final class SshSocksServer implements Closeable {
 
             executor.execute(() -> {
                 try {
-                    SshIoBridge.copyClientToSshAndHalfClose(input, remoteOutput, 8192, () -> {
+                    SshIoBridge.copyClientToSshAndHalfClose(input, remoteOutput, SOCKS_FORWARD_BUFFER, () -> {
                         if (firstForwardedChannelReported.compareAndSet(false, true)) {
                             status("[SOCKS] " + AppText.get(R.string.ssh_38));
                         }
@@ -799,7 +805,7 @@ final class SshSocksServer implements Closeable {
                 }
             });
 
-            SshIoBridge.copyFromSshChannel(remoteInput, output, 8192, () -> {
+            SshIoBridge.copyFromSshChannel(remoteInput, output, SOCKS_FORWARD_BUFFER, () -> {
                 if (firstDownlinkReported.compareAndSet(false, true)) {
                     status("[SOCKS] " + AppText.get(R.string.ssh_39));
                 }

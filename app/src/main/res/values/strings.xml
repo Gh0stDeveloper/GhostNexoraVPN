@@ -353,6 +353,9 @@
     <string name="settings_section_permissions">Permisos y accesos especiales</string>
     <string name="settings_notifications_desc">Necesario para el estado persistente de la VPN en Android 13+</string>
     <string name="settings_battery_desc">Ayuda a que Android mantenga activo el servicio VPN</string>
+    <string name="settings_battery_dialog_title">Desactivar optimización de batería</string>
+    <string name="settings_battery_dialog_message">Para que la conexión no se corte, se recomienda quitar la restricción de consumo de batería de la aplicación. Así Android no cerrará el servicio VPN en segundo plano.\n\nEn la siguiente pantalla, selecciona la aplicación y elige «No optimizar» o «Sin restricciones».</string>
+    <string name="settings_battery_dialog_confirm">Abrir ajustes</string>
     <string name="settings_overlay">Mostrar sobre otras apps</string>
     <string name="settings_overlay_desc">Acceso opcional usado solo por el control flotante de conexión</string>
     <string name="settings_install_updates">Instalar actualizaciones</string>
@@ -532,6 +535,11 @@
     <string name="about_contact_title">Desarrollador y contacto</string>
     <string name="about_email">Correo</string>
     <string name="about_technology_title">Tecnología</string>
+    <string name="about_studio_title">Ghost Nexora Studio</string>
+    <string name="about_studio_subtitle">Otras aplicaciones del estudio</string>
+    <string name="about_studio_player">Nexora Player</string>
+    <string name="about_studio_decode">SP-DECODE</string>
+    <string name="about_studio_soon">Próximamente en Google Play</string>
     <string name="about_tagline">Túneles Android cifrados y verificados</string>
     <string name="about_version">Versión %1$s · build %2$d</string>
 
@@ -1173,6 +1181,11 @@
     <string name="svc_no_outbound_answer">sin respuesta del outbound</string>
     <string name="svc_no_data_path">La interfaz VPN se creó, pero la ruta de datos no entregó una respuesta real: %1$s</string>
     <string name="svc_data_path_silent">La ruta de datos no respondió</string>
+    <string name="svc_no_internet_title">Sin conexión a Internet</string>
+    <string name="svc_no_internet_fix">Comprueba que los datos móviles o el Wi-Fi estén activos y que el modo avión esté desactivado, luego vuelve a conectar.</string>
+    <string name="svc_connection_error_title">Error de conexión</string>
+    <string name="svc_connection_error_fix">No se pudo establecer la ruta de datos con el servidor. Verifica tu red y los datos del perfil, luego reintenta.</string>
+    <string name="svc_kill_switch_blocked">El Kill Switch mantiene el tráfico bloqueado</string>
     <string name="svc_health_transport">El transporte dejó de responder [HEALTH-TRANSPORT]</string>
     <string name="svc_transport_failure">Fallo detectado en el transporte</string>
     <string name="svc_health_vpn">Android dejó de registrar la interfaz VPN [HEALTH-VPN]</string>

@@ -71,6 +71,7 @@ fun ScreenHeader(
     iconContainer: Color = SecondaryContainer,
     iconTint: Color = OnSecondaryContainer,
     iconPainter: androidx.compose.ui.graphics.painter.Painter? = null,
+    showLeadingIcon: Boolean = true,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -90,7 +91,7 @@ fun ScreenHeader(
                 )
             }
             Box(Modifier.size(Dimens.SpaceXS))
-        } else {
+        } else if (showLeadingIcon) {
             Box(
                 modifier = Modifier
                     .size(52.dp)

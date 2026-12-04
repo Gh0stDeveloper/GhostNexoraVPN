@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder tile for "SP-DECODE" in the Ghost Nexora Studio section.
+     Replace with the real app icon (PNG/WEBP or vector) when available. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF1B1E23"
+        android:pathData="M0,0 h108 v108 h-108 z" />
+    <!-- "</>" glyph -->
+    <path
+        android:fillColor="#FFE4BAE8"
+        android:pathData="M42,34 L48,38 L33,54 L48,70 L42,74 L23,54 Z" />
+    <path
+        android:fillColor="#FFE4BAE8"
+        android:pathData="M66,34 L60,38 L75,54 L60,70 L66,74 L85,54 Z" />
+</vector>
