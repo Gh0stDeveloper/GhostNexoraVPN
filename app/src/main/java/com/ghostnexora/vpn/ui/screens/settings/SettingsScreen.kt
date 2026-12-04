@@ -76,6 +76,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Security
@@ -156,6 +157,7 @@ fun SettingsScreen(
     var showDnsMode by remember { mutableStateOf(false) }
     var showCustomDns by remember { mutableStateOf(false) }
     var showReconnectLimit by remember { mutableStateOf(false) }
+    var showBatteryDialog by remember { mutableStateOf(false) }
     var showIconPicker by remember { mutableStateOf(false) }
     var currentIcon by remember { mutableStateOf(AppIconManager.current(context)) }
     var customDnsPrimary by remember { mutableStateOf(state.networkPreferences.customDnsPrimary) }
@@ -384,7 +386,11 @@ fun SettingsScreen(
                     description = stringResource(R.string.settings_battery_desc),
                     granted = state.permissionStatus.battery,
                     onClick = {
-                        batteryLauncher.launch(PermissionHelper.batteryOptimizationIntent(context))
+                        if (state.permissionStatus.battery) {
+                            batteryLauncher.launch(PermissionHelper.batteryOptimizationIntent(context))
+                        } else {
+                            showBatteryDialog = true
+                        }
                     }
                 )
                 PermissionAccessRow(
@@ -461,6 +467,22 @@ fun SettingsScreen(
                 }) { Text("2000") }
             },
             dismissButton = { TextButton(onClick = { showLogsLimit = false }) { Text(stringResource(R.string.settings_close)) } }
+        )
+    }
+
+    if (showBatteryDialog) {
+        AlertDialog(
+            onDismissRequest = { showBatteryDialog = false },
+            icon = { Icon(Icons.Filled.BatteryAlert, null) },
+            title = { Text(stringResource(R.string.settings_battery_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_battery_dialog_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showBatteryDialog = false
+                    batteryLauncher.launch(PermissionHelper.batteryOptimizationIntent(context))
+                }) { Text(stringResource(R.string.settings_battery_dialog_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { showBatteryDialog = false }) { Text(stringResource(R.string.settings_cancel)) } }
         )
     }
 

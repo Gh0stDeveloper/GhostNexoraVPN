@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.TextStyle
@@ -264,12 +266,12 @@ private fun FloatingBubbleContent(
 
     Column(
         horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         AnimatedVisibility(
             visible = expanded,
-            enter   = fadeIn() + slideInHorizontally { it },
-            exit    = fadeOut() + slideOutHorizontally { it }
+            enter   = fadeIn() + slideInHorizontally { it / 2 } + expandVertically(),
+            exit    = fadeOut() + slideOutHorizontally { it / 2 } + shrinkVertically()
         ) {
             FloatingPanel(
                 vpnState     = vpnState,
@@ -277,50 +279,36 @@ private fun FloatingBubbleContent(
                 stateColor   = color,
                 onConnect    = onConnect,
                 onDisconnect = onDisconnect,
-                onOpen       = onOpen
+                onOpen       = onOpen,
+                onClose      = onClose
             )
         }
 
+        // Collapsed handle: a clean tonal circle with a soft ring in the
+        // current state colour. No neon glow; it reads as a Material 3 chip.
         Box(
             modifier = Modifier
                 .size(Dimens.BubbleSize)
+                .shadow(10.dp, CircleShape, clip = false)
                 .clip(CircleShape)
-                .background(SurfaceDark)
-                .border(2.dp, color, CircleShape)
-                .neonGlow(color, radius = 8.dp, alpha = 0.4f)
+                .background(SurfaceElevated)
+                .border(3.dp, color.copy(alpha = 0.85f), CircleShape)
                 .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = when (vpnState) {
-                    is VpnConnectionState.Connected  -> Icons.Filled.Lock
-                    is VpnConnectionState.Connecting -> Icons.Filled.Sync
+                    is VpnConnectionState.Connected  -> Icons.Filled.Shield
+                    is VpnConnectionState.Connecting,
+                    is VpnConnectionState.Reconnecting,
+                    is VpnConnectionState.Disconnecting -> Icons.Filled.Sync
                     is VpnConnectionState.Error      -> Icons.Filled.ErrorOutline
-                    else                             -> Icons.Filled.LockOpen
+                    else                             -> Icons.Outlined.Shield
                 },
                 contentDescription = null,
                 tint     = color,
                 modifier = Modifier.size(Dimens.BubbleIconSize)
             )
-        }
-
-        if (expanded) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(NeonRed.copy(0.15f))
-                    .border(1.dp, NeonRed.copy(0.5f), CircleShape)
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.btn_close),
-                    tint = NeonRed,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
         }
     }
 }
@@ -332,57 +320,98 @@ private fun FloatingPanel(
     stateColor: Color,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onClose: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .width(Dimens.FloatingPanelWidth)
+            .shadow(16.dp, BubbleShape, clip = false)
             .clip(BubbleShape)
-            .background(SurfaceDark)
-            .border(1.dp, stateColor.copy(0.3f), BubbleShape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .background(SurfaceVariant)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(stateColor)
+                )
+                Text(
+                    text  = vpnState.label(),
+                    style = TextStyle(
+                        fontSize   = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color      = TextPrimary
+                    ),
+                    maxLines = 1
+                )
+            }
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
-                    .background(stateColor)
-            )
-            Text(
-                text  = vpnState.label(),
-                style = TextStyle(
-                    fontSize   = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color      = stateColor
+                    .background(SurfaceDim)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.btn_close),
+                    tint = TextSecondary,
+                    modifier = Modifier.size(15.dp)
                 )
-            )
+            }
         }
 
         if (profileName.isNotEmpty()) {
             Text(
                 text  = profileName,
-                style = TextStyle(fontSize = 11.sp, color = TextSecondary),
+                style = TextStyle(fontSize = 12.sp, color = TextSecondary),
                 maxLines = 1
             )
         }
 
-        NeonDivider(color = BorderSubtle)
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (vpnState.isConnected) {
-                FloatingActionBtn(Icons.Filled.PowerSettingsNew, "Desconectar", NeonRed, onDisconnect)
+                FloatingActionBtn(
+                    Icons.Filled.PowerSettingsNew,
+                    stringResource(R.string.btn_disconnect),
+                    Danger,
+                    Modifier.weight(1f),
+                    onDisconnect
+                )
             } else if (vpnState.isDisconnected || vpnState.hasError) {
-                FloatingActionBtn(Icons.Filled.PlayArrow, "Conectar", NeonGreen, onConnect)
+                FloatingActionBtn(
+                    Icons.Filled.PlayArrow,
+                    stringResource(R.string.btn_connect),
+                    Success,
+                    Modifier.weight(1f),
+                    onConnect
+                )
             }
-            FloatingActionBtn(Icons.Filled.OpenInFull, "Abrir", NeonCyan, onOpen)
+            FloatingActionBtn(
+                Icons.Filled.OpenInNew,
+                stringResource(R.string.notif_open),
+                OnPrimaryContainer,
+                Modifier.weight(1f),
+                onOpen,
+                container = PrimaryContainer
+            )
         }
     }
 }
@@ -392,23 +421,26 @@ private fun FloatingActionBtn(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     color: Color,
-    onClick: () -> Unit
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    container: Color = color.copy(alpha = 0.16f)
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.clickable(onClick = onClick)
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = modifier
+            .clip(BubbleActionShape)
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(color.copy(0.12f))
-                .border(1.dp, color.copy(0.4f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, label, tint = color, modifier = Modifier.size(16.dp))
-        }
-        Text(label, style = TextStyle(fontSize = 9.sp, color = color))
+        Icon(icon, label, tint = color, modifier = Modifier.size(20.dp))
+        Text(
+            label,
+            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, color = color),
+            maxLines = 1
+        )
     }
 }
+
+private val BubbleActionShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
@@ -147,6 +148,25 @@ fun AboutScreen(onBack: () -> Unit = {}) {
             }
 
             SectionCard(
+                title = stringResource(R.string.about_studio_title),
+                subtitle = stringResource(R.string.about_studio_subtitle),
+                icon = Icons.Outlined.Apps,
+                accent = BrandCyan
+            ) {
+                StudioAppRow(
+                    iconRes = R.drawable.ic_studio_nexora_player,
+                    name = stringResource(R.string.about_studio_player),
+                    status = stringResource(R.string.about_studio_soon)
+                )
+                Spacer(Modifier.height(Dimens.SpaceXS))
+                StudioAppRow(
+                    iconRes = R.drawable.ic_studio_sp_decode,
+                    name = stringResource(R.string.about_studio_decode),
+                    status = stringResource(R.string.about_studio_soon)
+                )
+            }
+
+            SectionCard(
                 title = stringResource(R.string.about_technology_title),
                 icon = Icons.Outlined.Widgets
             ) {
@@ -228,6 +248,32 @@ private fun FeatureRow(icon: ImageVector, title: String, subtitle: String, accen
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun StudioAppRow(iconRes: Int, name: String, status: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(SurfaceDim)
+            .padding(Dimens.SpaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceMD)
+    ) {
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+        )
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+            Text(status, style = MaterialTheme.typography.bodySmall, color = TextTertiary)
         }
     }
 }
