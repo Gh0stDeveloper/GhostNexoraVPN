@@ -121,13 +121,17 @@ public final class SshTunnelEngine {
                 status("[SSH] " + AppText.get(R.string.ssh_07));
             } catch (JSchException error) {
                 String message = error.getMessage() != null ? error.getMessage() : "";
+                // Append the server banner/MOTD so expiry notices ("account
+                // expired", "cuenta expirada", ...) reach the error classifier
+                // and are not hidden behind a generic auth-failure message.
+                String banner = userInfo.lastServerMessage();
                 if (message.toLowerCase(Locale.US).contains("auth fail")) {
                     throw new IllegalStateException(
-                            AppText.get(R.string.ssh_09),
+                            appendBanner(AppText.get(R.string.ssh_09), banner),
                             error
                     );
                 }
-                throw error;
+                throw new IllegalStateException(appendBanner(message, banner), error);
             }
             return session;
         } catch (JSchException error) {
@@ -300,6 +304,15 @@ public final class SshTunnelEngine {
             current = current.getCause();
         }
         return fallback;
+    }
+
+    /** Appends the server banner to an error message so expiry notices are classifiable. */
+    private static String appendBanner(String message, String banner) {
+        String base = message != null ? message : "";
+        if (banner == null || banner.trim().isEmpty()) return base;
+        String trimmed = banner.replace('\n', ' ').trim();
+        if (base.toLowerCase(Locale.US).contains(trimmed.toLowerCase(Locale.US))) return base;
+        return base.isEmpty() ? trimmed : (base + " · " + trimmed);
     }
 }
 
@@ -961,6 +974,7 @@ final class ProfileUserInfo implements UserInfo {
     private final String password;
     private final Function1<? super String, Unit> onStatus;
     private final AtomicBoolean serverMessageShown = new AtomicBoolean(false);
+    private volatile String lastServerMessage = "";
 
     ProfileUserInfo(String password) {
         this(password, ignored -> Unit.INSTANCE);
@@ -988,9 +1002,13 @@ final class ProfileUserInfo implements UserInfo {
 
     boolean hasServerMessage() { return serverMessageShown.get(); }
 
+    /** The last banner/MOTD the server sent, used to detect account expiry. */
+    String lastServerMessage() { return lastServerMessage; }
+
     void publishServerMessage(String message) {
         String normalized = SshTunnelEngine.normalizeServerMessage(message);
         if (normalized.isEmpty()) return;
+        lastServerMessage = normalized;
         if (!serverMessageShown.compareAndSet(false, true)) return;
         onStatus.invoke("[SSH] " + AppText.get(R.string.ssh_46, normalized));
     }

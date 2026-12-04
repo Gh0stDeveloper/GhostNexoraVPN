@@ -158,12 +158,17 @@ fun DashboardScreen(
     val connectedText = stringResource(R.string.toast_connected)
     val errorText = stringResource(R.string.toast_connection_error)
     val credentialText = stringResource(R.string.toast_auth_expired)
+    val expiredText = stringResource(R.string.toast_expired)
     var connectionToast by remember { mutableStateOf<ConnectionToastInfo?>(null) }
     LaunchedEffect(state.connectionState) {
         val next = when (val cs = state.connectionState) {
             is VpnConnectionState.Connected -> ConnectionToastInfo(connectedText, success = true)
             is VpnConnectionState.Error -> ConnectionToastInfo(
-                if (cs.code in setOf("SSH-401", "AUTH-401", "EXPIRED")) credentialText else errorText,
+                when (cs.code) {
+                    "EXPIRED", "EXPIRED-ACCOUNT" -> expiredText
+                    "SSH-401", "AUTH-401" -> credentialText
+                    else -> errorText
+                },
                 success = false
             )
             else -> null

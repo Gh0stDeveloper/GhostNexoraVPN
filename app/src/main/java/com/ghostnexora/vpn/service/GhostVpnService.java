@@ -1319,6 +1319,19 @@ public final class GhostVpnService extends VpnService {
     }
 
     private String friendlyConnectionError(Throwable error, VpnProfile profile) {
+        // A server-reported account/config expiry gets the clean localized
+        // message instead of the raw SSH banner, so it is clearly told apart
+        // from a network error or a wrong password.
+        if (!(error instanceof ExpiredProfileException)) {
+            try {
+                com.ghostnexora.vpn.tunnel.VpnFailure failure =
+                        com.ghostnexora.vpn.tunnel.ConnectionErrorCatalog.INSTANCE.classify(error, profile);
+                if ("EXPIRED-ACCOUNT".equals(failure.getCode())) {
+                    return failure.getTitle() + " · " + failure.getSolution();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         String detail = safeMessage(error, AppText.get(R.string.svc_connection_failed));
         return detail + " [" + profile.getConnectionModeLabel() + "]";
     }

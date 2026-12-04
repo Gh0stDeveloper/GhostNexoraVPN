@@ -1246,6 +1246,8 @@
     <string name="err_ssh_tls_fix">Comprueba que Host sea el servidor SSH real y que SNI sea solo el dominio TLS usado por esa configuración.</string>
     <string name="err_auth_title">Falló la autenticación</string>
     <string name="err_auth_fix_ssh">Verifica el usuario y la contraseña SSH.</string>
+    <string name="err_expired_title">La cuenta ha expirado</string>
+    <string name="err_expired_fix">Tu cuenta o configuración venció. Solicita la renovación al proveedor y vuelve a importar el perfil.</string>
     <string name="err_auth_fix">Verifica el UUID, contraseña o token requerido por el protocolo.</string>
     <string name="err_hostkey_title">Cambió la identidad del servidor SSH</string>
     <string name="err_hostkey_fix">Confirma el cambio del servidor y restablece su huella solo cuando sea confiable.</string>
@@ -1638,7 +1640,8 @@
     <!-- Alerta de conexión -->
     <string name="toast_connected">Conectado</string>
     <string name="toast_connection_error">Error de conexión</string>
-    <string name="toast_auth_expired">Usuario y contraseña expirados</string>
+    <string name="toast_auth_expired">Usuario o contraseña incorrectos</string>
+    <string name="toast_expired">Cuenta o configuración expirada</string>
 
     <!-- Notificación -->
     <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
