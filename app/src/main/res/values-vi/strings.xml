@@ -817,8 +817,7 @@
     <string name="btn_next">Next</string>
     <string name="btn_accept">OK</string>
     <plurals name="export_expiry_days">
-        <item quantity="one">%d day</item>
-        <item quantity="other">%d days</item>
+        <item quantity="other">%d ngày</item>
     </plurals>
     <string name="payload_generator_open">Generate payload</string>
     <string name="payload_generator_title">Generate payload</string>
