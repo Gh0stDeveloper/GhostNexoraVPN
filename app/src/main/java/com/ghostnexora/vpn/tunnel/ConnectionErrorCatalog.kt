@@ -19,6 +19,19 @@ data class VpnFailure(
 }
 
 object ConnectionErrorCatalog {
+    /**
+     * Past-state expiry phrases (English and Spanish) that a server prints in
+     * its banner, MOTD or auth rejection when the account or config is no
+     * longer valid. Kept to past-tense forms so a valid account's banner that
+     * merely shows its future expiry date ("expires on …") is not matched.
+     */
+    private val EXPIRY_MARKERS = listOf(
+        "expired", "has expired", "account expired", "subscription expired",
+        "expirada", "expirado", "expiró", "ha expirado", "cuenta expirada",
+        "vencida", "vencido", "venció", "ha vencido",
+        "caducada", "caducado", "caducó", "ha caducado"
+    )
+
     fun classify(error: Throwable, profile: VpnProfile): VpnFailure {
         val raw = generateSequence(error) { it.cause }
             .mapNotNull { it.message?.takeIf(String::isNotBlank) }
@@ -30,6 +43,13 @@ object ConnectionErrorCatalog {
             lower.contains("no hay una red") || lower.contains("network is unreachable") -> failure(
                 "NET-001", "NETWORK", AppText.get(R.string.err_net001_title), raw,
                 AppText.get(R.string.err_net001_fix)
+            )
+            // Account/config expiry reported by the server (banner, MOTD or auth
+            // rejection). Checked before the auth/connection branches so it is
+            // never mistaken for a wrong password or a network failure.
+            EXPIRY_MARKERS.any { lower.contains(it) } -> failure(
+                "EXPIRED-ACCOUNT", "ACCOUNT", AppText.get(R.string.err_expired_title), raw,
+                AppText.get(R.string.err_expired_fix)
             )
             lower.contains("vpn-loop-001") || lower.contains("protect(socket)") -> failure(
                 "VPN-LOOP-001", "NETWORK",

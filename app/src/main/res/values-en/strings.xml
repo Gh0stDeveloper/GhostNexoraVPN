@@ -1222,6 +1222,8 @@
     <string name="err_ssh_tls_fix">Check that Host is the real SSH server and that SNI is only the TLS domain used by that configuration.</string>
     <string name="err_auth_title">Authentication failed</string>
     <string name="err_auth_fix_ssh">Check the SSH username and password.</string>
+    <string name="err_expired_title">The account has expired</string>
+    <string name="err_expired_fix">Your account or configuration has expired. Ask the provider to renew it and import the profile again.</string>
     <string name="err_auth_fix">Check the UUID, password or token required by the protocol.</string>
     <string name="err_hostkey_title">The SSH server identity changed</string>
     <string name="err_hostkey_fix">Confirm the server change and reset its fingerprint only when it is trustworthy.</string>
@@ -1614,7 +1616,8 @@
     <!-- Alerta de conexión -->
     <string name="toast_connected">Connected</string>
     <string name="toast_connection_error">Connection error</string>
-    <string name="toast_auth_expired">Username and password expired</string>
+    <string name="toast_auth_expired">Incorrect username or password</string>
+    <string name="toast_expired">Account or configuration expired</string>
 
     <!-- Notificación -->
     <string name="notif_speed">↓ %1$s · ↑ %2$s</string>
