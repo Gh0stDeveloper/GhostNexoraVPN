@@ -52,12 +52,6 @@ import kotlin.jvm.functions.Function1;
 /** Java SSH engine for direct, TLS/SNI, payload and upstream-proxy VPN modes. */
 public final class SshTunnelEngine {
     private static final int MAX_SERVER_MESSAGE_CHARS = 8 * 1024;
-    /**
-     * Forwarding buffer for the SOCKS bridge. 32 KiB matches the SSH channel
-     * packet size, so a single read fills a packet with no artificial
-     * throughput cap; a smaller buffer forces extra round-trips per byte.
-     */
-    private static final int SOCKS_FORWARD_BUFFER = 32 * 1024;
     private static final Pattern ANSI_SGR =
             Pattern.compile("\\u001B\\[([0-9;]*)m");
     private static final Pattern ANSI_CSI =
@@ -645,6 +639,12 @@ final class TunnelSocketFactory implements SocketFactory {
 
 /** Loopback-only SOCKS5 bridge. Every CONNECT opens an SSH direct-tcpip channel. */
 final class SshSocksServer implements Closeable {
+    /**
+     * Forwarding buffer for the SOCKS bridge. 32 KiB matches the SSH channel
+     * packet size, so a single read fills a packet with no artificial
+     * throughput cap; a smaller buffer forces extra round-trips per byte.
+     */
+    private static final int SOCKS_FORWARD_BUFFER = 32 * 1024;
     private static final InetAddress IPV4_LOOPBACK;
     static {
         try {
