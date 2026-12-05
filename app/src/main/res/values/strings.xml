@@ -826,6 +826,7 @@
     <string name="language_swahili">Kiswahili</string>
     <string name="language_swahili_desc">Suajili</string>
     <string name="splash_tagline">Túneles seguros y verificados</string>
+    <string name="splash_powered_by" translatable="false">Powered by Ghost Nexora Studio</string>
 
     <!-- Notification -->
     <string name="notif_connected_title">Conectado · Conexión protegida</string>
