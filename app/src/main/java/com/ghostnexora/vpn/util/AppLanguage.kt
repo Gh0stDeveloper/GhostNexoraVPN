@@ -29,7 +29,15 @@ object AppLanguage {
         INDONESIAN("in", R.string.language_indonesian, R.string.language_indonesian_desc),
         VIETNAMESE("vi", R.string.language_vietnamese, R.string.language_vietnamese_desc),
         BENGALI("bn", R.string.language_bengali, R.string.language_bengali_desc),
-        THAI("th", R.string.language_thai, R.string.language_thai_desc);
+        THAI("th", R.string.language_thai, R.string.language_thai_desc),
+        PERSIAN("fa", R.string.language_persian, R.string.language_persian_desc),
+        URDU("ur", R.string.language_urdu, R.string.language_urdu_desc),
+        TURKISH("tr", R.string.language_turkish, R.string.language_turkish_desc),
+        UKRAINIAN("uk", R.string.language_ukrainian, R.string.language_ukrainian_desc),
+        MALAY("ms", R.string.language_malay, R.string.language_malay_desc),
+        FILIPINO("tl", R.string.language_filipino, R.string.language_filipino_desc),
+        BURMESE("my", R.string.language_burmese, R.string.language_burmese_desc),
+        SWAHILI("sw", R.string.language_swahili, R.string.language_swahili_desc);
 
         companion object {
             fun fromTag(tag: String?): Option =
