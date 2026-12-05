@@ -19,4 +19,18 @@
     <locale android:name="tl" />
     <locale android:name="my" />
     <locale android:name="sw" />
+    <locale android:name="de" />
+    <locale android:name="it" />
+    <locale android:name="nl" />
+    <locale android:name="pl" />
+    <locale android:name="ja" />
+    <locale android:name="ko" />
+    <locale android:name="ta" />
+    <locale android:name="te" />
+    <locale android:name="ne" />
+    <locale android:name="pa" />
+    <locale android:name="uz" />
+    <locale android:name="kk" />
+    <locale android:name="az" />
+    <locale android:name="ps" />
 </locale-config>

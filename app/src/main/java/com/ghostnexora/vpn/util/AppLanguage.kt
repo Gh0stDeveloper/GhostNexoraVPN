@@ -37,7 +37,21 @@ object AppLanguage {
         MALAY("ms", R.string.language_malay, R.string.language_malay_desc),
         FILIPINO("tl", R.string.language_filipino, R.string.language_filipino_desc),
         BURMESE("my", R.string.language_burmese, R.string.language_burmese_desc),
-        SWAHILI("sw", R.string.language_swahili, R.string.language_swahili_desc);
+        SWAHILI("sw", R.string.language_swahili, R.string.language_swahili_desc),
+        GERMAN("de", R.string.language_german, R.string.language_german_desc),
+        ITALIAN("it", R.string.language_italian, R.string.language_italian_desc),
+        DUTCH("nl", R.string.language_dutch, R.string.language_dutch_desc),
+        POLISH("pl", R.string.language_polish, R.string.language_polish_desc),
+        JAPANESE("ja", R.string.language_japanese, R.string.language_japanese_desc),
+        KOREAN("ko", R.string.language_korean, R.string.language_korean_desc),
+        TAMIL("ta", R.string.language_tamil, R.string.language_tamil_desc),
+        TELUGU("te", R.string.language_telugu, R.string.language_telugu_desc),
+        NEPALI("ne", R.string.language_nepali, R.string.language_nepali_desc),
+        PUNJABI("pa", R.string.language_punjabi, R.string.language_punjabi_desc),
+        UZBEK("uz", R.string.language_uzbek, R.string.language_uzbek_desc),
+        KAZAKH("kk", R.string.language_kazakh, R.string.language_kazakh_desc),
+        AZERBAIJANI("az", R.string.language_azerbaijani, R.string.language_azerbaijani_desc),
+        PASHTO("ps", R.string.language_pashto, R.string.language_pashto_desc);
 
         companion object {
             fun fromTag(tag: String?): Option =

@@ -825,6 +825,34 @@
     <string name="language_burmese_desc">Birmano</string>
     <string name="language_swahili">Kiswahili</string>
     <string name="language_swahili_desc">Suajili</string>
+    <string name="language_german">Deutsch</string>
+    <string name="language_german_desc">Alemán</string>
+    <string name="language_italian">Italiano</string>
+    <string name="language_italian_desc">Italiano</string>
+    <string name="language_dutch">Nederlands</string>
+    <string name="language_dutch_desc">Neerlandés</string>
+    <string name="language_polish">Polski</string>
+    <string name="language_polish_desc">Polaco</string>
+    <string name="language_japanese">日本語</string>
+    <string name="language_japanese_desc">Japonés</string>
+    <string name="language_korean">한국어</string>
+    <string name="language_korean_desc">Coreano</string>
+    <string name="language_tamil">தமிழ்</string>
+    <string name="language_tamil_desc">Tamil</string>
+    <string name="language_telugu">తెలుగు</string>
+    <string name="language_telugu_desc">Telugu</string>
+    <string name="language_nepali">नेपाली</string>
+    <string name="language_nepali_desc">Nepalí</string>
+    <string name="language_punjabi">ਪੰਜਾਬੀ</string>
+    <string name="language_punjabi_desc">Panyabí</string>
+    <string name="language_uzbek">Oʻzbekcha</string>
+    <string name="language_uzbek_desc">Uzbeko</string>
+    <string name="language_kazakh">Қазақша</string>
+    <string name="language_kazakh_desc">Kazajo</string>
+    <string name="language_azerbaijani">Azərbaycan</string>
+    <string name="language_azerbaijani_desc">Azerí</string>
+    <string name="language_pashto">پښتو</string>
+    <string name="language_pashto_desc">Pastu</string>
     <string name="splash_tagline">Túneles seguros y verificados</string>
     <string name="splash_powered_by" translatable="false">Powered by Ghost Nexora Studio</string>
 
