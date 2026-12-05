@@ -809,6 +809,22 @@
     <string name="language_bengali_desc">Bengalí</string>
     <string name="language_thai">ไทย</string>
     <string name="language_thai_desc">Tailandés</string>
+    <string name="language_persian">فارسی</string>
+    <string name="language_persian_desc">Persa</string>
+    <string name="language_urdu">اردو</string>
+    <string name="language_urdu_desc">Urdu</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="language_turkish_desc">Turco</string>
+    <string name="language_ukrainian">Українська</string>
+    <string name="language_ukrainian_desc">Ucraniano</string>
+    <string name="language_malay">Bahasa Melayu</string>
+    <string name="language_malay_desc">Malayo</string>
+    <string name="language_filipino">Filipino</string>
+    <string name="language_filipino_desc">Filipino</string>
+    <string name="language_burmese">မြန်မာ</string>
+    <string name="language_burmese_desc">Birmano</string>
+    <string name="language_swahili">Kiswahili</string>
+    <string name="language_swahili_desc">Suajili</string>
     <string name="splash_tagline">Túneles seguros y verificados</string>
 
     <!-- Notification -->

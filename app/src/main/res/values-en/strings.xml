@@ -786,6 +786,22 @@
     <string name="language_bengali_desc">Bengali</string>
     <string name="language_thai">ไทย</string>
     <string name="language_thai_desc">Thai</string>
+    <string name="language_persian">فارسی</string>
+    <string name="language_persian_desc">Persian</string>
+    <string name="language_urdu">اردو</string>
+    <string name="language_urdu_desc">Urdu</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="language_turkish_desc">Turkish</string>
+    <string name="language_ukrainian">Українська</string>
+    <string name="language_ukrainian_desc">Ukrainian</string>
+    <string name="language_malay">Bahasa Melayu</string>
+    <string name="language_malay_desc">Malay</string>
+    <string name="language_filipino">Filipino</string>
+    <string name="language_filipino_desc">Filipino</string>
+    <string name="language_burmese">မြန်မာ</string>
+    <string name="language_burmese_desc">Burmese</string>
+    <string name="language_swahili">Kiswahili</string>
+    <string name="language_swahili_desc">Swahili</string>
     <string name="splash_tagline">Secure, verified tunnels</string>
 
     <!-- Notification -->
