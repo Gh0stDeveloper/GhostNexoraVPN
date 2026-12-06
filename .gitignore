@@ -31,3 +31,6 @@ __pycache__/
 
 # Rust build output
 native/*/target/
+
+# Claude Code local settings (per-environment, not shared)
+.claude/settings.local.json
