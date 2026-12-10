@@ -40,7 +40,9 @@ internal data class DnsTunnelProfile(
             require(profile.selectedMode == ConnectionMode.SSH_SLOWDNS) { AppText.get(R.string.dnstt_err_not_slowdns) }
             val options = SlowDnsOptions.parse(profile.payload)
             val nameserver = profile.host.trim().trimEnd('.')
-            require(options.validationError(nameserver) == null) { AppText.get(R.string.dnstt_err_slowdns_config) }
+            // Structural check only: engine/hardening policy is enforced at
+            // tunnel start (DnsTunnelProcess), the flags are carried here.
+            require(options.structuralError(nameserver) == null) { AppText.get(R.string.dnstt_err_slowdns_config) }
             return DnsTunnelProfile(
                 domain = nameserver,
                 resolver = options.normalizedResolver,

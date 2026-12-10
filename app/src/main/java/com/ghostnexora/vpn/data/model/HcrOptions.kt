@@ -79,9 +79,11 @@ data class HcrOptions(
             "ip" to ipProtocol.id
         )
         if (useTls) values += "tls" to "1"
-        if (adaptiveDownload) values += "adapt" to "1"
-        if (autoCalibration) values += "calib" to "1"
-        if (resolveDns) values += "dns" to "1"
+        // adapt/calib/dns default to true on parse, so they must always be
+        // written; omitting one when false would silently flip it to true.
+        values += "adapt" to if (adaptiveDownload) "1" else "0"
+        values += "calib" to if (autoCalibration) "1" else "0"
+        values += "dns" to if (resolveDns) "1" else "0"
         extras.forEach { (key, value) -> values += key to value }
         return XrayOptionCodec.encode(values)
     }
@@ -97,6 +99,7 @@ data class HcrOptions(
         private fun intValue(map: Map<String, String>, key: String, fallback: Int): Int =
             map[key]?.toIntOrNull() ?: fallback
 
+        @JvmStatic
         fun parse(payload: String): HcrOptions {
             val map = XrayOptionCodec.decode(payload)
             return HcrOptions(

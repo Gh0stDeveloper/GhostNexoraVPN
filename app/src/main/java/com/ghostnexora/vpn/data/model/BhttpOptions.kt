@@ -52,7 +52,9 @@ data class BhttpOptions(
             "retry" to retries.toString()
         )
         if (useTls) values += "tls" to "1"
-        if (resolveDns) values += "dns" to "1"
+        // resolveDns defaults to true on parse, so it must always be
+        // written; omitting it when false would silently flip it to true.
+        values += "dns" to if (resolveDns) "1" else "0"
         if (jthcp) values += "jthcp" to "1"
         extras.forEach { (key, value) -> values += key to value }
         return XrayOptionCodec.encode(values)
@@ -67,6 +69,7 @@ data class BhttpOptions(
         private fun intValue(map: Map<String, String>, key: String, fallback: Int): Int =
             map[key]?.toIntOrNull() ?: fallback
 
+        @JvmStatic
         fun parse(payload: String): BhttpOptions {
             val map = XrayOptionCodec.decode(payload)
             return BhttpOptions(

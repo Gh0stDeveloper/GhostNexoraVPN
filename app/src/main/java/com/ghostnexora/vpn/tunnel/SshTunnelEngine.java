@@ -154,7 +154,7 @@ public final class SshTunnelEngine {
     }
 
     public SshTunnelHandle connectWithSocks(VpnProfile profile) {
-        return connectWithSocks(profile, null);
+        return connectWithSocks(profile, (String) null);
     }
 
     SshTunnelHandle connectWithSocks(VpnProfile profile, String hostKeyAlias) {

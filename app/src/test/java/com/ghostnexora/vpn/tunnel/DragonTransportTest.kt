@@ -193,7 +193,7 @@ class DragonTransportTest {
         assertEquals(12, hello.size)
         assertEquals('B'.code.toByte(), hello[0])
         assertEquals('L'.code.toByte(), hello[1])
-        assertEquals(1, hello[5])
+        assertEquals(1.toByte(), hello[5])
         assertEquals(7, HcrFraming.getIntBe(hello, 8))
 
         val welcomeBody = ByteArray(18)
@@ -551,7 +551,16 @@ class DragonTransportTest {
         private val lock = Any()
         private val uploadPending = TreeMap<Long, ByteArray>()
         private var uploadNext = 0L
-        private val downFrames = ArrayList<ByteArray>()
+        // Download side, modelled on the real server (internal/bhttp/session.go):
+        // uploads feed one FIFO buffer; AssignDownload takes the next
+        // chunk(s) for the requested sequence, caches them by sequence
+        // (replays serve from the cache) and advances downloadNext for the
+        // sequences it served. Indexing download data by upload sequence
+        // is wrong: the client polls ahead while the upload is still in
+        // flight, so data pinned to an old index would never be served.
+        private val downloadBuffer = ArrayDeque<ByteArray>()
+        private val downloadFrames = HashMap<Long, ByteArray>()
+        private var downloadNext = 0L
         private var targetOpen = false
 
         val port: Int get() = serverSocket.localPort
@@ -603,6 +612,46 @@ class DragonTransportTest {
             packet.write(encrypted)
             out.write(packet.toByteArray())
             out.flush()
+        }
+
+        /**
+         * Mirrors the real server's Session.AssignDownload
+         * (internal/bhttp/session.go): a request ahead of downloadNext waits
+         * its turn; a request for the current sequence takes the next FIFO
+         * chunk(s), waiting up to 5 s for data to arrive (TakeDownload); a
+         * replay of an already-served sequence comes from the cache. Empty
+         * chunks are never cached, and data arriving later is picked up by
+         * the next poll instead of being pinned to a skipped index.
+         */
+        private fun assignDownload(sequence: Long, count: Int): List<ByteArray> {
+            synchronized(lock) {
+                val deadline = System.currentTimeMillis() + 10_000L
+                while (sequence > downloadNext) {
+                    val remaining = deadline - System.currentTimeMillis()
+                    if (remaining <= 0) return List(count) { ByteArray(0) }
+                    (lock as Object).wait(min(100L, remaining))
+                }
+                if (sequence < downloadNext) {
+                    return List(count) { offset ->
+                        downloadFrames[sequence + offset]?.copyOf() ?: ByteArray(0)
+                    }
+                }
+                val chunks = ArrayList<ByteArray>(count)
+                val takeDeadline = System.currentTimeMillis() + 5_000L
+                for (offset in 0 until count) {
+                    var chunk = downloadBuffer.removeFirstOrNull() ?: ByteArray(0)
+                    while (chunk.isEmpty()) {
+                        val remaining = takeDeadline - System.currentTimeMillis()
+                        if (remaining <= 0) break
+                        (lock as Object).wait(min(50L, remaining))
+                        chunk = downloadBuffer.removeFirstOrNull() ?: ByteArray(0)
+                    }
+                    if (chunk.isNotEmpty()) downloadFrames[sequence + offset] = chunk
+                    chunks += chunk
+                }
+                downloadNext += count
+                return chunks
+            }
         }
 
         private fun handle(socket: Socket) {
@@ -691,12 +740,13 @@ class DragonTransportTest {
                                         var offset = 0
                                         while (offset < data.size) {
                                             val take = min(65536, data.size - offset)
-                                            downFrames.add(data.copyOfRange(offset, offset + take))
+                                            downloadBuffer.add(data.copyOfRange(offset, offset + take))
                                             offset += take
                                         }
                                         uploadNext++
                                     }
                                     committed = uploadNext - 1
+                                    (lock as Object).notifyAll()
                                 }
                                 if (v2) {
                                     val ack = ByteArray(9)
@@ -714,15 +764,7 @@ class DragonTransportTest {
                                     "download on upload lane".toByteArray())
                                 return
                             }
-                            val chunk: ByteArray
-                            synchronized(lock) {
-                                chunk = if (header.sequence < downFrames.size) {
-                                    downFrames[header.sequence.toInt()]
-                                } else {
-                                    ByteArray(0)
-                                }
-                            }
-                            if (chunk.isEmpty()) Thread.sleep(100)
+                            val chunk = assignDownload(header.sequence, 1)[0]
                             writeDownload(out, header.sessionId, header.mode, header.sequence, chunk)
                         }
                         header.mode == BhttpFraming.MODE_BATCH -> {
@@ -732,18 +774,10 @@ class DragonTransportTest {
                                 return
                             }
                             val count = ((clear[4].toInt() and 0xFF) shl 8) or (clear[5].toInt() and 0xFF)
+                            val chunks = assignDownload(header.sequence, count)
                             for (offset in 0 until count) {
-                                val chunk: ByteArray
-                                synchronized(lock) {
-                                    val index = header.sequence + offset
-                                    chunk = if (index < downFrames.size) {
-                                        downFrames[index.toInt()]
-                                    } else {
-                                        ByteArray(0)
-                                    }
-                                }
                                 writeDownload(out, header.sessionId, header.mode,
-                                    header.sequence + offset, chunk)
+                                    header.sequence + offset, chunks[offset])
                             }
                         }
                         header.mode == BhttpFraming.MODE_ACK -> {

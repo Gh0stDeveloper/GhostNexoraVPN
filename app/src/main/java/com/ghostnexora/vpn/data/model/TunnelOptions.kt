@@ -97,15 +97,26 @@ data class SlowDnsOptions(
             }
         }
 
+    /**
+     * Structural errors only: the profile is malformed regardless of engine
+     * policy. [DnsTunnelProfile.forSlowDns] uses this so the hardening flags
+     * can be carried into the profile (a future engine applies them); the
+     * bundled binary still refuses them at start in [DnsTunnelProcess].
+     */
     @StringRes
-    fun validationError(nameserver: String): Int? = when {
-        engine != SlowDnsEngine.CLASSIC -> R.string.slowdns_err_engine
-        hardeningEnabled -> R.string.slowdns_err_hardening
+    fun structuralError(nameserver: String): Int? = when {
         !nameserver.trim().trimEnd('.').matches(DOMAIN) -> R.string.slowdns_err_nameserver
         !publicKey.trim().matches(HEX_KEY) || publicKey.all { it == '0' } -> R.string.slowdns_err_pubkey
         transport == DnsTransport.DOH && !resolver.trim().startsWith("https://") -> R.string.slowdns_err_doh
         transport != DnsTransport.DOH && !validResolver(normalizedResolver) -> R.string.slowdns_err_resolver
         else -> null
+    }
+
+    @StringRes
+    fun validationError(nameserver: String): Int? = when {
+        engine != SlowDnsEngine.CLASSIC -> R.string.slowdns_err_engine
+        hardeningEnabled -> R.string.slowdns_err_hardening
+        else -> structuralError(nameserver)
     }
 
     companion object {

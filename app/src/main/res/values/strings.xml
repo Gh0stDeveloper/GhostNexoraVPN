@@ -1091,6 +1091,7 @@
     <string name="mode_socks5_plain_desc">Proxy SOCKS5 directo, sin TLS. Solo TCP.</string>
     <string name="mode_http_plain">Proxy HTTP</string>
     <string name="mode_http_plain_desc">Proxy HTTP CONNECT directo, sin TLS. Solo TCP.</string>
+    <string name="family_plain_proxy">Proxy plano</string>
     <string name="mode_dnstt">DNSTT + Xray</string>
     <string name="mode_dnstt_desc">Túnel DNS autenticado con un servidor DNSTT y un backend TCP.</string>
     <string name="mode_trojan">Trojan</string>

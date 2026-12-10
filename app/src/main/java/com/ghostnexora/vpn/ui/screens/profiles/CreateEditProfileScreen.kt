@@ -142,7 +142,7 @@ private enum class ProtocolFamily(val label: String, val modes: List<ConnectionM
     ANYTLS("AnyTLS", listOf(ConnectionMode.ANYTLS)),
     FASTDNS("FastDNS", listOf(ConnectionMode.FASTDNS)),
     TLS_PROXY("Proxy TLS", listOf(ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS)),
-    PLAIN_PROXY("Proxy plano", listOf(ConnectionMode.SOCKS5_PLAIN, ConnectionMode.HTTP_PLAIN)),
+    PLAIN_PROXY("", listOf(ConnectionMode.SOCKS5_PLAIN, ConnectionMode.HTTP_PLAIN)), // label via R.string.family_plain_proxy
     DNSTT("DNSTT", listOf(ConnectionMode.DNSTT));
 
     companion object {
@@ -328,7 +328,7 @@ private fun ProtocolSection(
         ChipSelector(
             options = ProtocolFamily.entries,
             selected = family,
-            label = { it.label },
+            label = { if (it == ProtocolFamily.PLAIN_PROXY) stringResource(R.string.family_plain_proxy) else it.label },
             onSelect = { selected ->
                 if (selected != family) viewModel.onConnectionModeChange(selected.modes.first())
             }

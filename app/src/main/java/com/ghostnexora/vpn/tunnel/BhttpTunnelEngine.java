@@ -20,7 +20,9 @@ import java.net.InetAddress;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -191,6 +193,15 @@ final class BhttpTransport implements Closeable {
     private final AtomicLong downloadNext = new AtomicLong(0);
     /** Serializes claim + send of download requests so they reach the server in order. */
     private final Object downloadClaimLock = new Object();
+    /**
+     * Lanes run in parallel, so download responses can arrive out of order.
+     * The JSch-facing stream and the server ACKs must both see sequences in
+     * order (the server drops cached frames at or below an ACKed sequence),
+     * so each lane waits its turn before feeding and ACKing its chunk.
+     */
+    private final AtomicLong downloadDeliverNext = new AtomicLong(0);
+    private final Map<Long, byte[]> downloadPending = new HashMap<>();
+    private final Object downloadFeedLock = new Object();
     private volatile boolean closed;
     private volatile IOException failure;
     private final Object closeLock = new Object();
@@ -483,7 +494,25 @@ final class BhttpTransport implements Closeable {
                 }
                 BhttpFraming.DownloadResponse response = BhttpFraming.readDownloadResponse(
                         in, sessionId, BhttpFraming.MODE_DOWNLOAD, seq);
-                if (response.data.length > 0) downloadInput.feed(response.data);
+                // Responses from parallel lanes can arrive out of order;
+                // wait our turn so the stream and the ACKs stay in order.
+                byte[] data = response.data;
+                synchronized (downloadFeedLock) {
+                    downloadPending.put(seq, data);
+                    while (!closed && downloadDeliverNext.get() != seq) {
+                        try {
+                            downloadFeedLock.wait();
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                    if (closed) return;
+                    downloadPending.remove(seq);
+                    if (data.length > 0) downloadInput.feed(data);
+                    downloadDeliverNext.incrementAndGet();
+                    downloadFeedLock.notifyAll();
+                }
                 byte[] ack = BhttpFraming.encodeRequest(BhttpFraming.MODE_ACK, sessionId, seq, 0, null);
                 out.write(ack);
                 out.flush();
