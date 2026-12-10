@@ -19,21 +19,67 @@ enum class DnsTransport(val id: String, val label: String) {
 }
 
 /**
+ * DNS-tunnel engine behind a SlowDNS profile.
+ *
+ * Only [CLASSIC] ships in this build: the bundled dnstt binary
+ * (Mygod/dnstt, see `scripts/build-dnstt-android.sh`). VayDNS is a dnstt
+ * fork (same protocol family, its own client binary with 2-byte ClientIDs);
+ * MasterDNS is a separate engine and SlipNet is another independent
+ * implementation (DNS over plain TCP, resolver fan-out). None of the three
+ * is bundled yet, so selecting one fails validation until its binary is
+ * added — their exact behaviour is not invented here.
+ */
+enum class SlowDnsEngine(
+    val id: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descriptionRes: Int
+) {
+    CLASSIC("classic", R.string.slowdns_engine_classic, R.string.slowdns_engine_classic_desc),
+    VAYDNS("vaydns", R.string.slowdns_engine_vaydns, R.string.slowdns_engine_vaydns_desc),
+    MASTERDNS("masterdns", R.string.slowdns_engine_masterdns, R.string.slowdns_engine_masterdns_desc),
+    SLIPNET("slipnet", R.string.slowdns_engine_slipnet, R.string.slowdns_engine_slipnet_desc);
+
+    companion object {
+        fun fromId(value: String?): SlowDnsEngine =
+            entries.firstOrNull { it.id.equals(value?.trim(), ignoreCase = true) } ?: CLASSIC
+    }
+}
+
+/**
  * SlowDNS over SSH. The nameserver (NS domain) is stored in [VpnProfile.host];
  * these options are stored in [VpnProfile.payload] with [XrayOptionCodec].
+ *
+ * The hardening flags ([authoritative], [noise], [stealth], [boost]) are
+ * stored in the profile for a future engine. The bundled dnstt binary has
+ * no command-line flag for any of them (its client only takes
+ * `-udp`/`-dot`/`-doh`, `-pubkey` and `-utls`), so enabling one fails
+ * validation instead of silently doing nothing.
  */
 data class SlowDnsOptions(
     val publicKey: String = "",
     val resolver: String = DEFAULT_RESOLVER,
-    val transport: DnsTransport = DnsTransport.UDP
+    val transport: DnsTransport = DnsTransport.UDP,
+    val engine: SlowDnsEngine = SlowDnsEngine.CLASSIC,
+    val authoritative: Boolean = false,
+    val noise: Boolean = false,
+    val stealth: Boolean = false,
+    val boost: Boolean = false
 ) {
     fun encode(): String = XrayOptionCodec.encode(
         listOf(
             "pubkey" to publicKey.trim().lowercase(),
             "resolver" to resolver.trim(),
-            "transport" to transport.id
+            "transport" to transport.id,
+            "engine" to engine.id,
+            "authoritative" to if (authoritative) "1" else "",
+            "noise" to if (noise) "1" else "",
+            "stealth" to if (stealth) "1" else "",
+            "boost" to if (boost) "1" else ""
         )
     )
+
+    /** Any hardening flag set (all of them need an engine other than classic). */
+    val hardeningEnabled: Boolean get() = authoritative || noise || stealth || boost
 
     /** Resolver with the default port of its transport when none was written. */
     val normalizedResolver: String
@@ -53,6 +99,8 @@ data class SlowDnsOptions(
 
     @StringRes
     fun validationError(nameserver: String): Int? = when {
+        engine != SlowDnsEngine.CLASSIC -> R.string.slowdns_err_engine
+        hardeningEnabled -> R.string.slowdns_err_hardening
         !nameserver.trim().trimEnd('.').matches(DOMAIN) -> R.string.slowdns_err_nameserver
         !publicKey.trim().matches(HEX_KEY) || publicKey.all { it == '0' } -> R.string.slowdns_err_pubkey
         transport == DnsTransport.DOH && !resolver.trim().startsWith("https://") -> R.string.slowdns_err_doh
@@ -71,7 +119,12 @@ data class SlowDnsOptions(
             return SlowDnsOptions(
                 publicKey = options["pubkey"] ?: options["publicKey"] ?: "",
                 resolver = options["resolver"]?.takeIf(String::isNotBlank) ?: DEFAULT_RESOLVER,
-                transport = DnsTransport.fromId(options["transport"])
+                transport = DnsTransport.fromId(options["transport"]),
+                engine = SlowDnsEngine.fromId(options["engine"]),
+                authoritative = options["authoritative"] == "1",
+                noise = options["noise"] == "1",
+                stealth = options["stealth"] == "1",
+                boost = options["boost"] == "1"
             )
         }
 
@@ -271,6 +324,97 @@ data class WireGuardImport(
 
         private fun decode(value: String): String =
             runCatching { URLDecoder.decode(value.replace("+", "%2B"), "UTF-8") }.getOrDefault(value)
+    }
+}
+
+/**
+ * FastDNS: a DNS tunnel feeding a local OpenVPN client (DNS → OpenVPN).
+ * The nameserver, resolver and key are the DNSTT tunnel settings; the
+ * .ovpn text rides inside [ovpnProfile]. Stored in [VpnProfile.payload]
+ * as JSON. The bundled DNSTT client only forwards TCP streams, so the
+ * .ovpn profile must use a TCP remote; [pollMs] is stored for a future
+ * DNS engine build and the bundled binary does not apply it.
+ */
+data class FastDnsOptions(
+    val dnsServer: String = "",
+    val domain: String = "",
+    val publicKey: String = "",
+    val transport: DnsTransport = DnsTransport.UDP,
+    val localPort: String = "",
+    val pollMs: String = "",
+    val ovpnProfile: String = ""
+) {
+    fun encode(): String {
+        val json = org.json.JSONObject()
+        json.put("type", "gnx-fastdns")
+        json.put("version", 1)
+        json.put("dnsServer", dnsServer.trim())
+        json.put("domain", domain.trim().trimEnd('.'))
+        json.put("publicKey", publicKey.trim().lowercase())
+        json.put("transport", transport.id)
+        json.put("localPort", localPort.trim())
+        json.put("pollMs", pollMs.trim())
+        json.put("ovpn", ovpnProfile)
+        return json.toString()
+    }
+
+    /** Local port of the DNS listener: 0 means ephemeral. */
+    val localPortValue: Int
+        get() = localPort.trim().toIntOrNull()?.takeIf { it in 1..65535 } ?: 0
+
+    /** Resolver with the default port of its transport when none was written. */
+    val normalizedDnsServer: String
+        get() {
+            val value = dnsServer.trim()
+            if (transport == DnsTransport.DOH) return value
+            if (value.isEmpty()) return value
+            val defaultPort = if (transport == DnsTransport.DOT) 853 else 53
+            return when {
+                value.startsWith("[") && value.contains("]:") -> value
+                value.startsWith("[") -> "$value:$defaultPort"
+                value.count { it == ':' } > 1 -> "[$value]:$defaultPort"
+                value.contains(':') -> value
+                else -> "$value:$defaultPort"
+            }
+        }
+
+    @StringRes
+    fun validationError(): Int? = when {
+        transport != DnsTransport.DOH && !validResolver(normalizedDnsServer) -> R.string.fastdns_err_dns_server
+        transport == DnsTransport.DOH && !normalizedDnsServer.startsWith("https://") -> R.string.fastdns_err_dns_server
+        !domain.trim().trimEnd('.').matches(DOMAIN) -> R.string.fastdns_err_domain
+        !publicKey.trim().matches(HEX_KEY) || publicKey.all { it == '0' } -> R.string.fastdns_err_pubkey
+        localPort.isNotBlank() && (localPort.trim().toIntOrNull() ?: 0) !in 1..65535 -> R.string.fastdns_err_local_port
+        pollMs.isNotBlank() && (pollMs.trim().toIntOrNull() ?: -1) !in 0..60000 -> R.string.fastdns_err_poll
+        ovpnProfile.isBlank() -> R.string.fastdns_err_ovpn
+        else -> null
+    }
+
+    companion object {
+        private val DOMAIN =
+            Regex("(?=.{1,100}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+")
+        private val HEX_KEY = Regex("[0-9a-fA-F]{64}")
+
+        fun parse(payload: String): FastDnsOptions {
+            val json = runCatching { org.json.JSONObject(payload) }.getOrNull()
+                ?.takeIf { it.optString("type") == "gnx-fastdns" } ?: return FastDnsOptions()
+            return FastDnsOptions(
+                dnsServer = json.optString("dnsServer"),
+                domain = json.optString("domain"),
+                publicKey = json.optString("publicKey"),
+                transport = DnsTransport.fromId(json.optString("transport")),
+                localPort = json.optString("localPort"),
+                pollMs = json.optString("pollMs"),
+                ovpnProfile = json.optString("ovpn")
+            )
+        }
+
+        private fun validResolver(address: String): Boolean = runCatching {
+            URI("dns://$address").let {
+                it.host != null && it.port in 1..65535 && it.rawUserInfo == null &&
+                    it.rawPath.isNullOrEmpty() && it.rawQuery == null && it.rawFragment == null
+            }
+        }.getOrDefault(false)
     }
 }
 

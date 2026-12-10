@@ -77,6 +77,9 @@ object ProtocolLinkParser {
         line.startsWith("vless://", true) -> parseVless(line)?.let(::listOf).orEmpty()
         line.startsWith("ss://", true) -> parseShadowsocks(line)?.let(::listOf).orEmpty()
         line.startsWith("trojan://", true) -> parseTrojan(line)?.let(::listOf).orEmpty()
+        line.startsWith("anytls://", true) -> parseAnytls(line)?.let(::listOf).orEmpty()
+        line.startsWith("socks://", true) -> parsePlainProxy(line, ConnectionMode.SOCKS5_PLAIN, 1080)?.let(::listOf).orEmpty()
+        line.startsWith("http://", true) -> parsePlainProxy(line, ConnectionMode.HTTP_PLAIN, 80)?.let(::listOf).orEmpty()
         line.startsWith("hysteria2://", true) || line.startsWith("hy2://", true) -> parseHysteria2(line)?.let(::listOf).orEmpty()
         line.startsWith("tuic://", true) -> parseTuic(line)?.let(::listOf).orEmpty()
         line.startsWith("ssh://", true) -> parseSsh(line)?.let(::listOf).orEmpty()
@@ -321,6 +324,69 @@ object ProtocolLinkParser {
         )
     }
 
+    private fun parseAnytls(link: String): VpnProfile? {
+        val uri = safeUri(link) ?: return null
+        val password = decodeUriComponent(uri.rawUserInfo.orEmpty())
+        val host = uri.host.orEmpty().trim()
+        val port = if (uri.port == -1) 443 else uri.port
+        if (port !in 1..65535) return null
+        if (password.isBlank() || host.isBlank()) return null
+
+        val query = parseQuery(uri.rawQuery, ::decodeUriComponent)
+        val sni = query["sni"].orEmpty().ifBlank { host }
+        return VpnProfile(
+            id = UUID.randomUUID().toString(),
+            name = decodeUriComponent(uri.rawFragment.orEmpty()).ifBlank { "AnyTLS $host:$port" },
+            host = host,
+            port = port,
+            password = password,
+            method = ConnectionMode.ANYTLS.family,
+            connectionMode = ConnectionMode.ANYTLS.id,
+            sslEnabled = true,
+            sni = sni,
+            payload = optionsString(
+                "security" to "tls",
+                "sni" to sni,
+                "fp" to query["fp"].orEmpty(),
+                "alpn" to query["alpn"].orEmpty()
+            ),
+            proxy = ProxyConfig(),
+            tagsRaw = "anytls",
+            enabled = true
+        )
+    }
+
+    /**
+     * Imports a plain (no TLS) proxy link: socks://[user:pass@]host[:port]
+     * and http://[user:pass@]host[:port]. A path is rejected so a plain
+     * subscription URL is never mistaken for a proxy.
+     */
+    private fun parsePlainProxy(link: String, mode: ConnectionMode, defaultPort: Int): VpnProfile? {
+        val uri = safeUri(link) ?: return null
+        val host = uri.host.orEmpty().trim()
+        val port = if (uri.port == -1) defaultPort else uri.port
+        if (host.isBlank() || port !in 1..65535) return null
+        if (uri.rawPath.orEmpty() !in setOf("", "/")) return null
+        val userInfo = decodeUriComponent(uri.rawUserInfo.orEmpty())
+        val username = userInfo.substringBefore(':').trim()
+        val password = userInfo.substringAfter(':', "").trim()
+        if (password.isNotBlank() && username.isBlank()) return null
+        return VpnProfile(
+            id = UUID.randomUUID().toString(),
+            name = decodeUriComponent(uri.rawFragment.orEmpty()).ifBlank { "${mode.label} $host:$port" },
+            host = host,
+            port = port,
+            username = username,
+            password = password,
+            method = mode.family,
+            connectionMode = mode.id,
+            sslEnabled = false,
+            proxy = ProxyConfig(),
+            tagsRaw = mode.family,
+            enabled = true
+        )
+    }
+
     private fun parseHysteria2(link: String): VpnProfile? {
         val uri = safeUri(link) ?: return null
         val auth = decodeUriComponent(uri.rawUserInfo.orEmpty())
@@ -488,6 +554,7 @@ object ProtocolLinkParser {
         return when (protocol) {
             "vless", "vmess" -> parseXrayVnext(protocol, outbound, settings, stream)
             "trojan" -> parseXrayTrojan(outbound, settings, stream)
+            "anytls" -> parseXrayAnytls(outbound, settings, stream)
             "hysteria", "hysteria2" -> parseXrayHysteria(outbound, settings, stream)
             else -> null
         }
@@ -500,12 +567,22 @@ object ProtocolLinkParser {
         stream: JSONObject
     ): VpnProfile? {
         // Import only settings the manual editor and outbound builder can preserve.
-        val tls = stream.optJSONObject("tlsSettings") ?: return null
-        if (!stream.optString("security").equals("tls", true) ||
+        // A proxy without TLS (no security, or "none", and no tlsSettings)
+        // imports as a plain proxy mode; anything else must be strict TLS.
+        val security = stream.optString("security").lowercase()
+        val plain = security.isBlank() || security == "none"
+        val tls = stream.optJSONObject("tlsSettings")
+        if (plain) {
+            if (tls != null ||
+                stream.keys().asSequence().any { it !in setOf("security", "network") } ||
+                stream.optString("network") !in setOf("", "tcp", "raw")
+            ) return null
+        } else if (tls == null || security != "tls" ||
             stream.optString("network") !in setOf("", "tcp", "raw") ||
             stream.keys().asSequence().any { it !in setOf("security", "network", "tlsSettings") } ||
-            tls.keys().asSequence().any { it != "serverName" } ||
-            settings.keys().asSequence().any { it !in setOf("address", "port", "user", "pass", "level", "email") } ||
+            tls.keys().asSequence().any { it != "serverName" }
+        ) return null
+        if (settings.keys().asSequence().any { it !in setOf("address", "port", "user", "pass", "level", "email") } ||
             outbound.has("proxySettings") || outbound.has("sendThrough") || outbound.has("mux")
         ) return null
 
@@ -514,7 +591,12 @@ object ProtocolLinkParser {
         val user = settings.optString("user")
         val password = settings.optString("pass")
         if (host.isBlank() || port !in 1..65535 || (password.isNotEmpty() && user.isBlank())) return null
-        val mode = if (protocol == "http") ConnectionMode.HTTPS_PROXY else ConnectionMode.SOCKS5_TLS
+        val mode = when {
+            protocol == "http" && plain -> ConnectionMode.HTTP_PLAIN
+            protocol == "http" -> ConnectionMode.HTTPS_PROXY
+            plain -> ConnectionMode.SOCKS5_PLAIN
+            else -> ConnectionMode.SOCKS5_TLS
+        }
         return VpnProfile(
             name = outbound.optString("tag").ifBlank { "${mode.label} $host:$port" },
             host = host,
@@ -523,8 +605,8 @@ object ProtocolLinkParser {
             password = password,
             method = mode.family,
             connectionMode = mode.id,
-            sslEnabled = true,
-            sni = tls.optString("serverName"),
+            sslEnabled = !plain,
+            sni = tls?.optString("serverName").orEmpty(),
             enabled = true
         )
     }
@@ -594,6 +676,34 @@ object ProtocolLinkParser {
             sni = options["sni"].orEmpty().ifBlank { host },
             payload = optionsString(*options.entries.map { it.key to it.value }.toTypedArray()),
             tagsRaw = "trojan,xray-json",
+            enabled = true
+        )
+    }
+
+    private fun parseXrayAnytls(
+        outbound: JSONObject,
+        settings: JSONObject,
+        stream: JSONObject
+    ): VpnProfile? {
+        val host = settings.optString("address").trim()
+        val port = settings.optInt("port", 443)
+        val password = settings.optString("password")
+        if (host.isBlank() || port !in 1..65535 || password.isBlank()) return null
+        if (!stream.optString("security").equals("tls", true)) return null
+        if (stream.optString("network") !in setOf("", "tcp", "raw")) return null
+        val options = extractStreamOptions(stream, host)
+        return VpnProfile(
+            id = UUID.randomUUID().toString(),
+            name = outbound.optString("tag").ifBlank { "AnyTLS $host:$port" },
+            host = host,
+            port = port,
+            password = password,
+            method = ConnectionMode.ANYTLS.family,
+            connectionMode = ConnectionMode.ANYTLS.id,
+            sslEnabled = true,
+            sni = options["sni"].orEmpty().ifBlank { host },
+            payload = optionsString(*options.entries.map { it.key to it.value }.toTypedArray()),
+            tagsRaw = "anytls,xray-json",
             enabled = true
         )
     }

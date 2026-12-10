@@ -66,6 +66,82 @@ public class OvpnUnitTest {
     }
 
     @Test
+    public void tlsSniComesFromDirectiveOrVerifyX509Name() throws Exception {
+        String base = "client\ndev tun\nproto tcp\nremote vpn.example.com 443\nauth-user-pass\n"
+                + "<ca>\n" + CA + "\n</ca>\n";
+        OvpnConfig explicit = OvpnConfig.parse(base + "tls-sni sni.example.net\n");
+        assertEquals("sni.example.net", explicit.effectiveSniHost());
+        assertEquals("sni.example.net", explicit.sniHost);
+        OvpnConfig fromVerify = OvpnConfig.parse(base + "verify-x509-name vpn.example.com\n");
+        assertEquals("vpn.example.com", fromVerify.effectiveSniHost());
+        assertNull(fromVerify.sniHost);
+        // A distinguished name is not a host name: no SNI is sent.
+        OvpnConfig dn = OvpnConfig.parse(base + "verify-x509-name /C=US/O=Example\n");
+        assertNull(dn.effectiveSniHost());
+        OvpnConfig none = OvpnConfig.parse(base);
+        assertNull(none.effectiveSniHost());
+    }
+
+    @Test
+    public void tlsSniRejectsIpLiterals() {
+        expectError("client\ndev tun\nproto tcp\nremote vpn.example.com 443\nauth-user-pass\n"
+                + "<ca>\n" + CA + "\n</ca>\ntls-sni 10.0.0.1\n");
+    }
+
+    @Test
+    public void clientHelloCarriesSni() throws Exception {
+        javax.net.ssl.SSLContext context = javax.net.ssl.SSLContext.getInstance("TLS");
+        context.init(null, null, null);
+        OvpnTls tls = new OvpnTls(context, "sni.example.net", 443);
+        tls.start();
+        byte[] hello = tls.takeOutgoing();
+        assertTrue("ClientHello expected", hello.length > 0);
+        assertEquals("sni.example.net", sniInClientHello(hello));
+    }
+
+    @Test
+    public void clientHelloWithoutSniHasNoSniExtension() throws Exception {
+        javax.net.ssl.SSLContext context = javax.net.ssl.SSLContext.getInstance("TLS");
+        context.init(null, null, null);
+        OvpnTls tls = new OvpnTls(context);
+        tls.start();
+        byte[] hello = tls.takeOutgoing();
+        assertTrue("ClientHello expected", hello.length > 0);
+        assertNull(sniInClientHello(hello));
+    }
+
+    /** SNI host name of a TLS ClientHello record, or null when absent. */
+    private static String sniInClientHello(byte[] record) {
+        if (record.length < 9 || record[0] != 0x16 || record[5] != 0x01) return null;
+        int pos = 9;
+        pos += 2 + 32; // client version + random
+        int sessionLen = record[pos++] & 0xFF;
+        pos += sessionLen;
+        int suitesLen = ((record[pos] & 0xFF) << 8) | (record[pos + 1] & 0xFF);
+        pos += 2 + suitesLen;
+        int compLen = record[pos++] & 0xFF;
+        pos += compLen;
+        int extLen = ((record[pos] & 0xFF) << 8) | (record[pos + 1] & 0xFF);
+        pos += 2;
+        int end = pos + extLen;
+        while (pos + 4 <= end) {
+            int type = ((record[pos] & 0xFF) << 8) | (record[pos + 1] & 0xFF);
+            int len = ((record[pos + 2] & 0xFF) << 8) | (record[pos + 3] & 0xFF);
+            pos += 4;
+            if (type == 0) {
+                int p = pos + 2; // server_name_list length
+                if (record[p] == 0) {
+                    int nameLen = ((record[p + 1] & 0xFF) << 8) | (record[p + 2] & 0xFF);
+                    return new String(record, p + 3, nameLen, java.nio.charset.StandardCharsets.UTF_8);
+                }
+                return "";
+            }
+            pos += len;
+        }
+        return null;
+    }
+
+    @Test
     public void tlsAuthPacketsRoundTripBetweenOppositeDirections() throws Exception {
         byte[] staticKey = OvpnStaticKey.parse(key());
         OvpnControlWrapper client = new OvpnControlWrapper.TlsAuth(staticKey, 1, "SHA256");

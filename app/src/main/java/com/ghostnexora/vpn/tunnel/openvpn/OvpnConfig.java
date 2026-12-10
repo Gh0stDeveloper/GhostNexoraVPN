@@ -86,6 +86,8 @@ public final class OvpnConfig {
     public final boolean remoteCertTlsServer;
     public final String verifyX509Name;
     public final String verifyX509Type;
+    /** Explicit SNI host from the app-only {@code tls-sni} directive, or null. */
+    public final String sniHost;
     public final int renegSeconds;
     public final int pingSeconds;
     public final int pingRestartSeconds;
@@ -116,6 +118,7 @@ public final class OvpnConfig {
         remoteCertTlsServer = b.remoteCertTlsServer;
         verifyX509Name = b.verifyX509Name;
         verifyX509Type = b.verifyX509Type;
+        sniHost = b.sniHost;
         renegSeconds = b.renegSeconds;
         pingSeconds = b.pingSeconds;
         pingRestartSeconds = b.pingRestartSeconds;
@@ -141,12 +144,36 @@ public final class OvpnConfig {
         return result;
     }
 
+    /**
+     * SNI host for the TLS handshake of the control channel: the explicit
+     * {@code tls-sni} directive first, then {@code verify-x509-name} when it
+     * looks like a plain DNS name (a DN such as {@code /C=...} is not a host
+     * name and is ignored). Null means the handshake sends no SNI.
+     */
+    public String effectiveSniHost() {
+        if (sniHost != null && !sniHost.trim().isEmpty()) return sniHost.trim();
+        if (verifyX509Name != null && isHostname(verifyX509Name.trim())) return verifyX509Name.trim();
+        return null;
+    }
+
+    /** True for a plain DNS host name (no IP literal, DN or wildcard prefix). */
+    static boolean isHostname(String value) {
+        if (value == null || value.isEmpty() || value.length() > 253) return false;
+        if (value.contains("/") || value.contains("=") || value.contains(",")
+                || value.contains(":") || value.contains("*") || value.contains(" ")) return false;
+        // An IPv4 literal is not a host name: SNI cannot carry it.
+        if (value.matches("[0-9.]+")) return false;
+        return value.matches("(?i)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*");
+    }
+
     public String transportSummary() {
         Remote first = remotes.get(0);
         String wrap = tlsCryptV2Key != null ? "tls-crypt-v2" : tlsCryptKey != null ? "tls-crypt"
                 : tlsAuthKey != null ? "tls-auth" : OvpnText.get("ovpn_summary_no_wrapper");
         String via = proxy == null ? "" : " · " + OvpnText.get(proxy.http ? "ovpn_summary_http_proxy" : "ovpn_summary_socks_proxy");
-        return (first.tcp ? "TCP" : "UDP") + " · " + wrap + via;
+        String sni = effectiveSniHost();
+        String sniPart = sni == null ? "" : " · SNI " + sni;
+        return (first.tcp ? "TCP" : "UDP") + " · " + wrap + via + sniPart;
     }
 
     // ── Parsing ─────────────────────────────────────────────────────────
@@ -303,6 +330,7 @@ public final class OvpnConfig {
         boolean remoteCertTlsServer;
         String verifyX509Name;
         String verifyX509Type = "subject";
+        String sniHost;
         int renegSeconds = 3600;
         int pingSeconds;
         int pingRestartSeconds;
@@ -449,6 +477,14 @@ public final class OvpnConfig {
                     verifyX509Name = arg(args, 1, name);
                     if (args.size() > 2) verifyX509Type = args.get(2).toLowerCase(Locale.US);
                     break;
+                case "tls-sni": {
+                    // App-only directive (OpenVPN has no tls-sni): the host
+                    // name sent as SNI in the control-channel TLS handshake.
+                    String host = arg(args, 1, name);
+                    if (!isHostname(host)) throw new OvpnException(OvpnText.get("ov_config_28", host));
+                    sniHost = host;
+                    break;
+                }
                 case "reneg-sec":
                     renegSeconds = parseNumber(arg(args, 1, name));
                     break;

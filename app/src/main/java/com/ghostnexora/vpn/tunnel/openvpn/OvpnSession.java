@@ -115,6 +115,16 @@ public final class OvpnSession implements Closeable {
     private int authFailures;
     private OvpnConfig.Proxy proxyOverride;
     private OvpnProxy.PayloadSource payloadSource;
+    /** App-level SNI (profile field); wins over the SNI of the .ovpn file. */
+    private String sniOverride;
+    /**
+     * Local override of the .ovpn remotes (127.0.0.1 through a chain such as
+     * SSH or DNS): the session connects here instead of to the file remotes,
+     * and no proxy is used for it — the transport is already the chain.
+     */
+    private OvpnConfig.Remote remoteOverride;
+    /** Remote of the current connect attempt, for the TLS SNI port. */
+    private OvpnConfig.Remote currentRemote;
 
     public OvpnSession(OvpnConfig config, String username, String password, SocketFactory sockets, Listener listener) {
         this.config = config;
@@ -139,6 +149,21 @@ public final class OvpnSession implements Closeable {
         this.payloadSource = payload;
     }
 
+    /** SNI host from the app profile; blank means "use the .ovpn file". */
+    public void setSniOverride(String sniHost) {
+        this.sniOverride = sniHost;
+    }
+
+    /** Replaces every remote of the .ovpn file with one local endpoint. */
+    public void setRemoteOverride(String host, int port, boolean tcp) {
+        this.remoteOverride = new OvpnConfig.Remote(host, port, tcp);
+    }
+
+    private String effectiveSniHost() {
+        if (sniOverride != null && !sniOverride.trim().isEmpty()) return sniOverride.trim();
+        return config.effectiveSniHost();
+    }
+
     /** Connects to the first reachable remote and waits for the pushed configuration. */
     public OvpnPushReply connect(long timeoutMs) throws OvpnException {
         if (config.authUserPass && (username == null || username.isEmpty())) {
@@ -148,7 +173,9 @@ public final class OvpnSession implements Closeable {
         if (config.offeredCiphers().isEmpty()) {
             throw new OvpnException(OvpnText.get("ov_session_02"));
         }
-        List<OvpnConfig.Remote> remotes = new ArrayList<>(config.remotes);
+        List<OvpnConfig.Remote> remotes = remoteOverride != null
+                ? java.util.Collections.singletonList(remoteOverride)
+                : new ArrayList<>(config.remotes);
         if (config.remoteRandom) Collections.shuffle(remotes, random);
         long deadline = System.currentTimeMillis() + timeoutMs;
         OvpnException last = null;
@@ -228,8 +255,11 @@ public final class OvpnSession implements Closeable {
 
     private OvpnPushReply connectTo(OvpnConfig.Remote remote, long timeoutMs) throws OvpnException {
         resetState();
+        currentRemote = remote;
         status("[OPENVPN] " + OvpnText.get("ovpn_connecting", remote.host + ":" + remote.port, remote.tcp ? "TCP" : "UDP", config.transportSummary().split(" · ")[1]));
-        OvpnConfig.Proxy proxy = proxyOverride != null ? proxyOverride : config.proxy;
+        OvpnConfig.Proxy proxy = remoteOverride != null
+                ? null // the local chain is the transport; a proxy would break it
+                : proxyOverride != null ? proxyOverride : config.proxy;
         if ((proxy != null || payloadSource != null) && !remote.tcp) {
             throw new OvpnException(OvpnText.get("ov_session_04"));
         }
@@ -709,7 +739,8 @@ public final class OvpnSession implements Closeable {
 
         private void startTls() throws IOException, OvpnException {
             try {
-                tls = new OvpnTls(sslContext);
+                tls = new OvpnTls(sslContext, effectiveSniHost(),
+                        currentRemote != null ? currentRemote.port : 0);
                 tls.start();
             } catch (SSLException error) {
                 throw new OvpnException(OvpnText.get("ov_session_27", safe(error)), error);

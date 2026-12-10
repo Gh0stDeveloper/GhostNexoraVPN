@@ -40,6 +40,8 @@ data class TuicOptions(
     val alpn: String = "h3",
     val zeroRtt: Boolean = false,
     val allowInsecure: Boolean = false,
+    /** Optional ECHConfig (PEM) for Encrypted Client Hello on the TUIC TLS. */
+    val echConfig: String = "",
     val extras: Map<String, String> = emptyMap()
 ) {
     @StringRes
@@ -57,12 +59,13 @@ data class TuicOptions(
         )
         if (zeroRtt) values += "zrtt" to "1"
         if (allowInsecure) values += "insecure" to "1"
+        if (echConfig.isNotBlank()) values += "ech" to echConfig.trim()
         extras.forEach { (key, value) -> values += key to value }
         return XrayOptionCodec.encode(values)
     }
 
     companion object {
-        private val knownKeys = setOf("cc", "urm", "alpn", "zrtt", "insecure", "sni")
+        private val knownKeys = setOf("cc", "urm", "alpn", "zrtt", "insecure", "sni", "ech")
 
         private fun flag(value: String?): Boolean =
             value != null && (value == "1" || value.equals("true", true))
@@ -75,6 +78,7 @@ data class TuicOptions(
                 alpn = map["alpn"].orEmpty().ifBlank { "h3" },
                 zeroRtt = flag(map["zrtt"]),
                 allowInsecure = flag(map["insecure"]),
+                echConfig = map["ech"].orEmpty(),
                 extras = map.filterKeys { it !in knownKeys }.filterValues(String::isNotBlank)
             )
         }

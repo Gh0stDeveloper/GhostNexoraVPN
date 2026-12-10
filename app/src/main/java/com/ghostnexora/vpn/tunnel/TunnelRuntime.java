@@ -10,6 +10,7 @@ public final class TunnelRuntime {
     private final DnsTunnelProcess dnsTransport;
     private final OpenVpnTunnel openVpn;
     private final SingboxTunnelProcess singbox;
+    private final NaiveTunnelProcess naive;
 
     TunnelRuntime(ConnectionMode mode, SshTunnelHandle sshHandle) {
         this(mode, sshHandle, null);
@@ -25,11 +26,17 @@ public final class TunnelRuntime {
 
     TunnelRuntime(ConnectionMode mode, SshTunnelHandle sshHandle, DnsTunnelProcess dnsTransport,
                   OpenVpnTunnel openVpn, SingboxTunnelProcess singbox) {
+        this(mode, sshHandle, dnsTransport, openVpn, singbox, null);
+    }
+
+    TunnelRuntime(ConnectionMode mode, SshTunnelHandle sshHandle, DnsTunnelProcess dnsTransport,
+                  OpenVpnTunnel openVpn, SingboxTunnelProcess singbox, NaiveTunnelProcess naive) {
         this.openVpn = openVpn;
         this.mode = mode;
         this.dnsTransport = dnsTransport;
         this.sshHandle = sshHandle;
         this.singbox = singbox;
+        this.naive = naive;
     }
 
     public ConnectionMode getMode() { return mode; }
@@ -52,10 +59,15 @@ public final class TunnelRuntime {
         return singbox == null || singbox.isAlive();
     }
 
+    boolean hasLiveNaive() {
+        return naive == null || naive.isAlive();
+    }
+
     void closeTransport() {
         if (sshHandle != null) sshHandle.close();
         if (dnsTransport != null) dnsTransport.close();
         if (openVpn != null) openVpn.close();
         if (singbox != null) singbox.close();
+        if (naive != null) naive.close();
     }
 }

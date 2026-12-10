@@ -48,6 +48,7 @@ public final class OpenVpnStrings {
             case "ov_config_25": return R.string.ov_config_25;
             case "ov_config_26": return R.string.ov_config_26;
             case "ov_config_27": return R.string.ov_config_27;
+            case "ov_config_28": return R.string.ov_config_28;
             case "ov_controlwrapper_01": return R.string.ov_controlwrapper_01;
             case "ov_credentials_01": return R.string.ov_credentials_01;
             case "ov_credentials_02": return R.string.ov_credentials_02;
@@ -120,6 +121,7 @@ public final class OpenVpnStrings {
             case "ov_statickey_03": return R.string.ov_statickey_03;
             case "ov_statickey_04": return R.string.ov_statickey_04;
             case "ov_tls_01": return R.string.ov_tls_01;
+            case "ov_tls_02": return R.string.ov_tls_02;
             case "ovpn_connecting": return R.string.ovpn_connecting;
             case "ovpn_err_external_file": return R.string.ovpn_err_external_file;
             case "ovpn_server_info": return R.string.ovpn_server_info;

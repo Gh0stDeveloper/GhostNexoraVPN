@@ -72,9 +72,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ghostnexora.vpn.R
 import com.ghostnexora.vpn.data.model.ConnectionMode
 import com.ghostnexora.vpn.data.model.DnsTransport
+import com.ghostnexora.vpn.data.model.HcrIpProtocol
+import com.ghostnexora.vpn.data.model.NaiveProtocol
+import com.ghostnexora.vpn.data.model.SlowDnsEngine
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
 import com.ghostnexora.vpn.data.model.ShadowsocksPlugin
+import com.ghostnexora.vpn.data.model.SnellObfs
+import com.ghostnexora.vpn.data.model.SnellVersion
 import com.ghostnexora.vpn.data.model.TuicCongestion
 import com.ghostnexora.vpn.data.model.TuicUdpRelay
 import com.ghostnexora.vpn.data.model.TlsVerificationMode
@@ -126,10 +131,18 @@ private enum class ProtocolFamily(val label: String, val modes: List<ConnectionM
     TROJAN("Trojan", listOf(ConnectionMode.TROJAN)),
     HYSTERIA("Hysteria2", listOf(ConnectionMode.UDP)),
     TUIC("TUIC", listOf(ConnectionMode.TUIC)),
+    DRAGONCORE("DragonCore", listOf(ConnectionMode.HCR, ConnectionMode.BHTTP)),
+    SHADOWTLS("ShadowTLS", listOf(ConnectionMode.SHADOWTLS)),
+    JUICITY("Juicity", listOf(ConnectionMode.JUICITY)),
+    SNELL("Snell", listOf(ConnectionMode.SNELL)),
+    NAIVE("NaiveProxy", listOf(ConnectionMode.NAIVE)),
     SHADOWSOCKS("Shadowsocks", listOf(ConnectionMode.SHADOWSOCKS)),
     WIREGUARD("WireGuard", listOf(ConnectionMode.WIREGUARD)),
-    OPENVPN("OpenVPN", listOf(ConnectionMode.OPENVPN)),
+    OPENVPN("OpenVPN", listOf(ConnectionMode.OPENVPN, ConnectionMode.OPENVPN_SSH)),
+    ANYTLS("AnyTLS", listOf(ConnectionMode.ANYTLS)),
+    FASTDNS("FastDNS", listOf(ConnectionMode.FASTDNS)),
     TLS_PROXY("Proxy TLS", listOf(ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS)),
+    PLAIN_PROXY("Proxy plano", listOf(ConnectionMode.SOCKS5_PLAIN, ConnectionMode.HTTP_PLAIN)),
     DNSTT("DNSTT", listOf(ConnectionMode.DNSTT));
 
     companion object {
@@ -249,10 +262,14 @@ fun CreateEditProfileScreen(
                 )
             } else {
                 ProtocolSection(state, viewModel, onImportLink = { showLinkDialog = true })
-                if (state.selectedMode == ConnectionMode.OPENVPN) {
-                    OpenVpnSection(state, viewModel)
-                } else {
-                    ServerSection(state, viewModel)
+                when (state.selectedMode) {
+                    ConnectionMode.OPENVPN -> OpenVpnSection(state, viewModel)
+                    ConnectionMode.OPENVPN_SSH -> {
+                        ServerSection(state, viewModel)
+                        OpenVpnSection(state, viewModel)
+                    }
+                    ConnectionMode.FASTDNS -> FastDnsSection(state, viewModel)
+                    else -> ServerSection(state, viewModel)
                 }
                 CredentialsSection(state, viewModel)
 
@@ -261,9 +278,17 @@ fun CreateEditProfileScreen(
                     ConnectionMode.TROJAN -> XraySection(state, viewModel, trojan = true)
                     ConnectionMode.UDP -> HysteriaSection(state, viewModel)
                     ConnectionMode.TUIC -> TuicSection(state, viewModel)
+                    ConnectionMode.HCR -> HcrSection(state, viewModel)
+                    ConnectionMode.BHTTP -> BhttpSection(state, viewModel)
+                    ConnectionMode.SHADOWTLS -> ShadowTlsSection(state, viewModel)
+                    ConnectionMode.JUICITY -> JuicitySection(state, viewModel)
+                    ConnectionMode.SNELL -> SnellSection(state, viewModel)
+                    ConnectionMode.NAIVE -> NaiveSection(state, viewModel)
                     ConnectionMode.DNSTT -> DnsttSection(state, viewModel)
                     ConnectionMode.WIREGUARD -> WireGuardSection(state, viewModel)
                     ConnectionMode.OPENVPN -> OpenVpnTransportSection(state, viewModel)
+                    ConnectionMode.OPENVPN_SSH -> OpenVpnSshSection()
+                    ConnectionMode.FASTDNS -> Unit
                     ConnectionMode.SSH_SLOWDNS -> {
                         SlowDnsSection(state, viewModel)
                         SshTransportSection(state, viewModel)
@@ -320,12 +345,19 @@ private fun ProtocolSection(
                 label = { it.label },
                 onSelect = viewModel::onConnectionModeChange
             )
+            ProtocolFamily.PLAIN_PROXY -> SegmentedSelector(
+                options = family.modes,
+                selected = mode,
+                label = { it.label },
+                onSelect = viewModel::onConnectionModeChange
+            )
             else -> Unit
         }
         Text(mode.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         if (family in setOf(
                 ProtocolFamily.V2RAY, ProtocolFamily.TROJAN, ProtocolFamily.HYSTERIA,
-                ProtocolFamily.SHADOWSOCKS, ProtocolFamily.WIREGUARD
+                ProtocolFamily.SHADOWSOCKS, ProtocolFamily.WIREGUARD, ProtocolFamily.ANYTLS,
+                ProtocolFamily.PLAIN_PROXY
             )
         ) {
             OutlinedButton(onClick = onImportLink, modifier = Modifier.fillMaxWidth()) {
@@ -392,7 +424,7 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
         accent = BrandViolet
     ) {
         when {
-            mode == ConnectionMode.V2RAY || mode == ConnectionMode.TUIC -> FormField(
+            mode == ConnectionMode.V2RAY || mode == ConnectionMode.TUIC || mode == ConnectionMode.JUICITY -> FormField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.editor_uuid),
@@ -404,17 +436,34 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
                     }
                 }
             )
+            mode == ConnectionMode.NAIVE -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.naive_username)
+            )
             mode.isSsh -> FormField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.editor_ssh_user)
             )
-            mode.isTlsProxy -> FormField(
+            mode.isProxy -> FormField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.tls_proxy_username)
             )
             mode == ConnectionMode.OPENVPN -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.openvpn_username),
+                helper = stringResource(R.string.openvpn_credentials_hint)
+            )
+            mode == ConnectionMode.OPENVPN_SSH -> FormField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                label = stringResource(R.string.editor_ssh_user),
+                helper = stringResource(R.string.openvpn_credentials_hint)
+            )
+            mode == ConnectionMode.FASTDNS -> FormField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
                 label = stringResource(R.string.openvpn_username),
@@ -464,13 +513,19 @@ private fun CredentialsSection(state: CreateEditUiState, viewModel: CreateEditVi
 
         if (mode != ConnectionMode.V2RAY) {
             val label = when (mode) {
-                ConnectionMode.SHADOWSOCKS -> stringResource(R.string.shadowsocks_password)
-                ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS -> stringResource(R.string.tls_proxy_password)
+                ConnectionMode.SHADOWSOCKS, ConnectionMode.SHADOWTLS -> stringResource(R.string.shadowsocks_password)
+                ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS,
+                ConnectionMode.HTTP_PLAIN, ConnectionMode.SOCKS5_PLAIN -> stringResource(R.string.tls_proxy_password)
                 ConnectionMode.TROJAN -> stringResource(R.string.editor_trojan_password)
+                ConnectionMode.ANYTLS -> stringResource(R.string.editor_anytls_password)
                 ConnectionMode.UDP -> stringResource(R.string.editor_hysteria_auth)
                 ConnectionMode.TUIC -> stringResource(R.string.tuic_password)
+                ConnectionMode.JUICITY -> stringResource(R.string.juicity_password)
+                ConnectionMode.SNELL -> stringResource(R.string.snell_psk)
+                ConnectionMode.NAIVE -> stringResource(R.string.naive_password)
                 ConnectionMode.WIREGUARD -> stringResource(R.string.wireguard_private_key)
                 ConnectionMode.OPENVPN -> stringResource(R.string.openvpn_password)
+                ConnectionMode.FASTDNS -> stringResource(R.string.openvpn_password)
                 else -> stringResource(R.string.editor_ssh_password)
             }
             FormField(
@@ -942,7 +997,372 @@ private fun TuicSection(state: CreateEditUiState, viewModel: CreateEditViewModel
             checked = options.allowInsecure,
             onCheckedChange = { checked -> viewModel.updateTuic { it.copy(allowInsecure = checked) } }
         )
+        EchConfigField(
+            value = options.echConfig,
+            onValueChange = { value -> viewModel.updateTuic { it.copy(echConfig = value) } }
+        )
     }
+}
+
+// ── HCR (DragonCore) ─────────────────────────────────────────────────────
+
+@Composable
+private fun HcrSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.hcr
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.hcr_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.hcr_use_tls),
+            subtitle = stringResource(R.string.hcr_use_tls_hint),
+            checked = options.useTls,
+            onCheckedChange = { checked -> viewModel.updateHcr { it.copy(useTls = checked) } }
+        )
+        if (options.useTls) {
+            FormField(
+                value = state.sni,
+                onValueChange = viewModel::onSniChange,
+                label = stringResource(R.string.editor_sni),
+                helper = stringResource(R.string.editor_sni_tls_hint),
+                keyboardType = KeyboardType.Uri
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.upload.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(2)
+                    viewModel.updateHcr {
+                        it.copy(upload = digits.toIntOrNull()?.coerceIn(1, 16) ?: it.upload)
+                    }
+                },
+                label = stringResource(R.string.hcr_upload),
+                helper = stringResource(R.string.hcr_upload_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+            FormField(
+                value = options.batch.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(2)
+                    viewModel.updateHcr {
+                        it.copy(batch = digits.toIntOrNull()?.coerceIn(1, 32) ?: it.batch)
+                    }
+                },
+                label = stringResource(R.string.hcr_batch),
+                helper = stringResource(R.string.hcr_batch_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.chunk.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(5)
+                    viewModel.updateHcr {
+                        it.copy(chunk = digits.toIntOrNull()?.coerceIn(0, 32768) ?: it.chunk)
+                    }
+                },
+                label = stringResource(R.string.hcr_chunk),
+                helper = stringResource(R.string.hcr_chunk_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+            FormField(
+                value = options.connectTimeoutSec.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(3)
+                    viewModel.updateHcr {
+                        it.copy(connectTimeoutSec = digits.toIntOrNull()?.coerceIn(1, 120)
+                            ?: it.connectTimeoutSec)
+                    }
+                },
+                label = stringResource(R.string.hcr_timeout),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        FormField(
+            value = options.retries.toString(),
+            onValueChange = { value ->
+                val digits = value.filter(Char::isDigit).take(2)
+                viewModel.updateHcr {
+                    it.copy(retries = digits.toIntOrNull()?.coerceIn(0, 10) ?: it.retries)
+                }
+            },
+            label = stringResource(R.string.hcr_retries),
+            keyboardType = KeyboardType.Number
+        )
+        SwitchRow(
+            title = stringResource(R.string.hcr_adaptive),
+            subtitle = stringResource(R.string.hcr_adaptive_hint),
+            checked = options.adaptiveDownload,
+            onCheckedChange = { checked -> viewModel.updateHcr { it.copy(adaptiveDownload = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.hcr_calibration),
+            subtitle = stringResource(R.string.hcr_calibration_hint),
+            checked = options.autoCalibration,
+            onCheckedChange = { checked -> viewModel.updateHcr { it.copy(autoCalibration = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.hcr_resolve_dns),
+            subtitle = stringResource(R.string.hcr_resolve_dns_hint),
+            checked = options.resolveDns,
+            onCheckedChange = { checked -> viewModel.updateHcr { it.copy(resolveDns = checked) } }
+        )
+        FieldCaption(stringResource(R.string.hcr_ip_protocol))
+        SegmentedSelector(
+            options = HcrIpProtocol.entries,
+            selected = options.ipProtocol,
+            label = { it.label },
+            onSelect = { ip -> viewModel.updateHcr { it.copy(ipProtocol = ip) } }
+        )
+    }
+}
+
+// ── NaiveProxy (binario naive) ───────────────────────────────────────────
+
+@Composable
+private fun NaiveSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.naive
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.naive_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FieldCaption(stringResource(R.string.naive_protocol))
+        SegmentedSelector(
+            options = NaiveProtocol.entries,
+            selected = options.protocol,
+            label = { it.label },
+            onSelect = { protocol -> viewModel.updateNaive { it.copy(protocol = protocol) } }
+        )
+    }
+}
+
+// ── ShadowTLS v3 (sing-box) ──────────────────────────────────────────────
+
+@Composable
+private fun ShadowTlsSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.shadowTls
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.shadowtls_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        DropdownField(
+            label = stringResource(R.string.shadowsocks_cipher),
+            options = ShadowsocksCipher.entries,
+            selected = options.cipher,
+            display = { it.id },
+            onSelect = { cipher -> viewModel.updateShadowTls { it.copy(cipher = cipher) } }
+        )
+        FormField(
+            value = options.shadowTlsPassword,
+            onValueChange = { value -> viewModel.updateShadowTls { it.copy(shadowTlsPassword = value) } },
+            label = stringResource(R.string.shadowtls_password),
+            helper = stringResource(R.string.shadowtls_password_hint),
+            keyboardType = KeyboardType.Password,
+            visualTransformation = PasswordVisualTransformation()
+        )
+        SwitchRow(
+            title = stringResource(R.string.tuic_allow_insecure),
+            subtitle = stringResource(R.string.tuic_allow_insecure_hint),
+            checked = options.allowInsecure,
+            onCheckedChange = { checked -> viewModel.updateShadowTls { it.copy(allowInsecure = checked) } }
+        )
+        EchConfigField(
+            value = options.echConfig,
+            onValueChange = { value -> viewModel.updateShadowTls { it.copy(echConfig = value) } }
+        )
+    }
+}
+
+// ── BHTTP (DragonCore) ───────────────────────────────────────────────────
+
+@Composable
+private fun BhttpSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.bhttp
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.bhttp_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.bhttp_use_tls),
+            subtitle = stringResource(R.string.bhttp_use_tls_hint),
+            checked = options.useTls,
+            onCheckedChange = { checked -> viewModel.updateBhttp { it.copy(useTls = checked) } }
+        )
+        if (options.useTls) {
+            FormField(
+                value = state.sni,
+                onValueChange = viewModel::onSniChange,
+                label = stringResource(R.string.editor_sni),
+                helper = stringResource(R.string.editor_sni_tls_hint),
+                keyboardType = KeyboardType.Uri
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.upSlots.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(1)
+                    viewModel.updateBhttp {
+                        it.copy(upSlots = digits.toIntOrNull()?.coerceIn(1, 8) ?: it.upSlots)
+                    }
+                },
+                label = stringResource(R.string.bhttp_up_slots),
+                helper = stringResource(R.string.bhttp_up_slots_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+            FormField(
+                value = options.downSlots.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(1)
+                    viewModel.updateBhttp {
+                        it.copy(downSlots = digits.toIntOrNull()?.coerceIn(1, 8) ?: it.downSlots)
+                    }
+                },
+                label = stringResource(R.string.bhttp_down_slots),
+                helper = stringResource(R.string.bhttp_down_slots_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.connectTimeoutSec.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(3)
+                    viewModel.updateBhttp {
+                        it.copy(connectTimeoutSec = digits.toIntOrNull()?.coerceIn(1, 120)
+                            ?: it.connectTimeoutSec)
+                    }
+                },
+                label = stringResource(R.string.bhttp_timeout),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+            FormField(
+                value = options.retries.toString(),
+                onValueChange = { value ->
+                    val digits = value.filter(Char::isDigit).take(2)
+                    viewModel.updateBhttp {
+                        it.copy(retries = digits.toIntOrNull()?.coerceIn(0, 10) ?: it.retries)
+                    }
+                },
+                label = stringResource(R.string.bhttp_retries),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        SwitchRow(
+            title = stringResource(R.string.bhttp_resolve_dns),
+            checked = options.resolveDns,
+            onCheckedChange = { checked -> viewModel.updateBhttp { it.copy(resolveDns = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.bhttp_jthcp),
+            subtitle = stringResource(R.string.bhttp_jthcp_hint),
+            checked = options.jthcp,
+            onCheckedChange = { checked -> viewModel.updateBhttp { it.copy(jthcp = checked) } }
+        )
+    }
+}
+
+// ── Juicity (sing-box) ─────────────────────────────────────────────────────
+
+@Composable
+private fun JuicitySection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.juicity
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.juicity_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FieldCaption(stringResource(R.string.tuic_congestion))
+        SegmentedSelector(
+            options = TuicCongestion.entries,
+            selected = options.congestion,
+            label = { it.label },
+            onSelect = { cc -> viewModel.updateJuicity { it.copy(congestion = cc) } }
+        )
+        FormField(
+            value = options.alpn,
+            onValueChange = { value -> viewModel.updateJuicity { it.copy(alpn = value.trim()) } },
+            label = stringResource(R.string.editor_alpn),
+            placeholder = "h3"
+        )
+        SwitchRow(
+            title = stringResource(R.string.tuic_allow_insecure),
+            subtitle = stringResource(R.string.tuic_allow_insecure_hint),
+            checked = options.allowInsecure,
+            onCheckedChange = { checked -> viewModel.updateJuicity { it.copy(allowInsecure = checked) } }
+        )
+        EchConfigField(
+            value = options.echConfig,
+            onValueChange = { value -> viewModel.updateJuicity { it.copy(echConfig = value) } }
+        )
+    }
+}
+
+// ── Snell (sing-box) ───────────────────────────────────────────────────────
+
+@Composable
+private fun SnellSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.snell
+    SectionCard(
+        title = stringResource(R.string.editor_section_transport),
+        subtitle = stringResource(R.string.snell_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FieldCaption(stringResource(R.string.snell_version))
+        SegmentedSelector(
+            options = SnellVersion.entries,
+            selected = options.version,
+            label = { it.label },
+            onSelect = { version -> viewModel.updateSnell { it.copy(version = version) } }
+        )
+        FieldCaption(stringResource(R.string.snell_obfs))
+        SegmentedSelector(
+            options = SnellObfs.entries,
+            selected = options.obfs,
+            label = { it.label },
+            onSelect = { obfs -> viewModel.updateSnell { it.copy(obfs = obfs) } }
+        )
+        if (options.obfs != SnellObfs.NONE) {
+            FormField(
+                value = options.obfsHost,
+                onValueChange = { value -> viewModel.updateSnell { it.copy(obfsHost = value.trim()) } },
+                label = stringResource(R.string.snell_obfs_host),
+                helper = stringResource(R.string.snell_obfs_host_hint),
+                keyboardType = KeyboardType.Uri
+            )
+        }
+    }
+}
+
+// ── ECH (sing-box TLS) ─────────────────────────────────────────────────────
+
+/** Optional ECHConfig (PEM) field, shared by the sing-box TLS outbounds. */
+@Composable
+private fun EchConfigField(value: String, onValueChange: (String) -> Unit) {
+    FormField(
+        value = value,
+        onValueChange = onValueChange,
+        label = stringResource(R.string.ech_config),
+        helper = stringResource(R.string.ech_config_hint),
+        placeholder = stringResource(R.string.ech_config_placeholder),
+        singleLine = false,
+        minLines = 3,
+        monospace = true
+    )
 }
 
 // ── SSH and TLS proxies ──────────────────────────────────────────────────
@@ -968,6 +1388,26 @@ private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditV
                     }
                 ),
                 keyboardType = KeyboardType.Uri
+            )
+        }
+        if (mode == ConnectionMode.ANYTLS) {
+            // AnyTLS is TCP + TLS only: fingerprint and ALPN are its only
+            // transport options; the SNI field above already applies.
+            val options = state.xray
+            DropdownField(
+                label = stringResource(R.string.editor_fingerprint),
+                options = XrayChoices.fingerprints,
+                selected = options.fingerprint.ifBlank { XrayChoices.DEFAULT_FINGERPRINT },
+                display = { it },
+                helper = stringResource(R.string.editor_fingerprint_hint),
+                onSelect = { fp -> viewModel.updateXray { it.copy(fingerprint = fp) } }
+            )
+            DropdownField(
+                label = stringResource(R.string.editor_alpn),
+                options = (XrayChoices.alpnPresets + options.alpn).distinct(),
+                selected = options.alpn,
+                display = { it.ifBlank { stringResource(R.string.editor_default_value) } },
+                onSelect = { alpn -> viewModel.updateXray { it.copy(alpn = alpn) } }
             )
         }
         if (mode.isSsh && mode.usesTls) {
@@ -1046,8 +1486,9 @@ private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditV
     }
 }
 
+/** Imports a .ovpn file (max 512 KB) and hands its text and name to the caller. */
 @Composable
-private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+private fun OvpnImportButton(onLoaded: (String, String?) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var readError by rememberSaveable { mutableStateOf<String?>(null) }
     val unreadable = stringResource(R.string.openvpn_err_read)
@@ -1069,9 +1510,22 @@ private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewMo
             readError = unreadable
         } else {
             readError = null
-            viewModel.onOvpnChange(loaded.first, loaded.second)
+            onLoaded(loaded.first, loaded.second)
         }
     }
+    Button(
+        onClick = { picker.launch(arrayOf("*/*")) },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(Dimens.SpaceSM))
+        Text(stringResource(R.string.openvpn_pick_file))
+    }
+    readError?.let { InfoBanner(it, tone = BannerTone.ERROR) }
+}
+
+@Composable
+private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
     val parsed = remember(state.payload) {
         if (state.payload.isBlank()) null
         else runCatching { com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(state.payload) }
@@ -1081,15 +1535,7 @@ private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewMo
         subtitle = stringResource(R.string.openvpn_section_hint),
         icon = Icons.Outlined.Dns
     ) {
-        Button(
-            onClick = { picker.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(Dimens.SpaceSM))
-            Text(stringResource(R.string.openvpn_pick_file))
-        }
-        readError?.let { InfoBanner(it, tone = BannerTone.ERROR) }
+        OvpnImportButton { text, name -> viewModel.onOvpnChange(text, name) }
         parsed?.onSuccess { config ->
             val first = config.remotes.first()
             ValueRow(stringResource(R.string.openvpn_server), "${first.host}:${first.port}")
@@ -1118,13 +1564,23 @@ private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewMo
             minLines = 5,
             monospace = true
         )
+        FormField(
+            value = state.sni,
+            onValueChange = viewModel::onSniChange,
+            label = stringResource(R.string.openvpn_sni),
+            helper = stringResource(R.string.openvpn_sni_hint),
+            keyboardType = KeyboardType.Uri
+        )
     }
 }
 
 @Composable
 private fun OpenVpnTransportSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
     var enabled by rememberSaveable {
-        mutableStateOf(state.proxyHost.isNotBlank() || state.transportPayload.isNotBlank())
+        mutableStateOf(
+            state.proxyHost.isNotBlank() || state.transportPayload.isNotBlank()
+                || state.proxyUsername.isNotBlank() || state.proxyHeaders.isNotBlank()
+        )
     }
     val remote = remember(state.payload) {
         runCatching { com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(state.payload).remotes.first() }.getOrNull()
@@ -1170,6 +1626,31 @@ private fun OpenVpnTransportSection(state: CreateEditUiState, viewModel: CreateE
                 label = { if (it == "http") "HTTP CONNECT" else "SOCKS5" },
                 onSelect = viewModel::onProxyTypeChange
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+                FormField(
+                    value = state.proxyUsername,
+                    onValueChange = viewModel::onProxyUsernameChange,
+                    label = stringResource(R.string.openvpn_proxy_username),
+                    modifier = Modifier.weight(0.5f)
+                )
+                FormField(
+                    value = state.proxyPassword,
+                    onValueChange = viewModel::onProxyPasswordChange,
+                    label = stringResource(R.string.openvpn_proxy_password),
+                    keyboardType = KeyboardType.Password,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.weight(0.5f)
+                )
+            }
+            FormField(
+                value = state.proxyHeaders,
+                onValueChange = viewModel::onProxyHeadersChange,
+                label = stringResource(R.string.openvpn_proxy_headers),
+                helper = stringResource(R.string.openvpn_proxy_headers_hint),
+                singleLine = false,
+                minLines = 2,
+                monospace = true
+            )
             AdvancedPayloadEditor(
                 payload = state.transportPayload,
                 host = remote?.host ?: "",
@@ -1180,6 +1661,121 @@ private fun OpenVpnTransportSection(state: CreateEditUiState, viewModel: CreateE
                 onPayloadChange = viewModel::onTransportPayloadChange
             )
         }
+    }
+}
+
+@Composable
+private fun OpenVpnSshSection() {
+    SectionCard(
+        title = stringResource(R.string.openvpn_ssh_section),
+        subtitle = stringResource(R.string.openvpn_ssh_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        InfoBanner(stringResource(R.string.openvpn_ssh_info), tone = BannerTone.INFO)
+    }
+}
+
+@Composable
+private fun FastDnsSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val options = state.fastDns
+    val parsed = remember(options.ovpnProfile) {
+        if (options.ovpnProfile.isBlank()) null
+        else runCatching { com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(options.ovpnProfile) }
+    }
+    SectionCard(
+        title = stringResource(R.string.fastdns_section),
+        subtitle = stringResource(R.string.fastdns_section_hint),
+        icon = Icons.Outlined.SettingsEthernet
+    ) {
+        FormField(
+            value = options.dnsServer,
+            onValueChange = { value -> viewModel.updateFastDns { it.copy(dnsServer = value.trim()) } },
+            label = stringResource(R.string.fastdns_dns_server),
+            helper = stringResource(R.string.fastdns_dns_server_hint),
+            keyboardType = KeyboardType.Uri,
+            monospace = true
+        )
+        FormField(
+            value = options.domain,
+            onValueChange = { value -> viewModel.updateFastDns { it.copy(domain = value.trim()) } },
+            label = stringResource(R.string.fastdns_domain),
+            helper = stringResource(R.string.fastdns_domain_hint),
+            keyboardType = KeyboardType.Uri,
+            monospace = true
+        )
+        FormField(
+            value = options.publicKey,
+            onValueChange = { value -> viewModel.updateFastDns { it.copy(publicKey = value.trim()) } },
+            label = stringResource(R.string.fastdns_pubkey),
+            helper = stringResource(R.string.fastdns_pubkey_hint),
+            monospace = true,
+            singleLine = false,
+            minLines = 2
+        )
+        FieldCaption(stringResource(R.string.fastdns_transport))
+        SegmentedSelector(
+            options = DnsTransport.entries,
+            selected = options.transport,
+            label = { it.label },
+            onSelect = { transport ->
+                viewModel.updateFastDns {
+                    it.copy(
+                        transport = transport,
+                        dnsServer = when (transport) {
+                            DnsTransport.DOH -> if (it.dnsServer.startsWith("https://")) it.dnsServer else "https://dns.google/dns-query"
+                            DnsTransport.DOT -> if (it.dnsServer.startsWith("https://") || it.dnsServer.endsWith(":53")) "dns.google:853" else it.dnsServer
+                            DnsTransport.UDP -> if (it.dnsServer.startsWith("https://") || it.dnsServer.endsWith(":853")) "1.1.1.1:53" else it.dnsServer
+                        }
+                    )
+                }
+            }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSM)) {
+            FormField(
+                value = options.localPort,
+                onValueChange = { value -> viewModel.updateFastDns { it.copy(localPort = value.filter(Char::isDigit).take(5)) } },
+                label = stringResource(R.string.fastdns_local_port),
+                helper = stringResource(R.string.fastdns_local_port_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(0.5f)
+            )
+            FormField(
+                value = options.pollMs,
+                onValueChange = { value -> viewModel.updateFastDns { it.copy(pollMs = value.filter(Char::isDigit).take(5)) } },
+                label = stringResource(R.string.fastdns_poll),
+                helper = stringResource(R.string.fastdns_poll_hint),
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(0.5f)
+            )
+        }
+        FieldCaption(stringResource(R.string.fastdns_ovpn))
+        OvpnImportButton { text, name -> viewModel.onFastDnsOvpnChange(text, name) }
+        parsed?.onSuccess { config ->
+            val first = config.remotes.first()
+            ValueRow(stringResource(R.string.openvpn_server), "${first.host}:${first.port}")
+            ValueRow(stringResource(R.string.openvpn_transport), config.transportSummary())
+            if (!first.tcp) {
+                InfoBanner(stringResource(R.string.tm_fastdns_tcp), tone = BannerTone.WARNING)
+            }
+        }?.onFailure { failure ->
+            InfoBanner(failure.message ?: stringResource(R.string.openvpn_err_read), tone = BannerTone.ERROR)
+        }
+        FormField(
+            value = options.ovpnProfile,
+            onValueChange = { value -> viewModel.updateFastDns { it.copy(ovpnProfile = value) } },
+            label = stringResource(R.string.fastdns_ovpn),
+            helper = stringResource(R.string.fastdns_ovpn_hint),
+            singleLine = false,
+            minLines = 5,
+            monospace = true
+        )
+        FormField(
+            value = state.sni,
+            onValueChange = viewModel::onSniChange,
+            label = stringResource(R.string.openvpn_sni),
+            helper = stringResource(R.string.openvpn_sni_hint),
+            keyboardType = KeyboardType.Uri
+        )
     }
 }
 
@@ -1231,6 +1827,39 @@ private fun SlowDnsSection(state: CreateEditUiState, viewModel: CreateEditViewMo
             ),
             keyboardType = KeyboardType.Uri,
             monospace = true
+        )
+        DropdownField(
+            label = stringResource(R.string.slowdns_engine),
+            options = SlowDnsEngine.entries,
+            selected = options.engine,
+            display = { stringResource(it.labelRes) },
+            onSelect = { engine -> viewModel.updateSlowDns { it.copy(engine = engine) } },
+            helper = stringResource(R.string.slowdns_engine_hint),
+            description = { stringResource(it.descriptionRes) }
+        )
+        SwitchRow(
+            title = stringResource(R.string.slowdns_authoritative),
+            subtitle = stringResource(R.string.slowdns_authoritative_hint),
+            checked = options.authoritative,
+            onCheckedChange = { checked -> viewModel.updateSlowDns { it.copy(authoritative = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.slowdns_noise),
+            subtitle = stringResource(R.string.slowdns_noise_hint),
+            checked = options.noise,
+            onCheckedChange = { checked -> viewModel.updateSlowDns { it.copy(noise = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.slowdns_stealth),
+            subtitle = stringResource(R.string.slowdns_stealth_hint),
+            checked = options.stealth,
+            onCheckedChange = { checked -> viewModel.updateSlowDns { it.copy(stealth = checked) } }
+        )
+        SwitchRow(
+            title = stringResource(R.string.slowdns_boost),
+            subtitle = stringResource(R.string.slowdns_boost_hint),
+            checked = options.boost,
+            onCheckedChange = { checked -> viewModel.updateSlowDns { it.copy(boost = checked) } }
         )
     }
 }

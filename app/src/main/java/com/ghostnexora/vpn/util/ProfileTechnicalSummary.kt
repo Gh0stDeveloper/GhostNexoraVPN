@@ -42,10 +42,14 @@ object ProfileTechnicalSummaries {
             ConnectionMode.DNSTT -> "DNSTT + Xray"
             ConnectionMode.HTTPS_PROXY -> "HTTPS CONNECT"
             ConnectionMode.SOCKS5_TLS -> "SOCKS5 + TLS"
+            ConnectionMode.SOCKS5_PLAIN -> "SOCKS5"
+            ConnectionMode.HTTP_PLAIN -> "HTTP"
             ConnectionMode.SHADOWSOCKS -> "SHADOWSOCKS"
             ConnectionMode.TROJAN -> "TROJAN"
+            ConnectionMode.ANYTLS -> "ANYTLS"
             ConnectionMode.UDP -> "HYSTERIA2"
             ConnectionMode.TUIC -> "TUIC"
+            ConnectionMode.NAIVE -> "NAIVE"
             ConnectionMode.WIREGUARD -> "WIREGUARD"
             ConnectionMode.OPENVPN -> "OPENVPN"
             ConnectionMode.SSH_SLOWDNS -> "SSH + SLOWDNS"
@@ -59,7 +63,7 @@ object ProfileTechnicalSummaries {
                 com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(profile.payload).transportSummary()
             }.getOrDefault("UDP/TCP")
             profile.selectedMode.isWebSocket -> "WebSocket → SSH"
-            profile.selectedMode.isTlsProxy -> "TCP"
+            profile.selectedMode.isProxy -> "TCP"
             profile.selectedMode == ConnectionMode.SHADOWSOCKS ->
                 when (com.ghostnexora.vpn.data.model.ShadowsocksOptions.parse(profile.payload).plugin) {
                     com.ghostnexora.vpn.data.model.ShadowsocksPlugin.NONE -> "TCP/UDP"

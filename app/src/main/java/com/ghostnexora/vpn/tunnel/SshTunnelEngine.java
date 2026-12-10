@@ -82,9 +82,21 @@ public final class SshTunnelEngine {
      *                     endpoint is a local relay (SlowDNS) instead of the server.
      */
     Session connect(VpnProfile profile, String hostKeyAlias) {
+        return connect(profile, hostKeyAlias, null);
+    }
+
+    /**
+     * @param socketFactory overrides the transport socket (HCR/BHTTP run JSch
+     *                      over their own tunnel stream). Null keeps the
+     *                      profile-driven {@link TunnelSocketFactory}.
+     */
+    Session connect(VpnProfile profile, String hostKeyAlias, SocketFactory socketFactory) {
         if (profile == null) throw new IllegalArgumentException("profile == null");
         ConnectionMode mode = profile.getSelectedMode();
-        if (!mode.isSsh()) throw new IllegalArgumentException(AppText.get(R.string.ssh_01, mode.getLabel()));
+        // OpenVPN over SSH reuses the plain SSH transport: the SSH endpoint
+        // is the profile host/port and the OpenVPN leg runs over a local
+        // forwarding of that session.
+        if (!mode.isSsh() && mode != ConnectionMode.OPENVPN_SSH) throw new IllegalArgumentException(AppText.get(R.string.ssh_01, mode.getLabel()));
 
         String transportHost = profile.getHost().trim();
         int transportPort = clampPort(profile.getPort());
@@ -114,7 +126,9 @@ public final class SshTunnelEngine {
             session.setServerAliveInterval(15_000);
             session.setServerAliveCountMax(3);
             session.setTimeout(25_000);
-            session.setSocketFactory(new TunnelSocketFactory(profile, onStatus, socketConnector));
+            session.setSocketFactory(socketFactory != null
+                    ? socketFactory
+                    : new TunnelSocketFactory(profile, onStatus, socketConnector));
             try {
                 status("[SSH] " + AppText.get(R.string.ssh_06));
                 session.connect(25_000);
@@ -144,7 +158,16 @@ public final class SshTunnelEngine {
     }
 
     SshTunnelHandle connectWithSocks(VpnProfile profile, String hostKeyAlias) {
-        Session session = connect(profile, hostKeyAlias);
+        return connectWithSocks(profile, hostKeyAlias, null);
+    }
+
+    /** Same as {@link #connectWithSocks(VpnProfile)} over a custom JSch transport socket. */
+    SshTunnelHandle connectWithSocks(VpnProfile profile, SocketFactory socketFactory) {
+        return connectWithSocks(profile, null, socketFactory);
+    }
+
+    SshTunnelHandle connectWithSocks(VpnProfile profile, String hostKeyAlias, SocketFactory socketFactory) {
+        Session session = connect(profile, hostKeyAlias, socketFactory);
         try {
             java.net.InetSocketAddress udpgw = UdpGatewayClient.parseAddress(profile.getUdpgw());
             SshSocksServer socksServer = new SshSocksServer(session, onStatus, udpgw);
@@ -316,7 +339,8 @@ public final class SshTunnelEngine {
     }
 }
 
-final class SshTunnelHandle implements Closeable {
+/** Non-final so HCR/BHTTP handles can extend it and close their transport too. */
+class SshTunnelHandle implements Closeable {
     private final Session session;
     private final SshSocksServer socksServer;
 

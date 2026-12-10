@@ -19,8 +19,9 @@ import java.nio.file.Files;
 
 /**
  * sing-box run as an Android subprocess, exposing a local SOCKS/HTTP (mixed)
- * inbound. Used for TUIC, which Xray-core cannot speak. The Xray TUN routes to
- * {@link #port} through the existing SOCKS-bridge path.
+ * inbound. Used for TUIC, ShadowTLS, Juicity and Snell, which Xray-core
+ * cannot speak (ShadowTLS) or which are served by sing-box by design. The
+ * Xray TUN routes to {@link #port} through the existing SOCKS-bridge path.
  */
 final class SingboxTunnelProcess implements AutoCloseable {
     private final Process process;
@@ -39,9 +40,23 @@ final class SingboxTunnelProcess implements AutoCloseable {
         if (!workDir.exists() && !workDir.mkdirs()) {
             throw new IllegalStateException(AppText.get(R.string.singbox_01));
         }
-        File config = new File(workDir, "tuic-config.json");
+        File config = new File(workDir, "singbox-config.json");
         try {
-            String json = SingboxConfigFactory.INSTANCE.buildTuic(profile, port);
+            String json;
+            switch (profile.getSelectedMode()) {
+                case SHADOWTLS:
+                    json = SingboxConfigFactory.INSTANCE.buildShadowTls(profile, port);
+                    break;
+                case JUICITY:
+                    json = SingboxConfigFactory.INSTANCE.buildJuicity(profile, port);
+                    break;
+                case SNELL:
+                    json = SingboxConfigFactory.INSTANCE.buildSnell(profile, port);
+                    break;
+                default:
+                    json = SingboxConfigFactory.INSTANCE.buildTuic(profile, port);
+                    break;
+            }
             Files.write(config.toPath(), json.getBytes(StandardCharsets.UTF_8));
         } catch (IOException error) {
             throw new IllegalStateException(AppText.get(R.string.singbox_01), error);
@@ -120,7 +135,7 @@ final class SingboxTunnelProcess implements AutoCloseable {
     @Override
     public void close() {
         process.destroyForcibly();
-        File config = new File(workDir, "tuic-config.json");
+        File config = new File(workDir, "singbox-config.json");
         if (config.exists()) {
             //noinspection ResultOfMethodCallIgnored
             config.delete();

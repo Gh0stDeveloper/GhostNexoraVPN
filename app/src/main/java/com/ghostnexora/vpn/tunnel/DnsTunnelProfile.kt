@@ -4,6 +4,8 @@ import com.ghostnexora.vpn.util.AppText
 import com.ghostnexora.vpn.R
 
 import com.ghostnexora.vpn.data.model.ConnectionMode
+import com.ghostnexora.vpn.data.model.FastDnsOptions
+import com.ghostnexora.vpn.data.model.SlowDnsEngine
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.VpnProfile
 import com.ghostnexora.vpn.util.ProtocolLinkParser
@@ -16,7 +18,14 @@ internal data class DnsTunnelProfile(
     val resolver: String,
     val transport: String,
     val publicKey: String,
-    val backend: VpnProfile
+    val backend: VpnProfile,
+    /** Engine selected in the SlowDNS profile; DNSTT JSON profiles use [SlowDnsEngine.CLASSIC]. */
+    val engine: SlowDnsEngine = SlowDnsEngine.CLASSIC,
+    /** Hardening flags stored in the profile; only a future engine applies them. */
+    val authoritative: Boolean = false,
+    val noise: Boolean = false,
+    val stealth: Boolean = false,
+    val boost: Boolean = false
 ) {
     companion object {
         private val domainPattern =
@@ -37,7 +46,29 @@ internal data class DnsTunnelProfile(
                 resolver = options.normalizedResolver,
                 transport = options.transport.id,
                 publicKey = options.publicKey.trim().lowercase(),
-                backend = profile
+                backend = profile,
+                engine = options.engine,
+                authoritative = options.authoritative,
+                noise = options.noise,
+                stealth = options.stealth,
+                boost = options.boost
+            )
+        }
+
+        /**
+         * FastDNS: the DNSTT tunnel settings come from [FastDnsOptions]; the
+         * backend is the OpenVPN profile itself, not an Xray outbound, so the
+         * backend slot only carries the profile for the caller.
+         */
+        @JvmStatic
+        fun forFastDns(options: FastDnsOptions, backend: VpnProfile): DnsTunnelProfile {
+            require(options.validationError() == null) { AppText.get(R.string.fastdns_err_config) }
+            return DnsTunnelProfile(
+                domain = options.domain.trim().trimEnd('.'),
+                resolver = options.normalizedDnsServer,
+                transport = options.transport.id,
+                publicKey = options.publicKey.trim().lowercase(),
+                backend = backend
             )
         }
 
@@ -88,8 +119,10 @@ internal data class DnsTunnelProfile(
                 AppText.get(R.string.dnstt_err_backend)
             }
             require(backend.selectedMode in setOf(
-                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.SHADOWSOCKS,
-                ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS
+                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.ANYTLS,
+                ConnectionMode.SHADOWSOCKS,
+                ConnectionMode.HTTPS_PROXY, ConnectionMode.SOCKS5_TLS,
+                ConnectionMode.HTTP_PLAIN, ConnectionMode.SOCKS5_PLAIN
             )) { AppText.get(R.string.dnstt_err_backend) }
 
             return DnsTunnelProfile(domain, resolver, transport, key, backend)
