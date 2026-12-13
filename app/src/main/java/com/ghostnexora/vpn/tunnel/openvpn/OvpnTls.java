@@ -5,10 +5,12 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLParameters;
 
 /**
  * TLS client running over the OpenVPN reliable control channel. Ciphertext
@@ -25,7 +27,28 @@ final class OvpnTls {
     private boolean handshakeDone;
 
     OvpnTls(SSLContext context) throws SSLException {
-        engine = context.createSSLEngine();
+        this(context, null, 0);
+    }
+
+    /**
+     * @param sniHost host name sent as SNI in the ClientHello, or null for no
+     *                SNI (the pre-SNI behaviour). An IP literal or an invalid
+     *                host name fails fast instead of sending a broken SNI.
+     */
+    OvpnTls(SSLContext context, String sniHost, int port) throws SSLException {
+        String sni = sniHost == null || sniHost.trim().isEmpty() ? null : sniHost.trim();
+        if (sni != null) {
+            engine = context.createSSLEngine(sni, port);
+            try {
+                SSLParameters parameters = engine.getSSLParameters();
+                parameters.setServerNames(java.util.Collections.singletonList(new SNIHostName(sni)));
+                engine.setSSLParameters(parameters);
+            } catch (IllegalArgumentException error) {
+                throw new SSLException(OvpnText.get("ov_tls_02", sni), error);
+            }
+        } else {
+            engine = context.createSSLEngine();
+        }
         engine.setUseClientMode(true);
         List<String> protocols = new ArrayList<>();
         for (String protocol : engine.getSupportedProtocols()) {

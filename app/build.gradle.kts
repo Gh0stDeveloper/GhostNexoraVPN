@@ -107,9 +107,11 @@ android {
     sourceSets.getByName("main") {
         jniLibs.srcDir(layout.buildDirectory.dir("generated/dnstt/jniLibs"))
         jniLibs.srcDir(layout.buildDirectory.dir("generated/singbox/jniLibs"))
+        jniLibs.srcDir(layout.buildDirectory.dir("generated/naive/jniLibs"))
         jniLibs.srcDir(layout.buildDirectory.dir("generated/nexora/jniLibs"))
         assets.srcDir(layout.buildDirectory.dir("generated/dnstt/licenses"))
         assets.srcDir(layout.buildDirectory.dir("generated/singbox/licenses"))
+        assets.srcDir(layout.buildDirectory.dir("generated/naive/licenses"))
     }
 
     packaging {

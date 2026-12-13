@@ -40,4 +40,16 @@ class NativeRuntimeArchitectureTest {
         assertTrue(plan.isCarriesUdp())
         assertEquals(AppText.get(R.string.rt_22), plan.limitations)
     }
+
+    @Test
+    fun naiveModeBridgesThroughLocalSocks() {
+        val plan = NativeRuntimeArchitecture.plan(ConnectionMode.NAIVE)
+
+        assertTrue(plan.protocolCore.contains("naive", ignoreCase = true))
+        assertTrue(plan.localHop?.contains("SOCKS5") == true)
+        assertTrue(plan.localHop?.contains("naive") == true)
+        assertTrue(plan.isCarriesTcp())
+        assertTrue(plan.isCarriesUdp())
+        assertEquals(AppText.get(R.string.rt_naive), plan.limitations)
+    }
 }

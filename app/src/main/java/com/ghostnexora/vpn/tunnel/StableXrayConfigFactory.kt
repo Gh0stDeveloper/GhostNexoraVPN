@@ -41,13 +41,14 @@ object StableXrayConfigFactory {
     ): String {
         val options = parseOptions(profile.payload)
         val isSshBridge = sshSocksPort != null
-        val tlsProxy = profile.selectedMode.isTlsProxy
+        val proxyMode = profile.selectedMode.isProxy
         val proxy = when {
             sshSocksPort != null -> socksOutbound(sshSocksPort)
             profile.selectedMode == ConnectionMode.V2RAY -> v2rayOutbound(profile, options, preferences)
-            tlsProxy -> tlsProxyOutbound(profile, preferences)
+            proxyMode -> tlsProxyOutbound(profile, preferences, forceTls = profile.selectedMode.isTlsProxy)
             profile.selectedMode == ConnectionMode.SHADOWSOCKS -> shadowsocksOutbound(profile)
             profile.selectedMode == ConnectionMode.TROJAN -> trojanOutbound(profile, options, preferences)
+            profile.selectedMode == ConnectionMode.ANYTLS -> anytlsOutbound(profile, options, preferences)
             profile.selectedMode == ConnectionMode.UDP -> hysteria2Outbound(profile, options, preferences)
             profile.selectedMode == ConnectionMode.WIREGUARD -> wireGuardOutbound(profile)
             else -> error(AppText.get(R.string.xray_err_no_outbound, profile.connectionModeLabel))
@@ -60,7 +61,7 @@ object StableXrayConfigFactory {
                 ?: settings
             endpoint.put("address", "127.0.0.1").put("port", dnsttPort)
         }
-        val tcpOnly = tlsProxy || dnsttPort != null
+        val tcpOnly = proxyMode || dnsttPort != null
         val inbounds = JSONArray().put(tunInbound(preferences))
 
         val outbounds = JSONArray().put(proxy)
@@ -311,7 +312,11 @@ object StableXrayConfigFactory {
             .put("mux", JSONObject().put("enabled", false).put("concurrency", -1))
     }
 
-    private fun tlsProxyOutbound(profile: VpnProfile, preferences: NetworkPreferences): JSONObject {
+    private fun tlsProxyOutbound(
+        profile: VpnProfile,
+        preferences: NetworkPreferences,
+        forceTls: Boolean = false
+    ): JSONObject {
         require(profile.host.isNotBlank() && profile.port in 1..65535) { AppText.get(R.string.xray_err_proxy_endpoint) }
         require(profile.password.isEmpty() || profile.username.isNotBlank()) { AppText.get(R.string.xray_err_proxy_user) }
 
@@ -324,9 +329,13 @@ object StableXrayConfigFactory {
         }
         return JSONObject()
             .put("tag", "proxy")
-            .put("protocol", if (profile.selectedMode == ConnectionMode.HTTPS_PROXY) "http" else "socks")
+            .put("protocol", if (profile.selectedMode == ConnectionMode.HTTPS_PROXY || profile.selectedMode == ConnectionMode.HTTP_PLAIN) "http" else "socks")
             .put("settings", settings)
-            .put("streamSettings", streamSettings(profile, emptyMap(), preferences, forceTls = true))
+            .apply {
+                if (forceTls) {
+                    put("streamSettings", streamSettings(profile, emptyMap(), preferences, forceTls = true))
+                }
+            }
     }
 
     private fun shadowsocksOutbound(profile: VpnProfile): JSONObject {
@@ -413,6 +422,27 @@ object StableXrayConfigFactory {
             .put("tag", "proxy")
             .put("protocol", "wireguard")
             .put("settings", settings)
+    }
+
+    private fun anytlsOutbound(profile: VpnProfile, options: Map<String, String>, preferences: NetworkPreferences): JSONObject {
+        require(profile.host.isNotBlank()) { AppText.get(R.string.xray_err_anytls_host) }
+        require(profile.password.isNotBlank()) { AppText.get(R.string.xray_err_anytls_password) }
+        // AnyTLS is TCP + TLS only: force the transport and security so an
+        // imported or edited profile can never smuggle in WS/gRPC/REALITY.
+        val streamOptions = options + mapOf("net" to "tcp", "security" to "tls")
+        return JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "anytls")
+            .put(
+                "settings",
+                JSONObject()
+                    .put("address", profile.host.trim())
+                    .put("port", profile.port)
+                    .put("password", profile.password)
+                    .put("level", 8)
+            )
+            .put("streamSettings", streamSettings(profile, streamOptions, preferences, forceTls = true))
+            .put("mux", JSONObject().put("enabled", false).put("concurrency", -1))
     }
 
     private fun trojanOutbound(profile: VpnProfile, options: Map<String, String>, preferences: NetworkPreferences): JSONObject {

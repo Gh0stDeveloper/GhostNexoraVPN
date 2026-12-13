@@ -133,6 +133,18 @@ enum class ConnectionMode(
         descriptionRes = R.string.mode_socks5_tls_desc,
         usesTls = true
     ),
+    SOCKS5_PLAIN(
+        id = "socks5_plain",
+        labelRes = R.string.mode_socks5_plain,
+        family = "socks5_plain",
+        descriptionRes = R.string.mode_socks5_plain_desc
+    ),
+    HTTP_PLAIN(
+        id = "http_plain",
+        labelRes = R.string.mode_http_plain,
+        family = "http_plain",
+        descriptionRes = R.string.mode_http_plain_desc
+    ),
     DNSTT(
         id = "dnstt",
         labelRes = R.string.mode_dnstt,
@@ -159,6 +171,18 @@ enum class ConnectionMode(
         family = "openvpn",
         descriptionRes = R.string.mode_openvpn_desc
     ),
+    OPENVPN_SSH(
+        id = "openvpn_ssh",
+        labelRes = R.string.mode_openvpn_ssh,
+        family = "openvpn",
+        descriptionRes = R.string.mode_openvpn_ssh_desc
+    ),
+    FASTDNS(
+        id = "fastdns",
+        labelRes = R.string.mode_fastdns,
+        family = "fastdns",
+        descriptionRes = R.string.mode_fastdns_desc
+    ),
     TUIC(
         id = "tuic",
         labelRes = R.string.mode_tuic,
@@ -166,7 +190,57 @@ enum class ConnectionMode(
         descriptionRes = R.string.mode_tuic_desc,
         usesTls = true,
         requiresSni = true
+    ),
+    ANYTLS(
+        id = "anytls",
+        labelRes = R.string.mode_anytls,
+        family = "anytls",
+        descriptionRes = R.string.mode_anytls_desc,
+        usesTls = true,
+        requiresSni = true
+    ),
+    HCR(
+        id = "hcr",
+        labelRes = R.string.mode_hcr,
+        family = "ssh",
+        descriptionRes = R.string.mode_hcr_desc
+    ),
+    BHTTP(
+        id = "bhttp",
+        labelRes = R.string.mode_bhttp,
+        family = "ssh",
+        descriptionRes = R.string.mode_bhttp_desc
+    ),
+    SHADOWTLS(
+        id = "shadowtls",
+        labelRes = R.string.mode_shadowtls,
+        family = "shadowtls",
+        descriptionRes = R.string.mode_shadowtls_desc,
+        usesTls = true,
+        requiresSni = true
+    ),
+    JUICITY(
+        id = "juicity",
+        labelRes = R.string.mode_juicity,
+        family = "juicity",
+        descriptionRes = R.string.mode_juicity_desc,
+        usesTls = true,
+        requiresSni = true
+    ),
+    SNELL(
+        id = "snell",
+        labelRes = R.string.mode_snell,
+        family = "snell",
+        descriptionRes = R.string.mode_snell_desc
+    ),
+    NAIVE(
+        id = "naive",
+        labelRes = R.string.mode_naive,
+        family = "naive",
+        descriptionRes = R.string.mode_naive_desc,
+        usesTls = true
     );
+
 
     /** Localized name of the method. */
     val label: String get() = AppText.get(labelRes)
@@ -176,7 +250,15 @@ enum class ConnectionMode(
 
     val isTlsProxy: Boolean get() = this == HTTPS_PROXY || this == SOCKS5_TLS
 
+    val isPlainProxy: Boolean get() = this == SOCKS5_PLAIN || this == HTTP_PLAIN
+
+    /** Any Xray proxy outbound (TLS or plain): TCP-only, no UDP through the TUN. */
+    val isProxy: Boolean get() = isTlsProxy || isPlainProxy
+
     val isSsh: Boolean get() = family == "ssh"
+
+    /** Modes served by the bundled sing-box subprocess over its local mixed inbound. */
+    val isSingbox: Boolean get() = this == TUIC || this == SHADOWTLS || this == JUICITY || this == SNELL
 
     /** SSH over WebSocket: the payload is an HTTP Upgrade request answered with 101. */
     val isWebSocket: Boolean get() = this == SSH_WS || this == SSH_WS_SSL
@@ -196,16 +278,23 @@ enum class ConnectionMode(
             sslEnabled: Boolean? = null
         ): ConnectionMode {
             fromId(storedMode)?.let { return it }
-            fromId(legacyMethod)?.takeIf { it.isTlsProxy }?.let { return it }
+            fromId(legacyMethod)?.takeIf { it.isProxy }?.let { return it }
             val method = legacyMethod?.lowercase().orEmpty()
             return when {
+                method.contains("anytls") -> ANYTLS
                 method.contains("v2ray") || method.contains("vless") || method.contains("vmess") -> V2RAY
                 method.contains("shadowsocks") -> SHADOWSOCKS
                 method.contains("trojan") -> TROJAN
                 method.contains("wireguard") -> WIREGUARD
                 method.contains("openvpn") -> OPENVPN
+                method.contains("shadowtls") -> SHADOWTLS
+                method.contains("juicity") -> JUICITY
+                method.contains("snell") -> SNELL
                 method.contains("tuic") -> TUIC
+                method.contains("naive") -> NAIVE
                 method.contains("slowdns") -> SSH_SLOWDNS
+                method.contains("hcr") -> HCR
+                method.contains("bhttp") -> BHTTP
                 method.contains("udp") || method.contains("hysteria") -> UDP
                 method.contains("payload") && method.contains("proxy") && (method.contains("ssl") || sslEnabled == true) -> SSH_PAYLOAD_PROXY_SSL
                 method.contains("payload") && method.contains("proxy") -> SSH_PAYLOAD_PROXY

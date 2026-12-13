@@ -21,6 +21,16 @@ public final class NativeRuntimeArchitecture {
             return new NativeRuntimePlan("Android TUN · IPv4/IPv6 NAT", "Nexora OpenVPN client (Java)", null, true, true,
                     AppText.get(R.string.rt_03));
         }
+        if (mode == ConnectionMode.OPENVPN_SSH) {
+            return new NativeRuntimePlan("Android TUN · IPv4/IPv6 NAT", "JSch SSH + Nexora OpenVPN client (Java)",
+                    "SSH 127.0.0.1 → OpenVPN (TCP)", true, true,
+                    AppText.get(R.string.rt_openvpn_ssh));
+        }
+        if (mode == ConnectionMode.FASTDNS) {
+            return new NativeRuntimePlan("Android TUN · IPv4/IPv6 NAT", "DNSTT + Nexora OpenVPN client (Java)",
+                    "DNSTT 127.0.0.1 → OpenVPN (TCP)", true, true,
+                    AppText.get(R.string.rt_fastdns));
+        }
         if (mode == ConnectionMode.SSH_SLOWDNS) {
             return new NativeRuntimePlan(XRAY_TUN, "JSch SSH + SlowDNS", "DNSTT local → SSH → SOCKS5", true, true,
                     AppText.get(R.string.rt_06));
@@ -45,6 +55,10 @@ public final class NativeRuntimeArchitecture {
             return new NativeRuntimePlan(XRAY_TUN, mode.getLabel(), null, true, false,
                     AppText.get(R.string.rt_16));
         }
+        if (mode.isPlainProxy()) {
+            return new NativeRuntimePlan(XRAY_TUN, mode.getLabel(), null, true, false,
+                    AppText.get(R.string.rt_plain_proxy));
+        }
         if (mode == ConnectionMode.SHADOWSOCKS) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Shadowsocks", null, true, true,
                     AppText.get(R.string.rt_18));
@@ -53,6 +67,10 @@ public final class NativeRuntimeArchitecture {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Trojan/TLS", null, true, true,
                     AppText.get(R.string.rt_20));
         }
+        if (mode == ConnectionMode.ANYTLS) {
+            return new NativeRuntimePlan(XRAY_TUN, "Xray AnyTLS", null, true, false,
+                    AppText.get(R.string.rt_anytls));
+        }
         if (mode == ConnectionMode.UDP) {
             return new NativeRuntimePlan(XRAY_TUN, "Xray Hysteria2/QUIC", null, true, true,
                     AppText.get(R.string.rt_22));
@@ -60,6 +78,30 @@ public final class NativeRuntimeArchitecture {
         if (mode == ConnectionMode.TUIC) {
             return new NativeRuntimePlan(XRAY_TUN, "sing-box TUIC/QUIC", "127.0.0.1 SOCKS5 → sing-box", true, true,
                     AppText.get(R.string.rt_tuic));
+        }
+        if (mode == ConnectionMode.HCR) {
+            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH + HCR", "127.0.0.1 SOCKS5 → HCR → SSH", true, true,
+                    AppText.get(R.string.rt_hcr));
+        }
+        if (mode == ConnectionMode.BHTTP) {
+            return new NativeRuntimePlan(XRAY_TUN, "JSch SSH + BHTTP", "127.0.0.1 SOCKS5 → BHTTP → SSH", true, true,
+                    AppText.get(R.string.rt_bhttp));
+        }
+        if (mode == ConnectionMode.JUICITY) {
+            return new NativeRuntimePlan(XRAY_TUN, "sing-box Juicity/QUIC", "127.0.0.1 SOCKS5 → sing-box", true, true,
+                    AppText.get(R.string.rt_juicity));
+        }
+        if (mode == ConnectionMode.SNELL) {
+            return new NativeRuntimePlan(XRAY_TUN, "sing-box Snell", "127.0.0.1 SOCKS5 → sing-box", true, false,
+                    AppText.get(R.string.rt_snell));
+        }
+        if (mode == ConnectionMode.SHADOWTLS) {
+            return new NativeRuntimePlan(XRAY_TUN, "sing-box ShadowTLS v3/Shadowsocks", "127.0.0.1 SOCKS5 → sing-box", true, true,
+                    AppText.get(R.string.rt_shadowtls));
+        }
+        if (mode == ConnectionMode.NAIVE) {
+            return new NativeRuntimePlan(XRAY_TUN, "naive (Chromium HTTP/2)", "127.0.0.1 SOCKS5 → naive", true, true,
+                    AppText.get(R.string.rt_naive));
         }
         throw new IllegalArgumentException(AppText.get(R.string.rt_23, mode.getLabel()));
     }

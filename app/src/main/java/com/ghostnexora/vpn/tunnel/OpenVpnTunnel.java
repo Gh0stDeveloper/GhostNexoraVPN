@@ -81,9 +81,27 @@ public final class OpenVpnTunnel implements Closeable {
 
     /** Connects the session; with {@code tunFd >= 0} also starts forwarding packets from the TUN. */
     void start(int tunFd) {
+        start(tunFd, profile.getPayload(), null, 0, false);
+    }
+
+    /**
+     * Connects the session against a local chained endpoint instead of the
+     * remotes of the .ovpn file (SSH forwarding, DNS tunnel). The override
+     * is always TCP: local chains forward TCP streams only.
+     */
+    void start(int tunFd, String localHost, int localPort, boolean localTcp) {
+        start(tunFd, profile.getPayload(), localHost, localPort, localTcp);
+    }
+
+    /**
+     * Same as {@link #start(int, String, int, boolean)} but the .ovpn text
+     * comes from {@code ovpnText} instead of the profile payload (FastDNS
+     * stores its options JSON in the payload and the .ovpn text inside it).
+     */
+    void start(int tunFd, String ovpnText, String localHost, int localPort, boolean localTcp) {
         OvpnConfig config;
         try {
-            config = OvpnConfig.parse(profile.getPayload());
+            config = OvpnConfig.parse(ovpnText);
         } catch (OvpnException error) {
             throw new IllegalArgumentException(error.getMessage(), error);
         }
@@ -99,7 +117,9 @@ public final class OpenVpnTunnel implements Closeable {
                 deliver(packet, offset, length);
             }
         });
-        session.setTransportOptions(proxyOverride(), payloadSource());
+        session.setTransportOptions(proxyOverride(config), payloadSource());
+        session.setSniOverride(profile.getSni());
+        if (localHost != null) session.setRemoteOverride(localHost, localPort, localTcp);
         OvpnPushReply reply;
         try {
             reply = session.connect(45_000L);
@@ -124,13 +144,25 @@ public final class OpenVpnTunnel implements Closeable {
         if (tunFd >= 0) startReader(tunFd);
     }
 
-    /** Proxy configured in the app for this profile; it replaces the one in the .ovpn file. */
-    private OvpnConfig.Proxy proxyOverride() {
+    /**
+     * Proxy configured in the app for this profile; it replaces the host,
+     * port and type of the one in the .ovpn file, but keeps the file proxy's
+     * credentials, headers and user agent: the app has no columns for them
+     * and they live in the .ovpn text (http-proxy-user-pass [inline] /
+     * http-proxy-option CUSTOM-HEADER).
+     */
+    private OvpnConfig.Proxy proxyOverride(OvpnConfig config) {
         String host = profile.getProxy().getHost().trim();
         int port = profile.getProxy().getPort();
         if (host.isEmpty() || port < 1 || port > 65_535) return null;
         boolean socks = profile.getProxy().getType().toLowerCase(java.util.Locale.US).startsWith("socks");
-        return new OvpnConfig.Proxy(!socks, host, port, null, "1.1", null, null, null);
+        OvpnConfig.Proxy fileProxy = config.proxy;
+        return new OvpnConfig.Proxy(!socks, host, port,
+                fileProxy == null ? null : fileProxy.headers,
+                fileProxy == null ? "1.1" : fileProxy.httpVersion,
+                fileProxy == null ? null : fileProxy.userAgent,
+                fileProxy == null ? null : fileProxy.username,
+                fileProxy == null ? null : fileProxy.password);
     }
 
     /** Custom HTTP payload rendered with the app payload engine. */

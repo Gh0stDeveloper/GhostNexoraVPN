@@ -5,10 +5,17 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghostnexora.vpn.data.model.BhttpOptions
 import com.ghostnexora.vpn.data.model.ConnectionMode
+import com.ghostnexora.vpn.data.model.FastDnsOptions
+import com.ghostnexora.vpn.data.model.HcrOptions
 import com.ghostnexora.vpn.data.model.Hysteria2Options
+import com.ghostnexora.vpn.data.model.JuicityOptions
+import com.ghostnexora.vpn.data.model.NaiveOptions
+import com.ghostnexora.vpn.data.model.SnellOptions
 import com.ghostnexora.vpn.data.model.ProxyConfig
 import com.ghostnexora.vpn.data.model.ShadowsocksCipher
+import com.ghostnexora.vpn.data.model.ShadowTlsOptions
 import com.ghostnexora.vpn.data.model.ShadowsocksOptions
 import com.ghostnexora.vpn.data.model.SlowDnsOptions
 import com.ghostnexora.vpn.data.model.UdpgwAddress
@@ -86,7 +93,7 @@ class CreateEditViewModel @Inject constructor(
 
     /**
      * Fills the editor from a share link (vless://, vmess://, trojan://,
-     * hysteria2://, ss://, ssh://) or an Xray JSON outbound. The profile
+     * anytls://, socks://, http://, hysteria2://, ss://, ssh://) or an Xray JSON outbound. The profile
      * identity, tags and note being edited are preserved.
      */
     fun applyLink(text: String): Boolean {
@@ -124,7 +131,9 @@ class CreateEditViewModel @Inject constructor(
                 mode.isWebSocket -> mode.defaultPayload
                 else -> ""
             }
-            val xray = if (mode == ConnectionMode.TROJAN && it.xray.security == XraySecurity.NONE) {
+            val xray = if ((mode == ConnectionMode.TROJAN || mode == ConnectionMode.ANYTLS) &&
+                it.xray.security == XraySecurity.NONE
+            ) {
                 it.xray.copy(security = XraySecurity.TLS)
             } else {
                 it.xray
@@ -138,6 +147,7 @@ class CreateEditViewModel @Inject constructor(
                 xray = xray,
                 port = when {
                     mode == ConnectionMode.SSH_SLOWDNS -> "53"
+                    mode == ConnectionMode.OPENVPN_SSH && previous != mode && it.port == "443" -> "22"
                     previous == ConnectionMode.SSH_SLOWDNS -> if (mode == ConnectionMode.WIREGUARD) "51820" else "443"
                     mode == ConnectionMode.WIREGUARD && previous != mode && it.port == "443" -> "51820"
                     else -> it.port
@@ -158,6 +168,9 @@ class CreateEditViewModel @Inject constructor(
     fun onProxyHostChange(v: String) = _uiState.update { it.copy(proxyHost = v.trim()) }
     fun onProxyPortChange(v: String) = _uiState.update { it.copy(proxyPort = v.filter(Char::isDigit).take(5)) }
     fun onProxyTypeChange(v: String) = _uiState.update { it.copy(proxyType = v) }
+    fun onProxyUsernameChange(v: String) = _uiState.update { it.copy(proxyUsername = v) }
+    fun onProxyPasswordChange(v: String) = _uiState.update { it.copy(proxyPassword = v) }
+    fun onProxyHeadersChange(v: String) = _uiState.update { it.copy(proxyHeaders = v) }
     fun onTagsChange(v: String) = _uiState.update { it.copy(tags = v) }
     fun onNoteHtmlChange(v: String) = _uiState.update { it.copy(noteHtml = v.take(64 * 1024)) }
     fun onEnabledChange(v: Boolean) = _uiState.update { it.copy(enabled = v) }
@@ -184,16 +197,48 @@ class CreateEditViewModel @Inject constructor(
     fun updateTuic(transform: (TuicOptions) -> TuicOptions) =
         _uiState.update { it.copy(tuic = transform(it.tuic), error = null) }
 
+    fun updateHcr(transform: (HcrOptions) -> HcrOptions) =
+        _uiState.update { it.copy(hcr = transform(it.hcr), error = null) }
+
+    fun updateBhttp(transform: (BhttpOptions) -> BhttpOptions) =
+        _uiState.update { it.copy(bhttp = transform(it.bhttp), error = null) }
+
+    fun updateFastDns(transform: (FastDnsOptions) -> FastDnsOptions) =
+        _uiState.update { it.copy(fastDns = transform(it.fastDns), error = null) }
+
+    /** Loads the .ovpn text of a FastDNS profile; the name comes from the file. */
+    fun onFastDnsOvpnChange(text: String, fileName: String? = null) = _uiState.update { s ->
+        s.copy(
+            fastDns = s.fastDns.copy(ovpnProfile = text),
+            name = s.name.ifBlank { fileName?.substringBeforeLast('.')?.trim().orEmpty() },
+            error = null
+        )
+    }
+    fun updateShadowTls(transform: (ShadowTlsOptions) -> ShadowTlsOptions) =
+        _uiState.update { it.copy(shadowTls = transform(it.shadowTls), error = null) }
+
+    fun updateJuicity(transform: (JuicityOptions) -> JuicityOptions) =
+        _uiState.update { it.copy(juicity = transform(it.juicity), error = null) }
+
+    fun updateSnell(transform: (SnellOptions) -> SnellOptions) =
+        _uiState.update { it.copy(snell = transform(it.snell), error = null) }
+
+    fun updateNaive(transform: (NaiveOptions) -> NaiveOptions) =
+        _uiState.update { it.copy(naive = transform(it.naive), error = null) }
+
     /** Loads an OpenVPN profile; host, port and inline credentials are taken from it. */
     fun onOvpnChange(text: String, fileName: String? = null) = _uiState.update { s ->
         val config = runCatching { OvpnConfig.parse(text) }.getOrNull()
         val remote = config?.remotes?.firstOrNull()
+        // With OpenVPN over SSH, host/port/credentials are the SSH endpoint,
+        // not the .ovpn remote: only the profile text (and the name) change.
+        val sshChain = s.selectedMode == ConnectionMode.OPENVPN_SSH
         s.copy(
             payload = text,
-            host = remote?.host ?: s.host,
-            port = remote?.port?.toString() ?: s.port,
-            username = s.username.ifBlank { config?.inlineUsername.orEmpty() },
-            password = s.password.ifBlank { config?.inlinePassword.orEmpty() },
+            host = if (sshChain) s.host else remote?.host ?: s.host,
+            port = if (sshChain) s.port else remote?.port?.toString() ?: s.port,
+            username = if (sshChain) s.username else s.username.ifBlank { config?.inlineUsername.orEmpty() },
+            password = if (sshChain) s.password else s.password.ifBlank { config?.inlinePassword.orEmpty() },
             name = s.name.ifBlank { fileName?.substringBeforeLast('.')?.trim().orEmpty() },
             error = null,
             hostError = null,
@@ -205,7 +250,10 @@ class CreateEditViewModel @Inject constructor(
 
     /** Removes the optional proxy and payload of an OpenVPN profile. */
     fun clearOpenVpnTransport() = _uiState.update {
-        it.copy(proxyHost = "", proxyPort = "", proxyType = "", transportPayload = "", error = null)
+        it.copy(
+            proxyHost = "", proxyPort = "", proxyType = "", transportPayload = "",
+            proxyUsername = "", proxyPassword = "", proxyHeaders = "", error = null
+        )
     }
 
     fun onUdpgwChange(v: String) = _uiState.update { it.copy(udpgw = v.trim(), error = null) }
@@ -222,14 +270,17 @@ class CreateEditViewModel @Inject constructor(
         var portError: String? = null
 
         if (s.name.isBlank()) nameError = context.getString(R.string.editor_err_name)
-        if (mode == ConnectionMode.OPENVPN) {
-            // Host and port come from the .ovpn profile and are validated with it.
+        if (mode == ConnectionMode.OPENVPN || mode == ConnectionMode.FASTDNS) {
+            // Host and port come from the .ovpn profile (FastDNS: from its
+            // options) and are validated with it.
         } else if (s.host.isBlank()) {
             hostError = context.getString(R.string.editor_err_host)
         } else if (!s.host.trim().isValidHost()) {
             hostError = context.getString(R.string.editor_err_host_invalid)
         }
-        if (mode != ConnectionMode.OPENVPN && (s.port.isBlank() || !s.port.isValidPort())) {
+        if (mode != ConnectionMode.OPENVPN && mode != ConnectionMode.FASTDNS
+            && (s.port.isBlank() || !s.port.isValidPort())
+        ) {
             portError = context.getString(R.string.editor_err_port)
         }
 
@@ -242,8 +293,25 @@ class CreateEditViewModel @Inject constructor(
                     usesTransport && config.remotes.none { it.tcp } -> context.getString(R.string.openvpn_err_proxy_udp)
                     s.proxyHost.isNotBlank() && !s.proxyPort.isValidPort() ->
                         context.getString(R.string.editor_err_proxy_port_invalid)
+                    s.proxyHeaders.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+                        .any { !it.contains(':') } ->
+                        context.getString(R.string.openvpn_err_proxy_header)
                     s.transportPayload.isNotBlank() && !PayloadEngine.validate(s.transportPayload).isValid ->
                         PayloadEngine.validate(s.transportPayload).errors.joinToString(" · ")
+                    else -> null
+                }
+            } catch (failure: OvpnException) {
+                failure.message
+            }
+            // Same .ovpn checks as plain OpenVPN, plus the SSH endpoint
+            // credentials; the chain only forwards TCP, so the remote must
+            // be TCP. The same username/password serve SSH and auth-user-pass.
+            mode == ConnectionMode.OPENVPN_SSH -> try {
+                val config = OvpnConfig.parse(s.payload)
+                when {
+                    s.username.isBlank() -> context.getString(R.string.editor_err_ssh_user)
+                    s.password.isBlank() -> context.getString(R.string.editor_err_ssh_password)
+                    config.remotes.none { it.tcp } -> context.getString(R.string.tm_openvpn_ssh_tcp)
                     else -> null
                 }
             } catch (failure: OvpnException) {
@@ -252,7 +320,18 @@ class CreateEditViewModel @Inject constructor(
             mode == ConnectionMode.DNSTT && runCatching {
                 com.ghostnexora.vpn.tunnel.DnsTunnelProfile.parse(s.payload)
             }.isFailure -> context.getString(R.string.editor_err_dnstt)
-            mode.isTlsProxy && s.password.isNotEmpty() && s.username.isBlank() -> context.getString(R.string.editor_err_proxy_user)
+            mode == ConnectionMode.FASTDNS -> {
+                val optionsError = s.fastDns.validationError()
+                if (optionsError != null) {
+                    context.getString(optionsError)
+                } else try {
+                    val config = OvpnConfig.parse(s.fastDns.ovpnProfile)
+                    if (config.remotes.none { it.tcp }) context.getString(R.string.tm_fastdns_tcp) else null
+                } catch (failure: OvpnException) {
+                    failure.message
+                }
+            }
+            mode.isProxy && s.password.isNotEmpty() && s.username.isBlank() -> context.getString(R.string.editor_err_proxy_user)
             mode.isSsh && s.username.isBlank() -> context.getString(R.string.editor_err_ssh_user)
             mode.isSsh && s.password.isBlank() -> context.getString(R.string.editor_err_ssh_password)
             mode == ConnectionMode.V2RAY && s.username.isBlank() -> context.getString(R.string.editor_err_uuid)
@@ -261,6 +340,7 @@ class CreateEditViewModel @Inject constructor(
             mode == ConnectionMode.SHADOWSOCKS && s.shadowsocks.validationError(s.password) != null ->
                 context.getString(s.shadowsocks.validationError(s.password)!!)
             mode == ConnectionMode.TROJAN && s.password.isBlank() -> context.getString(R.string.editor_err_trojan_password)
+            mode == ConnectionMode.ANYTLS && s.password.isBlank() -> context.getString(R.string.editor_err_anytls_password)
             mode == ConnectionMode.UDP && s.password.isBlank() -> context.getString(R.string.editor_err_hy2_auth)
             else -> null
         }
@@ -276,11 +356,32 @@ class CreateEditViewModel @Inject constructor(
         if (error == null && mode == ConnectionMode.TROJAN) {
             error = s.xray.validationError(sni = s.sni, trojan = true)?.let { context.getString(it) }
         }
+        if (error == null && mode == ConnectionMode.ANYTLS) {
+            error = s.xray.validationError(sni = s.sni, trojan = true)?.let { context.getString(it) }
+        }
         if (error == null && mode == ConnectionMode.UDP) {
             error = s.hysteria.validationError()?.let { context.getString(it) }
         }
         if (error == null && mode == ConnectionMode.TUIC) {
             error = s.tuic.validationError(s.username.trim(), s.password)?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.HCR) {
+            error = s.hcr.validationError()?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.BHTTP) {
+            error = s.bhttp.validationError()?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.SHADOWTLS) {
+            error = s.shadowTls.validationError(s.password)?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.JUICITY) {
+            error = s.juicity.validationError(s.username.trim(), s.password)?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.SNELL) {
+            error = s.snell.validationError(s.password)?.let { context.getString(it) }
+        }
+        if (error == null && mode == ConnectionMode.NAIVE) {
+            error = s.naive.validationError(s.username.trim(), s.password)?.let { context.getString(it) }
         }
         if (error == null && mode == ConnectionMode.SSH_SLOWDNS) {
             error = s.slowDns.validationError(s.host)?.let { context.getString(it) }
@@ -325,11 +426,28 @@ class CreateEditViewModel @Inject constructor(
         val payload = when (mode) {
             ConnectionMode.V2RAY -> s.xray.encode()
             ConnectionMode.TROJAN -> s.xray.encode(trojan = true)
+            ConnectionMode.ANYTLS -> s.xray.encode(trojan = true)
             ConnectionMode.UDP -> s.hysteria.encode()
             ConnectionMode.TUIC -> s.tuic.encode()
+            ConnectionMode.HCR -> s.hcr.encode()
+            ConnectionMode.BHTTP -> s.bhttp.encode()
+            ConnectionMode.SHADOWTLS -> s.shadowTls.encode()
+            ConnectionMode.JUICITY -> s.juicity.encode()
+            ConnectionMode.SNELL -> s.snell.encode()
+            ConnectionMode.NAIVE -> s.naive.encode()
             ConnectionMode.SHADOWSOCKS -> s.shadowsocks.encode()
             ConnectionMode.SSH_SLOWDNS -> s.slowDns.encode()
             ConnectionMode.WIREGUARD -> s.wireGuard.encode()
+            ConnectionMode.OPENVPN -> OvpnProxyAuth.apply(
+                s.payload.trim(),
+                s.proxyUsername,
+                s.proxyPassword,
+                s.proxyHeaders.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+            )
+            // Same .ovpn text, but no proxy-auth rewrite: the transport
+            // section (and its fields) is not shown for the SSH chain.
+            ConnectionMode.OPENVPN_SSH -> s.payload.trim()
+            ConnectionMode.FASTDNS -> s.fastDns.encode()
             else -> s.payload.trim()
         }
         val sslEnabled = when (mode) {
@@ -345,7 +463,7 @@ class CreateEditViewModel @Inject constructor(
                 host = s.host.trim(),
                 port = s.port.toIntOrNull() ?: 443,
                 username = if (mode == ConnectionMode.WIREGUARD) "" else s.username.trim(),
-                password = if (mode == ConnectionMode.SHADOWSOCKS || mode.isTlsProxy) s.password else s.password.trim(),
+                password = if (mode == ConnectionMode.SHADOWSOCKS || mode.isProxy) s.password else s.password.trim(),
                 method = mode.family,
                 connectionMode = mode.id,
                 sslEnabled = sslEnabled,
@@ -383,12 +501,16 @@ class CreateEditViewModel @Inject constructor(
     }
 
     private fun payloadKind(mode: ConnectionMode): String = when {
-        mode == ConnectionMode.OPENVPN -> "openvpn"
+        mode == ConnectionMode.OPENVPN || mode == ConnectionMode.OPENVPN_SSH -> "openvpn"
+        mode == ConnectionMode.FASTDNS -> "fastdns"
         mode.isWebSocket -> "ws"
         mode == ConnectionMode.SSH_SLOWDNS -> "slowdns"
+        mode == ConnectionMode.HCR -> "hcr"
+        mode == ConnectionMode.BHTTP -> "bhttp"
         mode.isSsh -> "ssh"
         mode == ConnectionMode.SHADOWSOCKS -> "shadowsocks"
         mode == ConnectionMode.DNSTT -> "dnstt"
+        mode == ConnectionMode.NAIVE -> "naive"
         else -> "none"
     }
 
@@ -415,7 +537,9 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
         sni = profile.sni,
         tlsVerificationMode = profile.selectedTlsVerificationMode.id,
         payload = if (mode in setOf(
-                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.UDP, ConnectionMode.TUIC,
+                ConnectionMode.V2RAY, ConnectionMode.TROJAN, ConnectionMode.ANYTLS, ConnectionMode.UDP, ConnectionMode.TUIC,
+                ConnectionMode.HCR, ConnectionMode.BHTTP,
+                ConnectionMode.SHADOWTLS, ConnectionMode.JUICITY, ConnectionMode.SNELL, ConnectionMode.NAIVE,
                 ConnectionMode.SHADOWSOCKS, ConnectionMode.SSH_SLOWDNS, ConnectionMode.WIREGUARD
             )
         ) {
@@ -426,9 +550,31 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
         proxyHost = profile.proxy.host,
         proxyPort = profile.proxy.port.takeIf { p -> p > 0 }?.toString() ?: "",
         proxyType = profile.proxy.type,
+        // Proxy credentials and custom headers of an OpenVPN profile live in
+        // the .ovpn text (http-proxy-user-pass [inline] / CUSTOM-HEADER).
+        proxyUsername = if (mode == ConnectionMode.OPENVPN) {
+            runCatching { OvpnConfig.parse(profile.payload).proxy?.username.orEmpty() }.getOrDefault("")
+        } else {
+            proxyUsername
+        },
+        proxyPassword = if (mode == ConnectionMode.OPENVPN) {
+            runCatching { OvpnConfig.parse(profile.payload).proxy?.password.orEmpty() }.getOrDefault("")
+        } else {
+            proxyPassword
+        },
+        proxyHeaders = if (mode == ConnectionMode.OPENVPN) {
+            runCatching {
+                OvpnConfig.parse(profile.payload).proxy?.headers?.joinToString("\n").orEmpty()
+            }.getOrDefault("")
+        } else {
+            proxyHeaders
+        },
         xray = when (mode) {
             ConnectionMode.V2RAY -> XrayOptions.parse(profile.payload, profile.tags, profile.sslEnabled)
             ConnectionMode.TROJAN -> XrayOptions.parse(profile.payload, sslEnabled = true).let { options ->
+                if (options.security == XraySecurity.NONE) options.copy(security = XraySecurity.TLS) else options
+            }
+            ConnectionMode.ANYTLS -> XrayOptions.parse(profile.payload, sslEnabled = true).let { options ->
                 if (options.security == XraySecurity.NONE) options.copy(security = XraySecurity.TLS) else options
             }
             else -> xray
@@ -436,7 +582,14 @@ private fun CreateEditUiState.withProfile(profile: VpnProfile): CreateEditUiStat
         hysteria = if (mode == ConnectionMode.UDP) Hysteria2Options.parse(profile.payload) else hysteria,
         shadowsocks = if (mode == ConnectionMode.SHADOWSOCKS) ShadowsocksOptions.parse(profile.payload) else shadowsocks,
         tuic = if (mode == ConnectionMode.TUIC) TuicOptions.parse(profile.payload) else tuic,
+        hcr = if (mode == ConnectionMode.HCR) HcrOptions.parse(profile.payload) else hcr,
+        bhttp = if (mode == ConnectionMode.BHTTP) BhttpOptions.parse(profile.payload) else bhttp,
+        shadowTls = if (mode == ConnectionMode.SHADOWTLS) ShadowTlsOptions.parse(profile.payload) else shadowTls,
+        juicity = if (mode == ConnectionMode.JUICITY) JuicityOptions.parse(profile.payload) else juicity,
+        snell = if (mode == ConnectionMode.SNELL) SnellOptions.parse(profile.payload) else snell,
+        naive = if (mode == ConnectionMode.NAIVE) NaiveOptions.parse(profile.payload) else naive,
         slowDns = if (mode == ConnectionMode.SSH_SLOWDNS) SlowDnsOptions.parse(profile.payload) else slowDns,
+        fastDns = if (mode == ConnectionMode.FASTDNS) FastDnsOptions.parse(profile.payload) else fastDns,
         wireGuard = if (mode == ConnectionMode.WIREGUARD) WireGuardOptions.parse(profile.payload) else wireGuard,
         udpgw = profile.udpgw,
         transportPayload = profile.transportPayload
@@ -466,9 +619,19 @@ data class CreateEditUiState(
     val proxyHost: String = "",
     val proxyPort: String = "",
     val proxyType: String = "",
+    val proxyUsername: String = "",
+    val proxyPassword: String = "",
+    val proxyHeaders: String = "",
     val xray: XrayOptions = XrayOptions(),
     val hysteria: Hysteria2Options = Hysteria2Options(),
     val tuic: TuicOptions = TuicOptions(),
+    val hcr: HcrOptions = HcrOptions(),
+    val bhttp: BhttpOptions = BhttpOptions(),
+    val fastDns: FastDnsOptions = FastDnsOptions(),
+    val shadowTls: ShadowTlsOptions = ShadowTlsOptions(),
+    val juicity: JuicityOptions = JuicityOptions(),
+    val snell: SnellOptions = SnellOptions(),
+    val naive: NaiveOptions = NaiveOptions(),
     val shadowsocks: ShadowsocksOptions = ShadowsocksOptions(),
     val slowDns: SlowDnsOptions = SlowDnsOptions(),
     val wireGuard: WireGuardOptions = WireGuardOptions(),
