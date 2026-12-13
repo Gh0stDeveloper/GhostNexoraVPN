@@ -987,7 +987,7 @@
     <string name="mode_openvpn">OpenVPN</string>
     <string name="mode_openvpn_desc">In-house client compatible with OpenVPN 2.3+ servers: UDP or TCP, tls-auth, tls-crypt, certificates and username/password.</string>
     <string name="mode_openvpn_ssh">OpenVPN over SSH</string>
-    <string name="mode_openvpn_ssh_desc">OpenVPN inside an SSH tunnel: SSH first, then OpenVPN over TCP through a local forwarding. The app's first combination.</string>
+    <string name="mode_openvpn_ssh_desc">OpenVPN inside an SSH tunnel: SSH first, then OpenVPN over TCP through a local forwarding. The first combination in the app.</string>
     <string name="mode_fastdns">FastDNS → OpenVPN</string>
     <string name="mode_fastdns_desc">DNS tunnel feeding a local OpenVPN over TCP. First combination with DNS.</string>
     <string name="mode_tuic">TUIC</string>
