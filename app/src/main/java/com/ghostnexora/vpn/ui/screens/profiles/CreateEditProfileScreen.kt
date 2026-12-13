@@ -313,6 +313,7 @@ private fun ProtocolSection(
 ) {
     val mode = state.selectedMode
     val family = ProtocolFamily.of(mode)
+    val plainProxyLabel = stringResource(R.string.family_plain_proxy)
     SectionCard(
         title = stringResource(R.string.editor_section_protocol),
         subtitle = stringResource(R.string.editor_section_protocol_hint),
@@ -328,7 +329,7 @@ private fun ProtocolSection(
         ChipSelector(
             options = ProtocolFamily.entries,
             selected = family,
-            label = { if (it == ProtocolFamily.PLAIN_PROXY) stringResource(R.string.family_plain_proxy) else it.label },
+            label = { if (it == ProtocolFamily.PLAIN_PROXY) plainProxyLabel else it.label },
             onSelect = { selected ->
                 if (selected != family) viewModel.onConnectionModeChange(selected.modes.first())
             }
@@ -1402,11 +1403,12 @@ private fun SshTransportSection(state: CreateEditUiState, viewModel: CreateEditV
                 helper = stringResource(R.string.editor_fingerprint_hint),
                 onSelect = { fp -> viewModel.updateXray { it.copy(fingerprint = fp) } }
             )
+            val defaultValueLabel = stringResource(R.string.editor_default_value)
             DropdownField(
                 label = stringResource(R.string.editor_alpn),
                 options = (XrayChoices.alpnPresets + options.alpn).distinct(),
                 selected = options.alpn,
-                display = { it.ifBlank { stringResource(R.string.editor_default_value) } },
+                display = { it.ifBlank { defaultValueLabel } },
                 onSelect = { alpn -> viewModel.updateXray { it.copy(alpn = alpn) } }
             )
         }
@@ -1526,6 +1528,7 @@ private fun OvpnImportButton(onLoaded: (String, String?) -> Unit) {
 
 @Composable
 private fun OpenVpnSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
+    val unreadable = stringResource(R.string.openvpn_err_read)
     val parsed = remember(state.payload) {
         if (state.payload.isBlank()) null
         else runCatching { com.ghostnexora.vpn.tunnel.openvpn.OvpnConfig.parse(state.payload) }
@@ -1782,6 +1785,8 @@ private fun FastDnsSection(state: CreateEditUiState, viewModel: CreateEditViewMo
 @Composable
 private fun SlowDnsSection(state: CreateEditUiState, viewModel: CreateEditViewModel) {
     val options = state.slowDns
+    val engineLabels = SlowDnsEngine.entries.associateWith { stringResource(it.labelRes) }
+    val engineDescriptions = SlowDnsEngine.entries.associateWith { stringResource(it.descriptionRes) }
     SectionCard(
         title = stringResource(R.string.slowdns_section),
         subtitle = stringResource(R.string.slowdns_section_hint),
@@ -1832,10 +1837,10 @@ private fun SlowDnsSection(state: CreateEditUiState, viewModel: CreateEditViewMo
             label = stringResource(R.string.slowdns_engine),
             options = SlowDnsEngine.entries,
             selected = options.engine,
-            display = { stringResource(it.labelRes) },
+            display = { engineLabels[it] ?: it.name },
             onSelect = { engine -> viewModel.updateSlowDns { it.copy(engine = engine) } },
             helper = stringResource(R.string.slowdns_engine_hint),
-            description = { stringResource(it.descriptionRes) }
+            description = { engineDescriptions[it] ?: "" }
         )
         SwitchRow(
             title = stringResource(R.string.slowdns_authoritative),
