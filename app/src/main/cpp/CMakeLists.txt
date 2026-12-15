@@ -61,4 +61,6 @@ target_link_options(
     -Wl,--gc-sections
     -Wl,-z,relro
     -Wl,-z,now
+    -Wl,-z,max-page-size=16384
+    -Wl,-z,common-page-size=16384
 )

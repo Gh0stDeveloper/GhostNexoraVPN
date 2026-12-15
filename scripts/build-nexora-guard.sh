@@ -25,7 +25,7 @@ build_abi() {
     export "CARGO_TARGET_${env_target}_LINKER=$ndk_bin/$clang"
     export "CC_${target//-/_}=$ndk_bin/$clang"
     export "AR_${target//-/_}=$ndk_bin/llvm-ar"
-    RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+    RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384" \
         cargo build --release --locked --target "$target" --manifest-path "$crate/Cargo.toml"
     mkdir -p "$out/$abi"
     cp "$crate/target/$target/release/libnexoraguard.so" "$out/$abi/libnexoraguard.so"

@@ -15,15 +15,15 @@ val gnx4KeySourceDir = System.getenv("GNX4_KEY_SOURCE_DIR")
 
 android {
     namespace = "com.ghostnexora.vpn"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "com.nexora.tunnel"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 84
-        versionName = "1.0.84"
+        targetSdk = 36
+        versionCode = 85
+        versionName = "1.0.85"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -62,6 +62,7 @@ android {
                     arguments += "-DGNX4_KEY_SOURCE_DIR=${gnx4KeySourceDir ?: file("src/main/cpp").absolutePath}"
                 }
             }
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = if (hasReleaseSigning) {

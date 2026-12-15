@@ -3,7 +3,7 @@
 # aliases instead of hard-coded coordinates.
 
 [versions]
-agp = "8.7.3"
+agp = "8.9.1"
 kotlin = "2.0.0"
 # Coroutines 1.10+ is compiled with a newer Kotlin metadata level. Keep this
 # aligned with Kotlin 2.0 until the Kotlin/KSP/Compose toolchain is upgraded as

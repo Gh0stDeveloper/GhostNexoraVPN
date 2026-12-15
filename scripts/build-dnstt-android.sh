@@ -36,7 +36,7 @@ build_abi() {
     test -x "$ndk_bin/$compiler"
     mkdir -p "$output"
     GOOS=android GOARCH="$arch" CGO_ENABLED=1 CC="$ndk_bin/$compiler" \
-        go build -mod=readonly -trimpath -buildmode=pie -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" \
+        go build -mod=readonly -trimpath -buildmode=pie -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384,-z,common-page-size=16384" \
         -o "$output/libgnxdnstt.so" ./dnstt-client
 }
 build_abi arm64-v8a arm64 aarch64-linux-android26-clang

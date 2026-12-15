@@ -20,7 +20,7 @@ git -C "$upstream" fetch --quiet --depth=1 https://github.com/SagerNet/sing-box.
 git -C "$upstream" checkout --quiet --detach FETCH_HEAD
 
 cd "$upstream"
-ldflags="-s -w -X github.com/sagernet/sing-box/constant.Version=${version#v} -extldflags=-Wl,-z,max-page-size=16384"
+ldflags="-s -w -X github.com/sagernet/sing-box/constant.Version=${version#v} -extldflags=-Wl,-z,max-page-size=16384,-z,common-page-size=16384"
 
 # Validate on the host build machine that the pinned tag and build tags compile
 # and that the resulting binary is the expected sing-box.

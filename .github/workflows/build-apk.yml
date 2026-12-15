@@ -21,7 +21,7 @@ env:
   XRAY_LIB_SHA256: cdfef146218233a31a8b52c8b1016557730d3b63fc121d4c84cacea50e669155
   ANDROID_NDK_VERSION: 27.0.12077973
   CMAKE_VERSION: 3.22.1
-  ANDROID_BUILD_TOOLS_VERSION: 35.0.0
+  ANDROID_BUILD_TOOLS_VERSION: 36.0.0
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
           test -x "$SDKMANAGER"
           "$SDKMANAGER" --licenses < <(yes) >/dev/null
           "$SDKMANAGER" --install \
-            "platforms;android-35" \
+            "platforms;android-36" \
             "platform-tools" \
             "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
             "ndk;${ANDROID_NDK_VERSION}" \
@@ -81,6 +81,9 @@ jobs:
 
       - name: Build sing-box engine for Android ABIs
         run: bash scripts/build-singbox-android.sh
+
+      - name: Package NaiveProxy engine for Android ABIs
+        run: bash scripts/build-naive-android.sh
 
       - name: Build Nexora file protection library (Rust)
         env:
@@ -336,6 +339,10 @@ jobs:
               echo "Missing libgnxsingbox.so for $abi"
               exit 1
             }
+            grep -Fq "lib/$abi/libgnxnaive.so" debug-apk-contents.txt || {
+              echo "Missing libgnxnaive.so for $abi"
+              exit 1
+            }
             grep -Fq "lib/$abi/libnexoraguard.so" debug-apk-contents.txt || {
               echo "Missing libnexoraguard.so for $abi"
               exit 1
@@ -397,7 +404,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace --warning-mode all 2>&1 | tee gradle-release.log
+          ./gradlew assembleRelease bundleRelease --stacktrace --warning-mode all 2>&1 | tee gradle-release.log
 
       - name: Reject source deprecation warnings
         shell: bash
@@ -524,6 +531,41 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      - name: Verify Play AAB (signature and 16 KB alignment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB="$(find app/build/outputs/bundle/release -type f -name '*.aab' -print -quit)"
+          test -s "$AAB"
+          jarsigner -verify "$AAB" > /dev/null
+          python3 - "$AAB" <<'PY'
+          import struct, sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = z.namelist()
+          assert "base/manifest/AndroidManifest.xml" in names, "AAB base manifest missing"
+          bad, checked = [], 0
+          for n in names:
+              if not (n.endswith(".so") and ("/arm64-v8a/" in n or "/x86_64/" in n)):
+                  continue
+              d = z.read(n); checked += 1
+              assert d[:4] == b"\x7fELF" and d[4] == 2, f"{n} is not a 64-bit ELF"
+              e = "<" if d[5] == 1 else ">"
+              phoff = struct.unpack(e+"Q", d[32:40])[0]
+              phentsize, phnum = struct.unpack(e+"HH", d[54:58])
+              for i in range(phnum):
+                  off = phoff + i*phentsize
+                  if struct.unpack(e+"I", d[off:off+4])[0] == 1:  # PT_LOAD
+                      align = struct.unpack(e+"Q", d[off+48:off+56])[0]
+                      if align < 16384:
+                          bad.append((n, hex(align)))
+          print(f"16 KB alignment: {checked} 64-bit native libraries checked")
+          if bad:
+              raise SystemExit(f"Not 16 KB aligned: {bad}")
+          if not checked:
+              raise SystemExit("No 64-bit native libraries found in AAB")
+          PY
+          echo "Play AAB signature and 16 KB alignment verified"
+
       - name: Prepare Release metadata and checksum
         id: release_meta
         shell: bash
@@ -563,7 +605,16 @@ jobs:
             exit 1
           fi
           printf '%s  %s\n' "$SHA256" "$(basename "$PUBLISH_APK")" > "${PUBLISH_APK}.sha256"
+          AAB_PATH="$(find app/build/outputs/bundle/release -type f -name '*.aab' -print -quit)"
+          test -s "$AAB_PATH"
+          PUBLISH_AAB="app/build/publish/NexoraTunnelVPN-${VERSION_NAME}.aab"
+          cp "$AAB_PATH" "$PUBLISH_AAB"
+          AAB_SHA256="$(sha256sum "$PUBLISH_AAB" | awk '{print $1}')"
+          printf '%s  %s\n' "$AAB_SHA256" "$(basename "$PUBLISH_AAB")" > "${PUBLISH_AAB}.sha256"
           echo "apk_path=$PUBLISH_APK" >> "$GITHUB_OUTPUT"
+          echo "aab_path=$PUBLISH_AAB" >> "$GITHUB_OUTPUT"
+          echo "aab_sha256_path=${PUBLISH_AAB}.sha256" >> "$GITHUB_OUTPUT"
+          echo "aab_sha256=$AAB_SHA256" >> "$GITHUB_OUTPUT"
           echo "sha256_path=${PUBLISH_APK}.sha256" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
           echo "signer_sha256=$SIGNER_SHA256" >> "$GITHUB_OUTPUT"
@@ -578,6 +629,8 @@ jobs:
           path: |
             ${{ steps.release_meta.outputs.apk_path }}
             ${{ steps.release_meta.outputs.sha256_path }}
+            ${{ steps.release_meta.outputs.aab_path }}
+            ${{ steps.release_meta.outputs.aab_sha256_path }}
           if-no-files-found: error
 
       - name: Decide whether to publish
@@ -603,10 +656,13 @@ jobs:
           "Xray Core: ${{ env.XRAY_LIB_TAG }}"$'\n'\
           "Commit: ${{ github.sha }}"$'\n'\
           "APK_SHA256: ${{ steps.release_meta.outputs.sha256 }}"$'\n'\
+          "AAB_SHA256: ${{ steps.release_meta.outputs.aab_sha256 }}"$'\n'\
           "SIGNER_SHA256: ${{ steps.release_meta.outputs.signer_sha256 }}"
           gh release create "$TAG" \
             "${{ steps.release_meta.outputs.apk_path }}" \
             "${{ steps.release_meta.outputs.sha256_path }}" \
+            "${{ steps.release_meta.outputs.aab_path }}" \
+            "${{ steps.release_meta.outputs.aab_sha256_path }}" \
             --repo "${{ github.repository }}" \
             --title "Ghost Nexora VPN ${{ steps.release_meta.outputs.version_name }}" \
             --notes "$NOTES" \
