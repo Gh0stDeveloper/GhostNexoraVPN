@@ -450,21 +450,50 @@ class JsonManager @Inject constructor(
 
     private fun parseGnx3Bundle(json: String, sourceName: String, expiresAt: Long = 0L): ImportResult {
         val bundle = gson.fromJson(json, VpnProfileDocument::class.java)
-        val profiles = bundle?.profiles.orEmpty().map { entry ->
+        val locked = bundle?.locked == true
+        if (locked) NativeGuard.requireProtectedRuntime()
+        val packageId = bundle?.packageId?.takeIf(String::isNotBlank) ?: UUID.randomUUID().toString()
+        val bundleNote = HtmlNoteSanitizer.sanitize(bundle?.noteHtml.orEmpty())
+        val imported = bundle?.profiles.orEmpty().map { entry ->
             val profile = requireNotNull(entry.toVpnProfile()) { AppText.get(R.string.import_err_invalid_profile_in_package) }
             profile.copy(
                 id = UUID.randomUUID().toString(),
-                noteHtml = HtmlNoteSanitizer.sanitize(profile.displayNoteHtml),
+                noteHtml = bundleNote.ifBlank { HtmlNoteSanitizer.sanitize(profile.displayNoteHtml) },
+                notes = if (locked) "" else profile.notes,
+                isLocked = locked,
+                sealedConfig = "",
+                lockedPackageId = if (locked) packageId else profile.lockedPackageId,
+                protectionVersion = if (locked) 3 else profile.protectionVersion,
+                lastUsed = if (locked) "" else profile.lastUsed,
+                isFavorite = if (locked) false else profile.isFavorite,
                 expiresAt = expiresAt
             )
         }
-        require(profiles.isNotEmpty()) { AppText.get(R.string.import_err_package_without_profiles) }
-        return ImportResult.Success(profiles, sourceName)
+        require(imported.isNotEmpty()) { AppText.get(R.string.import_err_package_without_profiles) }
+        val ready = if (locked) imported.map { lockedProfileVault.seal(it, packageId) } else imported
+        return ImportResult.Success(
+            profiles = ready.map(lockedProfileVault::visible),
+            sourceName = sourceName,
+            storageProfiles = ready
+        )
     }
 
     private fun encodeBundle(profiles: List<VpnProfile>, options: BundleExportOptions): ByteArray {
         require(profiles.isNotEmpty() && profiles.none(VpnProfile::isLocked))
-        val json = exportPlainJson(profiles).toByteArray(Charsets.UTF_8)
+        val sanitizedNote = HtmlNoteSanitizer.sanitize(options.noteHtml)
+        val exported = profiles.map { profile ->
+            profile.copy(
+                id = UUID.randomUUID().toString(),
+                noteHtml = sanitizedNote.ifBlank { profile.displayNoteHtml },
+                notes = if (options.locked) "" else profile.notes,
+                isLocked = options.locked,
+                sealedConfig = "",
+                protectionVersion = if (options.locked) 3 else profile.protectionVersion,
+                lastUsed = if (options.locked) "" else profile.lastUsed,
+                isFavorite = if (options.locked) false else profile.isFavorite
+            )
+        }
+        val json = exportPlainJson(exported, options.locked, sanitizedNote).toByteArray(Charsets.UTF_8)
         return try {
             sealNxt(json, options.password, options.deviceId, effectiveExpiry(options.expiresAtMillis, profiles))
         } finally {
@@ -534,11 +563,18 @@ class JsonManager @Inject constructor(
         }
     }
 
-    private fun exportPlainJson(profiles: List<VpnProfile>): String {
+    private fun exportPlainJson(
+        profiles: List<VpnProfile>,
+        locked: Boolean = false,
+        noteHtml: String = ""
+    ): String {
         val document = VpnProfileDocument(
             appName = "Nexora Tunnel VPN",
             version = BuildConfig.VERSION_NAME,
             exportedAt = utcNow(),
+            packageId = UUID.randomUUID().toString(),
+            locked = locked,
+            noteHtml = noteHtml,
             profiles = profiles.map(VpnProfile::toJson)
         )
         return gson.toJson(document)
@@ -660,6 +696,8 @@ class JsonManager @Inject constructor(
  * password and a recipient device ID are optional extra factors.
  */
 data class BundleExportOptions(
+    val locked: Boolean = false,
+    val noteHtml: String = "",
     val password: CharArray? = null,
     val deviceId: String? = null,
     /** Expiry of the file in epoch milliseconds; 0 = never. */
@@ -688,6 +726,9 @@ data class VpnProfileDocument(
     val appName: String? = "Nexora Tunnel VPN",
     val version: String? = BuildConfig.VERSION_NAME,
     val exportedAt: String? = null,
+    val packageId: String? = "",
+    val locked: Boolean = false,
+    val noteHtml: String? = "",
     val profiles: List<VpnProfileJson>? = null
 )
 

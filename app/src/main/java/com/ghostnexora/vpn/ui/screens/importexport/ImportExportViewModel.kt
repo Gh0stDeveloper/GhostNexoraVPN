@@ -277,6 +277,14 @@ class ImportExportViewModel @Inject constructor(
 
     fun exportFileName(): String = jsonManager.exportFileName(_exportState.value.fileName)
 
+    fun setExportLockConfig(enabled: Boolean) {
+        _exportState.update { it.copy(lockConfig = enabled, error = null) }
+    }
+
+    fun setExportNoteHtml(value: String) {
+        _exportState.update { it.copy(noteHtml = value.take(20_000), error = null) }
+    }
+
     fun setExportLockDevice(enabled: Boolean) {
         _exportState.update { it.copy(lockDevice = enabled, error = null) }
     }
@@ -326,6 +334,8 @@ class ImportExportViewModel @Inject constructor(
         }
         val password = state.password.takeIf { state.usePassword }?.toCharArray()
         val options = BundleExportOptions(
+            locked = state.lockConfig,
+            noteHtml = state.noteHtml,
             password = password,
             deviceId = state.deviceId.takeIf { state.lockDevice },
             expiresAtMillis = state.expiresAt
@@ -409,6 +419,8 @@ data class ExportUiState(
     val isLoading: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
     val usePassword: Boolean = false,
+    val lockConfig: Boolean = false,
+    val noteHtml: String = "",
     val lockDevice: Boolean = false,
     val deviceId: String = "",
     /** Expiry of the exported file in epoch milliseconds; 0 = never. */

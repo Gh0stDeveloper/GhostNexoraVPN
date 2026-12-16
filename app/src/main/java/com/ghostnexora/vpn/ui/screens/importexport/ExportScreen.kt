@@ -232,6 +232,21 @@ fun ExportScreen(
                             trailingIcon = { Text(".nxt", color = TextTertiary, modifier = Modifier.padding(end = 12.dp)) }
                         )
                         SwitchRow(
+                            title = stringResource(R.string.export_choice_locked),
+                            subtitle = stringResource(R.string.export_locked_desc),
+                            checked = state.lockConfig,
+                            enabled = !state.isLoading,
+                            onCheckedChange = viewModel::setExportLockConfig
+                        )
+                        if (state.lockConfig) {
+                            FormField(
+                                value = state.noteHtml,
+                                onValueChange = viewModel::setExportNoteHtml,
+                                label = stringResource(R.string.export_note),
+                                helper = stringResource(R.string.export_note_hint)
+                            )
+                        }
+                        SwitchRow(
                             title = stringResource(R.string.export_custom_password),
                             subtitle = stringResource(R.string.export_custom_password_desc),
                             checked = state.usePassword,
