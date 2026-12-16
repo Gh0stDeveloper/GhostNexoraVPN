@@ -29,7 +29,7 @@ jobs:
     name: Build, test and validate product hardening
     runs-on: ubuntu-24.04
     env:
-      PERSISTENT_SIGNING: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/agent/fix-vpn-route-qualification' || github.ref == 'refs/heads/agent/gnx-export-locales') }}
+      PERSISTENT_SIGNING: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/agent/fix-vpn-route-qualification' || github.ref == 'refs/heads/agent/gnx-export-locales' || github.ref == 'refs/heads/agent/ssh-probe-retry') }}
 
     steps:
       - name: Checkout source

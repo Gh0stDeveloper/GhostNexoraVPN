@@ -85,7 +85,7 @@ public final class GhostVpnService extends VpnService {
     public static final String EXTRA_DISCONNECT_SOURCE = "extra_disconnect_source";
 
     private static final long VPN_REGISTRATION_TIMEOUT_MS = 5_000L;
-    private static final long DATA_PLANE_VERIFICATION_TIMEOUT_MS = 15_000L;
+    private static final long DATA_PLANE_VERIFICATION_TIMEOUT_MS = 40_000L;
     private static final long[] RECONNECT_DELAYS = {1_000L, 2_000L, 5_000L, 10_000L, 30_000L};
 
     public static final StateFlow<VpnConnectionState> connectionState =

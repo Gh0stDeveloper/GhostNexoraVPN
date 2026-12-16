@@ -42,6 +42,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
@@ -698,6 +699,11 @@ final class SshSocksServer implements Closeable {
     private final AtomicBoolean firstForwardedChannelReported = new AtomicBoolean(false);
     private final AtomicBoolean firstDownlinkReported = new AtomicBoolean(false);
     private final AtomicBoolean firstIoFailureReported = new AtomicBoolean(false);
+    private final AtomicBoolean firstChannelFailureReported = new AtomicBoolean(false);
+    // SSH servers cap simultaneous channel opens (OpenSSH MaxSessions);
+    // the TUN startup flood otherwise gets channels rejected with
+    // "channel is not opened", including the connectivity probe's.
+    private final Semaphore channelOpens = new Semaphore(6);
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
     private volatile ServerSocket serverSocket;
@@ -812,15 +818,22 @@ final class SshSocksServer implements Closeable {
                 return;
             }
 
-            channel = (ChannelDirectTCPIP) session.openChannel("direct-tcpip");
-            channel.setHost(targetHost);
+            InputStream remoteInput;
+            OutputStream remoteOutput;
+            channelOpens.acquire();
+            try {
+                channel = (ChannelDirectTCPIP) session.openChannel("direct-tcpip");
+                channel.setHost(targetHost);
             channel.setPort(targetPort);
             String originAddress = client.getInetAddress() != null ? client.getInetAddress().getHostAddress() : "127.0.0.1";
             channel.setOrgIPAddress(originAddress != null ? originAddress : "127.0.0.1");
             channel.setOrgPort(client.getPort());
-            InputStream remoteInput = channel.getInputStream();
-            OutputStream remoteOutput = channel.getOutputStream();
-            channel.connect(20_000);
+                remoteInput = channel.getInputStream();
+                remoteOutput = channel.getOutputStream();
+                channel.connect(20_000);
+            } finally {
+                channelOpens.release();
+            }
             if (!channel.isConnected()) throw new IllegalStateException(AppText.get(R.string.ssh_36));
             if (firstChannelOpenedReported.compareAndSet(false, true)) {
                 status("[SOCKS] " + AppText.get(R.string.ssh_37));
@@ -850,7 +863,9 @@ final class SshSocksServer implements Closeable {
         } catch (Throwable error) {
             if (!socksHandshakeCompleted && running.get()) {
                 try { sendReply(client.getOutputStream(), 0x01); } catch (Throwable ignored) { }
-                status("[SOCKS] " + AppText.get(R.string.ssh_40, safe(error)));
+                if (firstChannelFailureReported.compareAndSet(false, true)) {
+                    status("[SOCKS] " + AppText.get(R.string.ssh_40, safe(error)));
+                }
             } else if (socksHandshakeCompleted && error instanceof IOException) {
                 reportIoFailure("bajada", (IOException) error);
             }

@@ -61,7 +61,23 @@ public final class XrayCoreEngine {
     }
 
     public OutboundCheck verifyActiveOutbound() throws Exception {
-        return verifyActiveOutbound(CONNECTIVITY_TEST_URLS.get(0));
+        // Slow carrier links can fail the first measureDelay even when the
+        // tunnel works; try both endpoints, twice, before giving up.
+        RuntimeException failure = null;
+        for (int round = 0; round < 2; round++) {
+            try {
+                return measureAcrossEndpoints(endpoint -> {
+                    try {
+                        return verifyActiveOutbound(endpoint).getLatencyMs();
+                    } catch (Exception error) {
+                        throw new IllegalStateException(firstMessage(error, "measureDelay"), error);
+                    }
+                });
+            } catch (RuntimeException error) {
+                failure = error;
+            }
+        }
+        throw failure;
     }
 
     OutboundCheck verifyActiveOutbound(String endpoint) throws Exception {
